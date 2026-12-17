@@ -202,6 +202,14 @@ void drawIcon(Gfx& g, IconId id, float cx, float cy, float size, u32 fg, u32 bg)
     case IconId::Stop:
         g.roundRect(std::round(X(8)), std::round(Y(8)), std::round(16 * u), std::round(16 * u), 2 * u, fg);
         break;
+
+    case IconId::Journal:   // a bound book: the spine and a bookmark ribbon from the top edge
+        g.roundRect(std::round(X(6)), std::round(Y(3)), std::round(20 * u), std::round(26 * u), 2.5f * u, fg);
+        R(10, 3, 2, 26, bg);    // where the spine meets the cover
+        R(18, 3, 4, 13, bg);    // ribbon, with a notched end
+        g.tri(X(18), Y(16.2f), X(22), Y(16.2f), X(20), Y(13.2f), fg);
+        R(14, 21, 8, 2, bg);    // title label
+        break;
     }
 }
 

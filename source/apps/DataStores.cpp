@@ -6,6 +6,7 @@
 #include <cstdlib>
 
 #include "apps/TrackerMath.hpp"
+#include "apps/JournalStore.hpp"
 #include "apps/MemoStore.hpp"
 #include "core/Crypto.hpp"
 #include "core/Date.hpp"
@@ -710,6 +711,7 @@ bool rekey(void (*switchKeys)(void* ctx, const Progress& progress), void* ctx, c
     if (g_tasksBlocked || g_contactsBlocked || g_notesBlocked || g_eventsBlocked || g_countdownsBlocked ||
         g_habitsBlocked)
         return false;
+    if (journal::blocked()) return false;   // apps/JournalStore (loads it)
 
     std::vector<std::pair<std::string, std::string>> blobs;
     for (const Note& n : notes::all()) {
@@ -749,6 +751,7 @@ bool rekey(void (*switchKeys)(void* ctx, const Progress& progress), void* ctx, c
     writing.step(5, writes);
     habits::save();
     writing.step(6, writes);
+    journal::save();
     bool ok = true;
     for (size_t i = 0; i < blobs.size(); i++) {
         ok = secure::write(blobs[i].first, blobs[i].second) && ok;

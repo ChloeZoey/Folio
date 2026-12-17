@@ -8,6 +8,7 @@
 
 #include "apps/DataStores.hpp"
 #include "apps/InkRecorderScene.hpp"
+#include "apps/JournalStore.hpp"
 #include "apps/MemoStore.hpp"
 #include "apps/ZonePickerScene.hpp"
 #include "core/App.hpp"
@@ -263,7 +264,8 @@ void SettingsScene::drawTop(Gfx& g)
         {"task", "tasks", todos::all().size()},       {"contact", "contacts", contacts::all().size()},
         {"note", "notes", notes::all().size()},       {"event", "events", events::all().size()},
         {"countdown", "countdowns", countdowns::all().size()}, {"habit", "habits", habits::all().size()},
-        {"voice memo", "voice memos", memos::all().size()}};
+        {"voice memo", "voice memos", memos::all().size()},
+        {"journal entry", "journal entries", journal::all().size()}};
     // Three columns.
     for (int i = 0; i < (int)(sizeof counts / sizeof counts[0]); i++) {
         const auto& c = counts[i];
