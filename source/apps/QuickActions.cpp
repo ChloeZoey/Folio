@@ -10,6 +10,7 @@
 #include "apps/CountdownsScene.hpp"
 #include "apps/DataStores.hpp"
 #include "apps/HabitsScene.hpp"
+#include "apps/JournalScene.hpp"
 #include "apps/LevelScene.hpp"
 #include "apps/MemosScene.hpp"
 #include "apps/NightstandScene.hpp"
@@ -131,6 +132,7 @@ std::vector<Action> actionsFor(int appIndex)
     case IconId::Countdowns: a.push_back({Id::NewCountdown, "New countdown", true}); break;
     case IconId::Habits: a.push_back({Id::NewHabit, "New habit", true}); break;
     case IconId::Mic: a.push_back({Id::RecordMemo, "Record a memo", true}); break;
+    case IconId::Journal: a.push_back({Id::WriteJournal, "Write today's entry", true}); break;
     case IconId::Level:
         a.push_back({Id::LevelSurface, "Bubble level", false});
         a.push_back({Id::LevelEdge, "Edge level", false});
@@ -184,6 +186,7 @@ void run(App& app, Id id)
     case Id::NewCountdown: openApp<CountdownsScene>(app)->startNew(app); break;
     case Id::NewHabit: openApp<HabitsScene>(app)->startNew(app); break;
     case Id::RecordMemo: openApp<MemosScene>(app)->recordNow(app); break;
+    case Id::WriteJournal: openApp<JournalScene>(app)->writeToday(app); break;
     case Id::LevelSurface: openApp<LevelScene>(app)->showMode(LevelScene::Surface); break;
     case Id::LevelEdge: openApp<LevelScene>(app)->showMode(LevelScene::Edge); break;
     case Id::LevelAngle: openApp<LevelScene>(app)->showMode(LevelScene::Angle); break;
