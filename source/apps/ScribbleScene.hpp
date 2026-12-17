@@ -27,13 +27,27 @@ public:
     void debugSeed();   // sample strokes for screenshots
     const std::vector<Stroke>& strokes() const { return strokes_; }
 
-    static std::string encode(const std::vector<Stroke>& strokes);
-    static bool decode(const std::string& data, std::vector<Stroke>& strokes);
+    // File format: "SCB2", background byte, then the strokes. Older "SCB1"
+    // files (no background byte) read as Paper.
+    static std::string encode(const std::vector<Stroke>& strokes, int background);
+    static bool decode(const std::string& data, std::vector<Stroke>& strokes, int* background = nullptr);
+
+    // Page backgrounds, shared with the Notes preview so both use one definition.
+    enum Background { Paper, White, Grid, Blackboard, Night, BgCount };
+    static const char* bgName(int bg);
+    static bool bgDark(int bg);
+    static uint32_t bgColor(int bg);
+    // Inks are saved in their light-page colors and adapted to dark pages when drawn.
+    static uint32_t inkOn(uint32_t color, int bg);
+    // Draws the page (color plus ruling) for a 320x200 canvas at (x, y), scaled by k.
+    static void drawPage(Gfx& g, float x, float y, float k, int bg);
 
 private:
     void close(App& app);
     void redrawAll() { needClear_ = true; }
     void eraseAt(float x, float y);
+    void setBackground(int bg);
+    void pickBackground(App& app);
 
     int id_;
     bool isNew_;
@@ -44,6 +58,7 @@ private:
     int size_ = 1;
     bool eraser_ = false;
     int held_ = -1;
+    int bg_ = Paper;
 
     // Offscreen canvas
     C3D_Tex tex_;

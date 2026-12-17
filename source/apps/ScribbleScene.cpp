@@ -12,6 +12,7 @@
 #include "core/PrivateStore.hpp"
 #include "core/Storage.hpp"
 #include "core/Sound.hpp"
+#include "scenes/ActionSheetScene.hpp"
 #include "scenes/DialogScene.hpp"
 #include "scenes/TextEditScene.hpp"
 #include "ui/Gfx.hpp"
@@ -25,23 +26,59 @@ constexpr float kCanvasW = 320, kCanvasH = 200;
 constexpr float kBarY = 204, kBarH = 32;
 constexpr int kSegmentsPerFrame = 500;   // keeps a full repaint under the draw-object budget
 const u32 kInks[] = {hex(0x1E2A36), hex(0x2B72D2), hex(0xDB4343), hex(0x23A257), hex(0xF0761C)};
+// The same inks as drawn on dark pages: lighter, so they keep their contrast.
+const u32 kInksDark[] = {hex(0xECEFF3), hex(0x6FAEF7), hex(0xFF7A7A), hex(0x5AD68C), hex(0xFFA552)};
 constexpr int kInkCount = 5;
 const uint8_t kWidths[] = {2, 4, 8};
-const u32 kPaper = hex(0xFFFDF4);
 
-// Toolbar layout: 5 ink swatches, size, eraser, undo
-constexpr float kSwX = 6, kSwW = 28;
-constexpr float kSizeX = 150, kSizeW = 40;
-constexpr float kEraseX = 194, kEraseW = 58;
-constexpr float kUndoX = 256, kUndoW = 58;
+struct PageStyle { const char* name; u32 color; bool dark; };
+const PageStyle kPages[] = {
+    {"Paper", hex(0xFFFDF4), false},
+    {"White", hex(0xFFFFFF), false},
+    {"Grid", hex(0xFCFDFF), false},
+    {"Blackboard", hex(0x2A3B34), true},
+    {"Night", hex(0x14171C), true},
+};
+
+// Toolbar layout: 5 ink swatches, size, page, eraser, undo
+constexpr float kSwX = 6, kSwW = 26;
+constexpr float kSizeX = 138, kSizeW = 34;
+constexpr float kPageX = 176, kPageW = 34;
+constexpr float kEraseX = 214, kEraseW = 50;
+constexpr float kUndoX = 268, kUndoW = 46;
 
 void put16(std::string& s, uint16_t v) { s += (char)(v & 0xFF); s += (char)(v >> 8); }
 void put32(std::string& s, uint32_t v) { put16(s, v & 0xFFFF); put16(s, v >> 16); }
 } // namespace
 
-std::string ScribbleScene::encode(const std::vector<Stroke>& strokes)
+const char* ScribbleScene::bgName(int bg) { return kPages[bg >= 0 && bg < BgCount ? bg : Paper].name; }
+bool ScribbleScene::bgDark(int bg) { return kPages[bg >= 0 && bg < BgCount ? bg : Paper].dark; }
+uint32_t ScribbleScene::bgColor(int bg) { return kPages[bg >= 0 && bg < BgCount ? bg : Paper].color; }
+
+uint32_t ScribbleScene::inkOn(uint32_t color, int bg)
 {
-    std::string s = "SCB1";
+    if (!bgDark(bg)) return color;
+    for (int i = 0; i < kInkCount; i++)
+        if (color == kInks[i]) return kInksDark[i];
+    return color;
+}
+
+void ScribbleScene::drawPage(Gfx& g, float x, float y, float k, int bg)
+{
+    g.rect(x, y, kCanvasW * k, kCanvasH * k, bgColor(bg));
+    if (bg == Paper) {
+        for (float ly = 24; ly < kCanvasH; ly += 22) g.rect(x + 8 * k, y + ly * k, (kCanvasW - 16) * k, 1, hex(0xE0B040, 0x28));
+    } else if (bg == Grid) {
+        const u32 c = hex(0x4F8FD0, 0x2C);
+        for (float gx = 20; gx < kCanvasW; gx += 20) g.rect(x + gx * k, y, 1, kCanvasH * k, c);
+        for (float gy = 20; gy < kCanvasH; gy += 20) g.rect(x, y + gy * k, kCanvasW * k, 1, c);
+    }
+}
+
+std::string ScribbleScene::encode(const std::vector<Stroke>& strokes, int background)
+{
+    std::string s = "SCB2";
+    s += (char)(uint8_t)background;
     put16(s, (uint16_t)strokes.size());
     for (const Stroke& st : strokes) {
         put32(s, st.color);
@@ -52,14 +89,22 @@ std::string ScribbleScene::encode(const std::vector<Stroke>& strokes)
     return s;
 }
 
-bool ScribbleScene::decode(const std::string& d, std::vector<Stroke>& strokes)
+bool ScribbleScene::decode(const std::string& d, std::vector<Stroke>& strokes, int* background)
 {
     strokes.clear();
+    if (background) *background = Paper;
     size_t i = 0;
     auto need = [&](size_t n) { return i + n <= d.size(); };
     auto get16 = [&]() { uint16_t v = (uint8_t)d[i] | (uint16_t)((uint8_t)d[i + 1] << 8); i += 2; return v; };
-    if (!need(6) || d.compare(0, 4, "SCB1") != 0) return false;
+    if (!need(6)) return false;
     i = 4;
+    if (d.compare(0, 4, "SCB2") == 0) {
+        if (!need(3)) return false;
+        const int bg = (uint8_t)d[i++];
+        if (background) *background = bg < BgCount ? bg : Paper;
+    } else if (d.compare(0, 4, "SCB1") != 0) {   // SCB1: no background byte, so Paper
+        return false;
+    }
     const int count = get16();
     for (int k = 0; k < count; k++) {
         if (!need(7)) return false;
@@ -87,8 +132,28 @@ ScribbleScene::ScribbleScene(int noteId, bool isNew) : id_(noteId), isNew_(isNew
     sub_ = {(u16)kCanvasW, (u16)kCanvasH, 0.0f, 1.0f, kCanvasW / 512.0f, 1.0f - kCanvasH / 256.0f};
     img_ = {&tex_, &sub_};
 
+    // New pages follow the app's light/dark look; saved ones keep their own.
+    bg_ = g_dark ? Night : Paper;
     std::string data;
-    if (!isNew_ && secure::read(datastores::scribbleFile(id_), data) == secure::Read::Ok) decode(data, strokes_);
+    if (!isNew_ && secure::read(datastores::scribbleFile(id_), data) == secure::Read::Ok) decode(data, strokes_, &bg_);
+}
+
+void ScribbleScene::setBackground(int bg)
+{
+    if (bg < 0 || bg >= BgCount || bg == bg_) return;
+    bg_ = bg;
+    dirty_ = true;
+    redrawAll();   // ink colors depend on the page
+}
+
+void ScribbleScene::pickBackground(App& app)
+{
+    std::vector<std::string> opts;
+    for (int i = 0; i < BgCount; i++) opts.push_back(i == bg_ ? std::string(bgName(i)) + "  (current)" : bgName(i));
+    sound::play(Sfx::Open);
+    app.push(std::make_unique<ActionSheetScene>("Page", opts, [this](App&, int choice) {
+        if (choice >= 0) setBackground(choice);
+    }));
 }
 
 ScribbleScene::~ScribbleScene()
@@ -122,7 +187,7 @@ void ScribbleScene::close(App& app)
             storage::removeFile(storage::path(datastores::scribbleFile(id)));
             notes::save();
         } else if (dirty_ || isNew_) {
-            if (!secure::write(datastores::scribbleFile(id_), encode(strokes_))) app.toast("Couldn't save the scribble");
+            if (!secure::write(datastores::scribbleFile(id_), encode(strokes_, bg_))) app.toast("Couldn't save the scribble");
             n->modified = (long long)rtc::nowMs();
             notes::save();
         }
@@ -160,6 +225,13 @@ void ScribbleScene::update(App& app, const Input& in, float)
     if (in.tappedIn(kSizeX, kBarY, kSizeW, kBarH) || in.pressed(KEY_L)) { size_ = (size_ + 1) % 3; sound::play(Sfx::Tap); }
     if (in.tappedIn(kEraseX, kBarY, kEraseW, kBarH) || in.pressed(KEY_R)) { eraser_ = !eraser_; sound::play(Sfx::Toggle); }
     if (in.holdingIn(kUndoX, kBarY, kUndoW, kBarH)) held_ = 0;
+    if (in.holdingIn(kPageX, kBarY, kPageW, kBarH)) held_ = 1;
+    if (in.tappedIn(kPageX, kBarY, kPageW, kBarH)) { pickBackground(app); return; }
+    if (in.pressed(KEY_UP | KEY_DOWN)) {
+        setBackground((bg_ + (in.pressed(KEY_UP) ? BgCount - 1 : 1)) % BgCount);
+        app.toast((std::string("Page: ") + bgName(bg_)).c_str());
+        sound::play(Sfx::Tap);
+    }
     if ((in.tappedIn(kUndoX, kBarY, kUndoW, kBarH) || in.repeated(KEY_Y)) && !strokes_.empty()) {
         strokes_.pop_back();
         dirty_ = true;
@@ -208,14 +280,15 @@ void ScribbleScene::drawOffscreen(Gfx& g)
     while (doneStroke_ < strokes_.size() && budget > 0) {
         const Stroke& st = strokes_[doneStroke_];
         const float r = st.width * 0.5f;
+        const u32 ink = inkOn(st.color, bg_);
         while (donePoint_ < st.pts.size() && budget > 0) {
             const Pt& p = st.pts[donePoint_];
             if (donePoint_ > 0) {
                 const Pt& q = st.pts[donePoint_ - 1];
-                g.line(q.x, q.y, p.x, p.y, st.width, st.color);
+                g.line(q.x, q.y, p.x, p.y, st.width, ink);
             }
-            if (st.width > 2) g.circle(p.x, p.y, r, st.color);
-            else g.rect(p.x - r, p.y - r, st.width, st.width, st.color);
+            if (st.width > 2) g.circle(p.x, p.y, r, ink);
+            else g.rect(p.x - r, p.y - r, st.width, st.width, ink);
             donePoint_++;
             budget--;
         }
@@ -233,7 +306,7 @@ void ScribbleScene::drawTop(Gfx& g)
 {
     g.setDepth(depth::kPanel);
     g.roundRect(38, 32, 324, 204, 6, kShadow);
-    g.rect(40, 30, 320, 200, kPaper);
+    drawPage(g, 40, 30, 1, bg_);
     g.setDepth(depth::kContent);
     g.image(img_, 40, 30);
     const Note* n = notes::find(id_);
@@ -243,21 +316,34 @@ void ScribbleScene::drawTop(Gfx& g)
 
 void ScribbleScene::drawBottom(Gfx& g)
 {
-    g.rect(0, 0, kCanvasW, kCanvasH, kPaper);
-    for (float y = 24; y < kCanvasH; y += 22) g.rect(8, y, kCanvasW - 16, 1, hex(0xE0B040, 0x28));
+    drawPage(g, 0, 0, 1, bg_);
     g.image(img_, 0, 0);
     if (strokes_.empty() && !drawing_)
-        g.text("Draw anywhere on this page", 160, 90, 0.5f, fade(kInkSoft, 0.6f), Align::Center);
+        g.text("Draw anywhere on this page", 160, 90, 0.5f,
+               bgDark(bg_) ? hex(0xFFFFFF, 0x70) : fade(kInkSoft, 0.6f), Align::Center);
 
     g.rect(0, kCanvasH, 320, 240 - kCanvasH, ui(hex(0xEEF3F8)));
     for (int i = 0; i < kInkCount; i++) {
         const float cx = kSwX + i * kSwW + kSwW * 0.5f - 1, cy = kBarY + kBarH * 0.5f;
-        if (i == color_ && !eraser_) g.circle(cx, cy, 13, fade(kInks[i], 0.3f));
-        g.circle(cx, cy, 9, kInks[i]);
+        const u32 ink = inkOn(kInks[i], bg_);
+        if (i == color_ && !eraser_) g.circle(cx, cy, 13, fade(ink, 0.35f));
+        g.circle(cx, cy, 10, fade(kInk, 0.3f));   // rim, so a light ink still shows on a light bar
+        g.circle(cx, cy, 9, ink);
     }
-    // Pen size preview
-    g.roundRect(kSizeX, kBarY, kSizeW, kBarH, 10, ui(hex(0xFFFFFF, 0xE8)));
-    g.circle(kSizeX + kSizeW * 0.5f, kBarY + kBarH * 0.5f, kWidths[size_] * 0.5f + 1, eraser_ ? kInkSoft : kInks[color_]);
+    // Pen size preview, on the page color
+    g.roundRect(kSizeX, kBarY + 1, kSizeW, kBarH, 10, kShadow);
+    g.roundRect(kSizeX, kBarY, kSizeW, kBarH, 10, bgColor(bg_));
+    g.circle(kSizeX + kSizeW * 0.5f, kBarY + kBarH * 0.5f, kWidths[size_] * 0.5f + 1,
+             eraser_ ? kInkSoft : inkOn(kInks[color_], bg_));
+    // Page picker: a little sheet in the page color
+    drawChip(g, kPageX, kBarY, kPageW, kBarH, "", false, held_ == 1, kAccentDeep);
+    {
+        const float pw = 16, ph = 20, px = kPageX + (kPageW - pw) * 0.5f, py = kBarY + (kBarH - ph) * 0.5f;
+        g.rect(px - 1, py - 1, pw + 2, ph + 2, fade(kInk, 0.45f));
+        g.rect(px, py, pw, ph, bgColor(bg_));
+        const u32 line = bgDark(bg_) ? hex(0xFFFFFF, 0x50) : hex(0x4F8FD0, 0x50);
+        for (float ly = py + 5; ly < py + ph - 2; ly += 4) g.rect(px + 3, ly, pw - 6, 1, line);
+    }
     drawChip(g, kEraseX, kBarY, kEraseW, kBarH, "Erase", eraser_, false, kAccentDeep);
     drawChip(g, kUndoX, kBarY, kUndoW, kBarH, "Undo", false, held_ == 0, kAccentDeep);
 }

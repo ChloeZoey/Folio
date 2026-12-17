@@ -223,8 +223,9 @@ void NotesScene::drawTop(Gfx& g)
         if (previewId_ != n.id) {
             previewId_ = n.id;
             preview_.clear();
+            previewBg_ = ScribbleScene::Paper;
             std::string data;
-            if (secure::read(datastores::scribbleFile(n.id), data) == secure::Read::Ok) ScribbleScene::decode(data, preview_);
+            if (secure::read(datastores::scribbleFile(n.id), data) == secure::Read::Ok) ScribbleScene::decode(data, preview_, &previewBg_);
         }
         // The 320x200 canvas at 3/4 size, thinned out so a dense page stays
         // within the per-frame draw budget.
@@ -233,11 +234,11 @@ void NotesScene::drawTop(Gfx& g)
         for (const auto& st : preview_) total += st.pts.size();
         const size_t step = std::max<size_t>(1, total / 1200 + 1);
         g.roundRect(ox - 1, oy - 1, 320 * k + 2, 200 * k + 2, 4, hex(0xE0B040, 0x40));
-        g.rect(ox, oy, 320 * k, 200 * k, ui(hex(0xFFFDF4)));
+        ScribbleScene::drawPage(g, ox, oy, k, previewBg_);
         g.clip(ox, oy, 320 * k, 200 * k);
         for (const auto& st : preview_) {
             if (st.pts.empty()) continue;
-            const u32 c = st.color;
+            const u32 c = ScribbleScene::inkOn(st.color, previewBg_);
             const float w = std::max(1.2f, st.width * k);
             if (st.pts.size() == 1) { g.circle(ox + st.pts[0].x * k, oy + st.pts[0].y * k, w * 0.5f, c); continue; }
             size_t prev = 0;
@@ -250,7 +251,8 @@ void NotesScene::drawTop(Gfx& g)
             }
         }
         g.unclip();
-        if (preview_.empty()) g.text("Empty scribble", 200, 140, 0.45f, kInkSoft, Align::Center);
+        if (preview_.empty())
+            g.text("Empty scribble", 200, 140, 0.45f, ScribbleScene::bgDark(previewBg_) ? hex(0xFFFFFF, 0x90) : kInkSoft, Align::Center);
         return;
     }
     g.clip(56, 76, 320, 150);
