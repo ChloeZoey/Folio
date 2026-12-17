@@ -11,6 +11,7 @@
 #include "apps/Services.hpp"
 #include "core/App.hpp"
 #include "core/Clock.hpp"
+#include "core/DebugOpen.hpp"
 #include "core/Lock.hpp"
 #include "core/Sound.hpp"
 #include "ui/Gfx.hpp"
@@ -99,6 +100,10 @@ void LauncherScene::update(App& app, const Input& in, float dt)
 {
     t_ += dt;
     const int n = apps::count();
+    if (!started_) {   // screenshots of the second page
+        started_ = true;
+        if (debugFlag("/page2") && pageCount() > 1) { page_ = 1; selected_ = kPerPage; scroll_ = kPageW; }
+    }
 
     // D-pad / Circle Pad navigation. Left/right run across page edges.
     const int slot = selected_ % kPerPage;

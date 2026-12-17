@@ -26,5 +26,6 @@ private:
     float t_ = 0.0f;
     int page_ = 0;            // page the grid rests on
     float scroll_ = 0.0f;     // drawn offset in pixels (animates toward page_ * width)
-    bool swiping_ = false;    // the current drag started on the grid and is paging
+    bool swiping_ = false;
+    bool started_ = false;    // the current drag started on the grid and is paging
 };
