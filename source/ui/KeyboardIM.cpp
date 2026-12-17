@@ -191,8 +191,8 @@ void drawShiftIcon(Gfx& g, float cx, float cy, u32 color, bool filled)
     g.tri(cx, cy - 8, cx - 8, cy, cx + 8, cy, color);
     g.rect(cx - 4, cy, 8, 6, color);
     if (!filled) {
-        g.tri(cx, cy - 5, cx - 4.5f, cy - 0.8f, cx + 4.5f, cy - 0.8f, hex(0xE4EAF0));
-        g.rect(cx - 2, cy - 1, 4, 5, hex(0xE4EAF0));
+        g.tri(cx, cy - 5, cx - 4.5f, cy - 0.8f, cx + 4.5f, cy - 0.8f, ui(hex(0xE4EAF0)));
+        g.rect(cx - 2, cy - 1, 4, 5, ui(hex(0xE4EAF0)));
     }
 }
 
@@ -200,8 +200,8 @@ void drawDelIcon(Gfx& g, float cx, float cy, u32 color)
 {
     g.tri(cx - 11, cy, cx - 4, cy - 7, cx - 4, cy + 7, color);
     g.rect(cx - 4, cy - 7, 14, 14, color);
-    g.line(cx - 1, cy - 3.5f, cx + 6, cy + 3.5f, 1.8f, hex(0xE4EAF0));
-    g.line(cx - 1, cy + 3.5f, cx + 6, cy - 3.5f, 1.8f, hex(0xE4EAF0));
+    g.line(cx - 1, cy - 3.5f, cx + 6, cy + 3.5f, 1.8f, ui(hex(0xE4EAF0)));
+    g.line(cx - 1, cy + 3.5f, cx + 6, cy - 3.5f, 1.8f, ui(hex(0xE4EAF0)));
 }
 
 void drawEnterIcon(Gfx& g, float cx, float cy, u32 color)
@@ -221,11 +221,11 @@ void KeyboardIM::draw(Gfx& g)
             keyRect(r, c, x, y, w, h);
             const bool held = pressed_.row == r && pressed_.col == c;
             const bool special = k.special != None && k.special != Space;
-            u32 top = special ? hex(0xDCE3EA) : hex(0xFFFFFF, 0xF6);
-            u32 bot = special ? hex(0xC7D1DB) : hex(0xE9EFF4, 0xF6);
+            u32 top = special ? ui(hex(0xDCE3EA)) : ui(hex(0xFFFFFF, 0xF6));
+            u32 bot = special ? ui(hex(0xC7D1DB)) : ui(hex(0xE9EFF4, 0xF6));
             if (k.special == Enter) { top = lerp(kAccent, kWhite, 0.2f); bot = kAccentDeep; }
             if (k.special == Shift && (shift_ || capsLock_ || autoShift_) && layer_ == 0) {
-                top = hex(0xFFFFFF); bot = hex(0xF4F8FB);
+                top = lerp(ui(hex(0xFFFFFF)), kAccent, 0.25f); bot = lerp(ui(hex(0xF4F8FB)), kAccent, 0.25f);
             }
             if (held) { top = lerp(top, kInk, 0.15f); bot = lerp(bot, kInk, 0.15f); }
             g.roundRect(x, y + 1.5f, w, h, 7, kShadow);
@@ -262,7 +262,7 @@ void KeyboardIM::draw(Gfx& g)
             if (layer_ == 0 && upper() && t.size() == 1 && t[0] >= 'a' && t[0] <= 'z') t[0] = (char)(t[0] - 32);
             const float bw = w + 16, bh = 46, bx = x + w * 0.5f - bw * 0.5f, by = y - bh - 2;
             g.roundRect(bx, by + 2, bw, bh, 10, kShadow);
-            g.roundRect(bx, by, bw, bh, 10, kWhite);
+            g.roundRect(bx, by, bw, bh, 10, ui(kWhite));
             g.text(t.c_str(), bx + bw * 0.5f, by + (bh - g.lineHeight(0.95f)) * 0.5f, 0.95f, kInk, Align::Center);
         }
     }

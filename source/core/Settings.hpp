@@ -7,7 +7,7 @@ struct Settings {
     // General
     bool use24h = false;
     bool sounds = true;
-    int theme = 0;                 // 0 = light, 1 = dark
+    int theme = 0;                 // 0 = light, 1 = dark, 2 = auto (dark 8 PM - 7 AM)
 
     // Time zone of the console clock, for world clocks (minutes from UTC).
     bool homeZoneSet = false;

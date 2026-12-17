@@ -252,7 +252,7 @@ void CalendarScene::drawTop(Gfx& g)
     // Date block on the left, like a tear-off desk calendar.
     g.setDepth(depth::kHero * 0.5f);
     g.roundRect(26, 40, 96, 104, 12, kShadow);
-    g.roundRect(26, 38, 96, 104, 12, kWhite);
+    g.roundRect(26, 38, 96, 104, 12, ui(kWhite));
     g.roundRect(26, 38, 96, 28, 12, kAccentCal);
     g.rect(26, 54, 96, 12, kAccentCal);
     g.text(date::monthShort(s.m), 74, 42, 0.55f, kWhite, Align::Center);
@@ -346,7 +346,7 @@ void CalendarScene::drawWeek(Gfx& g)
         const float y = kWeekY + 26 + i * kWeekRowH;
         const bool sel = d == selected_;
         g.roundRect(6, y + 1, 308, kWeekRowH - 2, 8,
-                    sel ? hex(0xFFFFFF, 0xF4) : hex(0xFFFFFF, d == today ? 0xB0 : 0x70));
+                    sel ? ui(hex(0xFFFFFF, 0xF4)) : hex(0xFFFFFF, d == today ? 0xB0 : 0x70));
         if (sel) g.roundRect(6, y + 1, 4, kWeekRowH - 2, 2, kAccentCal);
         char label[16];
         snprintf(label, sizeof label, "%s %d", date::weekdayShort(i), dd.d);
@@ -391,7 +391,7 @@ void CalendarScene::drawAgenda(Gfx& g)
             g.text(n, x + 22, y + 12, 0.6f, today ? kAccentCal : kInk, Align::Center);
         }
         g.roundRect(x + 46, y + 2, w - 54, h - 4, 9,
-                    sel ? hex(0xFFFFFF, 0xF0) : (i == pressed ? hex(0xFFFFFF, 0xC0) : hex(0xFFFFFF, 0x88)));
+                    sel ? ui(hex(0xFFFFFF, 0xF0)) : (i == pressed ? ui(hex(0xFFFFFF, 0xC0)) : ui(hex(0xFFFFFF, 0x88))));
         g.roundRect(x + 50, y + 7, 3, h - 14, 1.5f, it.color);
         g.clip(x + 58, y, w - 70, h);
         g.text(it.title.c_str(), x + 58, y + 3, 0.48f, it.done ? kInkSoft : kInk);
@@ -545,12 +545,12 @@ void EventEditScene::drawBottom(Gfx& g)
     if (!e) return;
     const u32 accent = eventColor(e->color);
 
-    g.roundRect(kFX, kTitleY, kFW, kTitleH, 10, held_ == 0 ? hex(0xDCE6EF) : hex(0xFFFFFF, 0xE8));
+    g.roundRect(kFX, kTitleY, kFW, kTitleH, 10, held_ == 0 ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0xE8)));
     g.text("EVENT", kFX + 10, kTitleY + 2, 0.38f, kInkSoft);
     g.text(e->title.empty() ? "Tap to name it" : e->title.c_str(), kFX + 10, kTitleY + 15, 0.52f,
            e->title.empty() ? fade(kInkSoft, 0.7f) : kInk);
 
-    g.roundRect(kFX, kDateY, 200, kRowH, 10, held_ == 1 ? hex(0xDCE6EF) : hex(0xFFFFFF, 0xE8));
+    g.roundRect(kFX, kDateY, 200, kRowH, 10, held_ == 1 ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0xE8)));
     g.text(date::formatShort(e->date).c_str(), kFX + 10, kDateY + 6, 0.5f, kInk);
     drawChip(g, 214, kDateY, 98, kRowH, "All day", e->allDay, false, accent);
 
@@ -558,7 +558,7 @@ void EventEditScene::drawBottom(Gfx& g)
     for (int w = 0; w < 2; w++) {
         const float x = kFX + w * half;
         if (e->allDay) {
-            g.roundRect(x, kTimeY, half - 4, kRowH, 10, hex(0xFFFFFF, 0x60));
+            g.roundRect(x, kTimeY, half - 4, kRowH, 10, ui(hex(0xFFFFFF, 0x60)));
             g.text(w ? "End" : "Start", x + (half - 4) * 0.5f, kTimeY + 7, 0.45f, kInkSoft, Align::Center);
             continue;
         }

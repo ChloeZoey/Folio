@@ -15,7 +15,7 @@ void drawPanel(Gfx& g, float x, float y, float w, float h, float r)
 {
     g.roundRect(x, y + 2, w, h, r, kShadow);
     g.roundRect(x, y, w, h, r, kPanelEdge);
-    g.roundRectV(x + 1, y + 1.5f, w - 2, h - 2.5f, r - 1, hex(0xFFFFFF, 0xC8), hex(0xF2F6FA, 0xB0));
+    g.roundRectV(x + 1, y + 1.5f, w - 2, h - 2.5f, r - 1, ui(hex(0xFFFFFF, 0xC8)), ui(hex(0xF2F6FA, 0xB0)));
 }
 
 void drawButton(Gfx& g, float x, float y, float w, float h, const char* label,
@@ -40,14 +40,14 @@ void drawIconButton(Gfx& g, float x, float y, float w, float h, IconId icon, con
     const float top = y + 1.5f - lift;
     g.roundRect(x, y + 1.5f, w, h, r, kShadow);
     g.roundRectV(x, top, w, h, r,
-                 pressed ? hex(0xDDE7F0) : hex(0xFFFFFF, 0xF0),
-                 pressed ? hex(0xCBD8E4) : hex(0xE8EFF5, 0xF0));
+                 pressed ? ui(hex(0xDDE7F0)) : ui(hex(0xFFFFFF, 0xF0)),
+                 pressed ? ui(hex(0xCBD8E4)) : ui(hex(0xE8EFF5, 0xF0)));
     const float iconSize = h * 0.62f;
     const float scale = 0.5f;
     const float textW = g.textWidth(label, scale);
     const float total = iconSize + 4 + textW;
     const float left = x + (w - total) * 0.5f;
-    drawIcon(g, icon, left + iconSize * 0.5f, top + h * 0.5f, iconSize, accent, hex(0xF4F8FB));
+    drawIcon(g, icon, left + iconSize * 0.5f, top + h * 0.5f, iconSize, accent, ui(hex(0xF4F8FB)));
     g.text(label, left + iconSize + 4, top + (h - g.lineHeight(scale)) * 0.5f, scale, kInk);
 }
 
@@ -59,7 +59,7 @@ void drawWifi(Gfx& g, float x, float y, const SystemStatus& st)
     for (int i = 0; i < 3; i++) {
         float h = 4.0f + i * 3.5f;
         bool lit = st.wifiConnected() && i < st.wifiBars();
-        g.rect(x + i * 4.5f, y + 12 - h, 3, h, lit ? kInk : hex(0x24303C, 0x30));
+        g.rect(x + i * 4.5f, y + 12 - h, 3, h, lit ? kInk : inkA(0x30));
     }
 }
 
@@ -68,9 +68,9 @@ void drawBattery(Gfx& g, float x, float y, const SystemStatus& st)
     const float w = 22, h = 11;
     const int level = st.batteryLevel();
     u32 fill = st.charging() ? kGood : (level <= 1 ? kDanger : kInk);
-    g.roundRect(x, y, w, h, 2.5f, hex(0x24303C, 0xB0));
-    g.roundRect(x + 1.2f, y + 1.2f, w - 2.4f, h - 2.4f, 1.6f, hex(0xF4F8FB));
-    g.rect(x + w, y + 3, 2, h - 6, hex(0x24303C, 0xB0));
+    g.roundRect(x, y, w, h, 2.5f, inkA(0xB0));
+    g.roundRect(x + 1.2f, y + 1.2f, w - 2.4f, h - 2.4f, 1.6f, ui(hex(0xF4F8FB)));
+    g.rect(x + w, y + 3, 2, h - 6, inkA(0xB0));
     const float inner = w - 4.4f;
     const float fw = inner * (level / 5.0f);
     if (fw > 0) g.rect(x + 2.2f, y + 2.2f, fw, h - 4.4f, fill);
@@ -86,9 +86,9 @@ void drawBattery(Gfx& g, float x, float y, const SystemStatus& st)
 void drawStatusBar(Gfx& g, const char* title, const SystemStatus& status)
 {
     const float W = g.width(), H = kStatusBarH;
-    g.rectV(0, 0, W, H, hex(0xFFFFFF, 0xE0), hex(0xF0F5F9, 0xC8));
+    g.rectV(0, 0, W, H, ui(hex(0xFFFFFF, 0xE0)), ui(hex(0xF0F5F9, 0xC8)));
     g.rect(0, H - 1, W, 1, hex(0x9FB4C6, 0x80));
-    g.rect(0, H, W, 1, hex(0xFFFFFF, 0x90));
+    g.rect(0, H, W, 1, ui(hex(0xFFFFFF, 0x90)));
 
     const float scale = 0.5f;
     const float ty = (H - g.lineHeight(scale)) * 0.5f;
@@ -141,7 +141,7 @@ void drawBackdrop(Gfx& g, float timeSec, float alpha)
     for (float y = -cell + drift * 0.5f; y < H; y += cell) g.rect(0, y, W, 1, grid);
 
     // Soft light bloom in the upper corner.
-    g.circle(W * 0.82f, H * 0.08f, 90, fade(hex(0xFFFFFF, 0x50), alpha));
+    g.circle(W * 0.82f, H * 0.08f, 90, fade(ui(hex(0xFFFFFF, 0x50)), alpha));
 }
 
 #include "core/Input.hpp"
@@ -150,7 +150,7 @@ void drawSegmented(Gfx& g, float x, float y, float w, float h,
                    const char* const* labels, int count, int selected, u32 accent)
 {
     const float r = h * 0.5f;
-    g.roundRect(x, y, w, h, r, hex(0x24303C, 0x14));
+    g.roundRect(x, y, w, h, r, inkA(0x14));
     const float segW = w / count;
     if (selected >= 0 && selected < count) {
         g.roundRect(x + selected * segW + 2, y + 3, segW - 4, h - 4, r - 2, kShadow);
@@ -174,7 +174,7 @@ int segmentedHit(const Input& in, float x, float y, float w, float h, int count)
 void drawToggle(Gfx& g, float x, float y, bool on, u32 accent)
 {
     const float w = 40, h = 22, r = h * 0.5f;
-    g.roundRect(x, y, w, h, r, on ? accent : hex(0x24303C, 0x2A));
+    g.roundRect(x, y, w, h, r, on ? accent : inkA(0x2A));
     const float kx = on ? x + w - r : x + r;
     g.circle(kx, y + r + 1, r - 2, kShadow);
     g.circle(kx, y + r, r - 2.5f, kWhite);
@@ -188,7 +188,7 @@ void drawChip(Gfx& g, float x, float y, float w, float h, const char* label,
         g.roundRectV(x, y, w, h, r, lerp(accent, kWhite, 0.2f), accent);
     } else {
         g.roundRect(x, y + 1, w, h, r, kShadow);
-        g.roundRect(x, y, w, h, r, pressed ? hex(0xDCE6EF) : hex(0xFFFFFF, 0xE8));
+        g.roundRect(x, y, w, h, r, pressed ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0xE8)));
     }
     const float scale = 0.45f;
     g.text(label, x + w * 0.5f, y + (h - g.lineHeight(scale)) * 0.5f, scale,

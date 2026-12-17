@@ -94,7 +94,7 @@ void DatePickerScene::drawTop(Gfx& g)
 
 void DatePickerScene::drawBottom(Gfx& g)
 {
-    g.roundRectV(0, 0, 320, 260, 16, hex(0xFFFFFF, 0xF6), hex(0xEEF3F8, 0xF6));
+    g.roundRectV(0, 0, 320, 260, 16, ui(hex(0xFFFFFF, 0xF6)), ui(hex(0xEEF3F8, 0xF6)));
     g.text(title_.c_str(), 160, 6, 0.45f, kInkSoft, Align::Center);
 
     char head[32];

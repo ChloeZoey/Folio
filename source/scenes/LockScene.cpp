@@ -185,7 +185,7 @@ void LockScene::drawTop(Gfx& g)
     BigClockStyle style;
     style.size = 0.9f;
     style.on = kInk;
-    style.off = hex(0x24303C, 0x10);
+    style.off = inkA(0x10);
     style.accent = kAccentDeep;
     style.showSeconds = false;
     drawBigClock(g, 200, 34, now, style);
@@ -229,7 +229,7 @@ void LockScene::drawBottom(Gfx& g)
         for (int i = 0; i < slots; i++) {
             const float cx = 160 + sx + (i - (slots - 1) * 0.5f) * 22;
             if (i < n) g.circle(cx, 30, 7, kAccentDeep);
-            else g.ring(cx, 30, 5.5f, 7, hex(0x24303C, 0x50));
+            else g.ring(cx, 30, 5.5f, 7, inkA(0x50));
         }
         for (int k = 0; k < 12; k++) {
             const float x = kPadX + (k % 3) * (kKeyW + kKeyGap), y = kPadY + (k / 3) * (kKeyH + kKeyGap);
@@ -237,7 +237,7 @@ void LockScene::drawBottom(Gfx& g)
             if (k == 11) drawButton(g, x, y, kKeyW, kKeyH, "OK", heldKey_ == k, kAccentDeep);
             else {
                 g.roundRect(x, y + 2, kKeyW, kKeyH, 10, kShadow);
-                g.roundRect(x, y, kKeyW, kKeyH, 10, heldKey_ == k ? hex(0xDCE6EF) : hex(0xFFFFFF, 0xF0));
+                g.roundRect(x, y, kKeyW, kKeyH, 10, heldKey_ == k ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0xF0)));
                 g.text(kKeys[k], x + kKeyW * 0.5f, y + (kKeyH - g.lineHeight(special ? 0.5f : 0.75f)) * 0.5f,
                        special ? 0.5f : 0.75f, special ? kInkSoft : kInk, Align::Center);
             }
@@ -256,7 +256,7 @@ void LockScene::drawBottom(Gfx& g)
         for (int x : dots_) on |= x == d;
         const float cx = dotX(d) + sx, cy = dotY(d);
         if (on) g.circle(cx, cy, 16, fade(kAccent, 0.25f));
-        g.circle(cx, cy, 7, on ? kAccentDeep : hex(0x24303C, 0x60));
+        g.circle(cx, cy, 7, on ? kAccentDeep : inkA(0x60));
     }
     g.text(mode_ == Setup && first_.empty() ? "Connect at least 4 dots" : "", 160, 218, 0.42f, kInkSoft, Align::Center);
 }

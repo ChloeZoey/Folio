@@ -198,7 +198,7 @@ void NotesScene::drawTop(Gfx& g)
     g.setDepth(depth::kPanel);
     // Paper-like page
     g.roundRect(20, 30, 360, 202, 6, kShadow);
-    g.roundRectV(20, 28, 360, 202, 6, hex(0xFFFDF4), hex(0xFBF6E4));
+    g.roundRectV(20, 28, 360, 202, 6, ui(hex(0xFFFDF4)), ui(hex(0xFBF6E4)));
     for (float y = 76; y < 226; y += 18) g.rect(30, y, 340, 1, hex(0xE0B040, 0x30));
     g.rect(52, 32, 1, 196, hex(0xE5484D, 0x40));
     g.setDepth(depth::kContent);
@@ -231,7 +231,7 @@ void NotesScene::drawBottom(Gfx& g)
         list_.draw(g, [&](Gfx& g, int i, float x, float y, float w, float h, bool sel) {
             const Note& n = notes::all()[rows_[i]];
             g.roundRect(x + 2, y + 2, w - 10, h - 4, 10,
-                        sel ? hex(0xFFFDF4) : (i == pressed ? hex(0xFFFFFF, 0xC0) : hex(0xFFFFFF, 0x90)));
+                        sel ? ui(hex(0xFFFDF4)) : (i == pressed ? ui(hex(0xFFFFFF, 0xC0)) : ui(hex(0xFFFFFF, 0x90))));
             if (sel) g.roundRect(x + 2, y + 2, 4, h - 4, 2, kAccentNotes);
             float tx = x + 12;
             if (n.pinned) { drawPin(g, tx + 4, y + 12, kAccentNotes); tx += 14; }

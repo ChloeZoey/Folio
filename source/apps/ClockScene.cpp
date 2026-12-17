@@ -245,7 +245,7 @@ void ClockScene::drawAlarms(Gfx& g)
     alarmList_.draw(g, [&](Gfx& g, int i, float x, float y, float w, float h, bool sel) {
         const Alarm& a = alarms[i];
         g.roundRect(x + 2, y + 2, w - 10, h - 4, 10,
-                    sel ? hex(0xFFFFFF, 0xF0) : (i == pressed ? hex(0xFFFFFF, 0xC0) : hex(0xFFFFFF, 0x90)));
+                    sel ? ui(hex(0xFFFFFF, 0xF0)) : (i == pressed ? ui(hex(0xFFFFFF, 0xC0)) : ui(hex(0xFFFFFF, 0x90))));
         if (sel) g.roundRect(x + 2, y + 2, 4, h - 4, 2, kAccentClock);
         char t[16];
         rtc::formatHM(t, sizeof t, a.hour, a.minute, settings().use24h);
@@ -278,7 +278,7 @@ void ClockScene::drawWorld(Gfx& g)
     cityList_.draw(g, [&](Gfx& g, int i, float x, float y, float w, float h, bool sel) {
         const WorldCity& c = cities[i];
         g.roundRect(x + 2, y + 2, w - 10, h - 4, 10,
-                    sel ? hex(0xFFFFFF, 0xF0) : (i == pressed ? hex(0xFFFFFF, 0xC0) : hex(0xFFFFFF, 0x90)));
+                    sel ? ui(hex(0xFFFFFF, 0xF0)) : (i == pressed ? ui(hex(0xFFFFFF, 0xC0)) : ui(hex(0xFFFFFF, 0x90))));
         if (sel) g.roundRect(x + 2, y + 2, 4, h - 4, 2, kAccentClock);
         g.text(c.name.c_str(), x + 14, y + 4, 0.55f, kInk);
         char buf[48];

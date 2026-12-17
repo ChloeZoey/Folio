@@ -144,6 +144,7 @@ std::string cryptoSelfTest()
 void debugAutoOpen(App& app)
 {
     if (debugDemo()) seedDemoData();
+    if (debugFlag("/dark")) settings().theme = 1;
     const char* name = POCKETOS_AUTOOPEN;
     // "app/extra" opens the app; scenes may read the extra via debugExtra().
     char base[32];

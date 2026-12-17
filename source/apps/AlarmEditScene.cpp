@@ -194,7 +194,7 @@ void AlarmEditScene::drawBottom(Gfx& g)
         const bool on = alarm_.days & (1 << d);
         const float cx = kDaysX + d * 42 + kDayW * 0.5f, cy = kDaysY + kDayW * 0.5f;
         g.circle(cx, cy + 1, kDayW * 0.5f, kShadow);
-        g.circle(cx, cy, kDayW * 0.5f, on ? kAccentClock : hex(0xFFFFFF, 0xE0));
+        g.circle(cx, cy, kDayW * 0.5f, on ? kAccentClock : ui(hex(0xFFFFFF, 0xE0)));
         g.text(kDayLetters[d], cx, cy - g.lineHeight(0.55f) * 0.5f, 0.55f, on ? kWhite : kInkSoft, Align::Center);
     }
 

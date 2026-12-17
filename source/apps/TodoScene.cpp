@@ -44,8 +44,8 @@ void drawCheckbox(Gfx& g, float x, float y, float s, bool checked, u32 accent)
         g.line(x + s * 0.22f, y + s * 0.52f, x + s * 0.42f, y + s * 0.72f, 2.6f, kWhite);
         g.line(x + s * 0.42f, y + s * 0.72f, x + s * 0.78f, y + s * 0.3f, 2.6f, kWhite);
     } else {
-        g.roundRect(x, y, s, s, 6, hex(0x24303C, 0x50));
-        g.roundRect(x + 2, y + 2, s - 4, s - 4, 4.5f, hex(0xFFFFFF));
+        g.roundRect(x, y, s, s, 6, inkA(0x50));
+        g.roundRect(x + 2, y + 2, s - 4, s - 4, 4.5f, ui(hex(0xFFFFFF)));
     }
 }
 
@@ -216,7 +216,7 @@ void TodoScene::drawBottom(Gfx& g)
         list_.draw(g, [&](Gfx& g, int i, float x, float y, float w, float h, bool sel) {
             const Task& t = todos::all()[rows_[i]];
             g.roundRect(x + 2, y + 2, w - 10, h - 4, 10,
-                        sel ? hex(0xFFFFFF, 0xF0) : (i == pressed ? hex(0xFFFFFF, 0xC0) : hex(0xFFFFFF, 0x90)));
+                        sel ? ui(hex(0xFFFFFF, 0xF0)) : (i == pressed ? ui(hex(0xFFFFFF, 0xC0)) : ui(hex(0xFFFFFF, 0x90))));
             g.roundRect(x + 2, y + 6, 3, h - 12, 1.5f, priorityColor(t.priority));
             drawCheckbox(g, x + 12, y + (h - 22) * 0.5f, 22, t.done, kAccentTodo);
             const std::string due = dueLabel(t);
@@ -340,7 +340,7 @@ void TaskEditScene::drawBottom(Gfx& g)
     if (!t) return;
 
     auto field = [&](float y, float h, const char* label, const std::string& value, bool held) {
-        g.roundRect(kFieldX, y, kFieldW, h, 10, held ? hex(0xDCE6EF) : hex(0xFFFFFF, 0xE8));
+        g.roundRect(kFieldX, y, kFieldW, h, 10, held ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0xE8)));
         g.text(label, kFieldX + 10, y + 3, 0.4f, kInkSoft);
         std::string v = value.empty() ? "Tap to add" : value;
         size_t nl = v.find('\n');

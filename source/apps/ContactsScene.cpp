@@ -243,7 +243,7 @@ void ContactsScene::drawTop(Gfx& g)
 void ContactsScene::drawBottom(Gfx& g)
 {
     std::string find = filter_.empty() ? "Find..." : "\"" + filter_ + "\"";
-    g.roundRect(kFindX, kFindY, kFindW, kFindH, 13, held_ == 0 ? hex(0xDCE6EF) : hex(0xFFFFFF, 0xE8));
+    g.roundRect(kFindX, kFindY, kFindW, kFindH, 13, held_ == 0 ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0xE8)));
     drawIcon(g, IconId::Find, kFindX + 16, kFindY + 13, 16, kInkSoft, kWhite);
     g.text(find.c_str(), kFindX + 30, kFindY + 5, 0.5f, filter_.empty() ? kInkSoft : kInk);
     drawChip(g, kNewX, kFindY, kNewW, kFindH, "+ New", true, held_ == 1, kAccentContacts);
@@ -259,7 +259,7 @@ void ContactsScene::drawBottom(Gfx& g)
             // Letter header when the initial changes
             const bool header = i == 0 || firstLetter(all[rows_[i - 1]]) != firstLetter(c);
             g.roundRect(x + 2, y + 2, w - 10, h - 4, 10,
-                        sel ? hex(0xFFFFFF, 0xF0) : (i == pressed ? hex(0xFFFFFF, 0xC0) : hex(0xFFFFFF, 0x80)));
+                        sel ? ui(hex(0xFFFFFF, 0xF0)) : (i == pressed ? ui(hex(0xFFFFFF, 0xC0)) : ui(hex(0xFFFFFF, 0x80))));
             drawAvatar(g, c, x + 22, y + h * 0.5f, 13);
             const std::string sub = !c.company.empty() && c.company != c.displayName() ? c.company
                                   : !c.mobile.empty() ? c.mobile : c.email;
@@ -373,7 +373,7 @@ void ContactEditScene::drawBottom(Gfx& g)
     const int pressed = fields_.pressedRow();
     fields_.draw(g, [&](Gfx& g, int i, float x, float y, float w, float h, bool sel) {
         g.roundRect(x + 2, y + 2, w - 10, h - 4, 9,
-                    sel ? hex(0xFFFFFF, 0xF0) : (i == pressed ? hex(0xDCE6EF) : hex(0xFFFFFF, 0x90)));
+                    sel ? ui(hex(0xFFFFFF, 0xF0)) : (i == pressed ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0x90))));
         g.text(kFields[i].label, x + 12, y + 3, 0.38f, kAccentContacts);
         std::string v = kFields[i].member ? (*c).*kFields[i].member : (c->birthday ? age(c->birthday) : "");
         std::replace(v.begin(), v.end(), '\n', ',');

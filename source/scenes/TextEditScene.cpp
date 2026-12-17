@@ -127,15 +127,15 @@ void TextEditScene::update(App& app, const Input& in, float dt)
 void TextEditScene::drawTop(Gfx& g)
 {
     g.setDepth(depth::kPanel);
-    g.rect(0, 0, Gfx::kTopW, Gfx::kH, hex(0xE8EEF4, 0xE0));   // hide the scene behind
+    g.rect(0, 0, Gfx::kTopW, Gfx::kH, ui(hex(0xE8EEF4, 0xE0)));   // hide the scene behind
     drawPanel(g, 12, 24, 376, 210);
-    g.roundRect(13, 25, 374, 207, 9, hex(0xFFFFFF, 0xF0));
+    g.roundRect(13, 25, 374, 207, 9, ui(hex(0xFFFFFF, 0xF0)));
     g.setDepth(depth::kContent);
     g.text(title_.c_str(), 26, 30, 0.45f, kInkSoft);
     char count[24];
     snprintf(count, sizeof count, "%u / %u", (unsigned)utf8::length(text_), (unsigned)maxChars_);
     g.text(count, 374, 30, 0.42f, kInkSoft, Align::Right);
-    g.rect(26, 47, 348, 1, hex(0x24303C, 0x14));
+    g.rect(26, 47, 348, 1, inkA(0x14));
 
     layout_.update(g, text_, kTextW, kScale);
     const auto& lines = layout_.lines();
@@ -165,13 +165,13 @@ void TextEditScene::drawTop(Gfx& g)
     if (lines.size() > (size_t)visible) {   // scroll indicator
         const float barH = std::max(12.0f, kTextH * visible / lines.size());
         const float barY = kTextY + (kTextH - barH) * (scroll_ / (lines.size() - visible));
-        g.roundRect(380, barY, 3, barH, 1.5f, hex(0x24303C, 0x40));
+        g.roundRect(380, barY, 3, barH, 1.5f, inkA(0x40));
     }
 }
 
 void TextEditScene::drawBottom(Gfx& g)
 {
-    g.rect(0, 0, Gfx::kBottomW, Gfx::kH, hex(0xD5DEE7, 0xF4));
+    g.rect(0, 0, Gfx::kBottomW, Gfx::kH, ui(hex(0xD5DEE7, 0xF4)));
     drawChip(g, kCancelX, kBarY, kBarW, kBarH, "Cancel", false, held_ == 0, kAccentDeep);
     drawChip(g, kDoneX, kBarY, kBarW, kBarH, "Done", true, held_ == 1, kAccentDeep);
     g.text(im_->name(), 160, kBarY + 7, 0.42f, kInkSoft, Align::Center);

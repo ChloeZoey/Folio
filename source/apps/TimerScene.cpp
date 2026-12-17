@@ -55,7 +55,7 @@ void keyRect(int i, float& x, float& y)
 
 void drawRing(Gfx& g, float cx, float cy, float r, float thick, float progress, u32 color)
 {
-    g.ring(cx, cy, r - thick, r, hex(0x24303C, 0x18), 64);
+    g.ring(cx, cy, r - thick, r, inkA(0x18), 64);
     if (progress <= 0) return;
     // Arc from 12 o'clock, clockwise, as a pie of thin quads.
     const int seg = std::max(2, (int)(64 * progress));
@@ -301,7 +301,7 @@ void TimerScene::drawNew(Gfx& g)
         const bool held = held_ == i;
         g.roundRect(x, y + 1.5f, kKeyW, kKeyH, 10, kShadow);
         g.roundRectV(x, y + (held ? 1.5f : 0), kKeyW, kKeyH, 10,
-                     held ? hex(0xDCE6EF) : hex(0xFFFFFF, 0xF4), held ? hex(0xCAD7E3) : hex(0xEAF0F5, 0xF4));
+                     held ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0xF4)), held ? ui(hex(0xCAD7E3)) : ui(hex(0xEAF0F5, 0xF4)));
         g.text(kKeys[i], x + kKeyW * 0.5f, y + (held ? 1.5f : 0) + (kKeyH - g.lineHeight(0.7f)) * 0.5f, 0.7f,
                i == 11 ? kInkSoft : kInk, Align::Center);
     }
@@ -318,7 +318,7 @@ void TimerScene::drawTimers(Gfx& g)
     const s64 now = (s64)rtc::nowMs();
     list_.draw(g, [&](Gfx& g, int i, float x, float y, float w, float h, bool sel) {
         const CountdownTimer& t = timers[i];
-        g.roundRect(x + 2, y + 2, w - 10, h - 4, 9, sel ? hex(0xFFFFFF, 0xF0) : hex(0xFFFFFF, 0x90));
+        g.roundRect(x + 2, y + 2, w - 10, h - 4, 9, sel ? ui(hex(0xFFFFFF, 0xF0)) : ui(hex(0xFFFFFF, 0x90)));
         if (sel) g.roundRect(x + 2, y + 2, 4, h - 4, 2, kAccentTimer);
         g.text(t.label.c_str(), x + 14, y + (h - g.lineHeight(0.5f)) * 0.5f, 0.5f, kInk);
         char buf[16];

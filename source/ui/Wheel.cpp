@@ -83,9 +83,9 @@ bool Wheel::update(const Input& in, float dt, bool focused)
 void Wheel::draw(Gfx& g, const Label& label, bool focused, unsigned accent) const
 {
     const float cy = y_ + h_ * 0.5f;
-    g.roundRect(x_, y_, w_, h_, 12, hex(0xFFFFFF, 0x90));
+    g.roundRect(x_, y_, w_, h_, 12, ui(hex(0xFFFFFF, 0x90)));
     g.roundRect(x_ + 3, cy - itemH_ * 0.5f, w_ - 6, itemH_, 8,
-                focused ? fade(accent, 0.28f) : hex(0x24303C, 0x14));
+                focused ? fade(accent, 0.28f) : inkA(0x14));
 
     g.clip(x_, y_, w_, h_);
     const int center = (int)floorf(pos_);

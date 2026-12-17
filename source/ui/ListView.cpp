@@ -116,6 +116,6 @@ void ListView::draw(Gfx& g, const DrawRow& drawRow) const
     if (total > h_ + 1) {
         float barH = std::max(16.0f, h_ * h_ / total);
         float barY = y_ + (h_ - barH) * (scroll_ / maxScroll());
-        g.roundRect(x_ + w_ - 4, barY, 3, barH, 1.5f, theme::hex(0x24303C, 0x40));
+        g.roundRect(x_ + w_ - 4, barY, 3, barH, 1.5f, theme::inkA(0x40));
     }
 }

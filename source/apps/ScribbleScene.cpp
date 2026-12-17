@@ -249,14 +249,14 @@ void ScribbleScene::drawBottom(Gfx& g)
     if (strokes_.empty() && !drawing_)
         g.text("Draw anywhere on this page", 160, 90, 0.5f, fade(kInkSoft, 0.6f), Align::Center);
 
-    g.rect(0, kCanvasH, 320, 240 - kCanvasH, hex(0xEEF3F8));
+    g.rect(0, kCanvasH, 320, 240 - kCanvasH, ui(hex(0xEEF3F8)));
     for (int i = 0; i < kInkCount; i++) {
         const float cx = kSwX + i * kSwW + kSwW * 0.5f - 1, cy = kBarY + kBarH * 0.5f;
         if (i == color_ && !eraser_) g.circle(cx, cy, 13, fade(kInks[i], 0.3f));
         g.circle(cx, cy, 9, kInks[i]);
     }
     // Pen size preview
-    g.roundRect(kSizeX, kBarY, kSizeW, kBarH, 10, hex(0xFFFFFF, 0xE8));
+    g.roundRect(kSizeX, kBarY, kSizeW, kBarH, 10, ui(hex(0xFFFFFF, 0xE8)));
     g.circle(kSizeX + kSizeW * 0.5f, kBarY + kBarH * 0.5f, kWidths[size_] * 0.5f + 1, eraser_ ? kInkSoft : kInks[color_]);
     drawChip(g, kEraseX, kBarY, kEraseW, kBarH, "Erase", eraser_, false, kAccentDeep);
     drawChip(g, kUndoX, kBarY, kUndoW, kBarH, "Undo", false, held_ == 0, kAccentDeep);

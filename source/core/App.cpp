@@ -138,6 +138,14 @@ void App::lockNow()
 void App::update(float dt)
 {
     time_ += dt;
+    {
+        int want = settings().theme;
+        if (want == 2) {
+            const int h = rtc::now().hour;
+            want = (h >= 20 || h < 7) ? 1 : 0;
+        }
+        if ((want == 1) != theme::g_dark) theme::applyTheme(want);
+    }
     if (backFromAway_) {
         backFromAway_ = false;
         const u64 away = awayStartMs_ ? rtc::nowMs() - awayStartMs_ : 0;

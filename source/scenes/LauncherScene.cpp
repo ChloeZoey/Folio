@@ -144,7 +144,7 @@ void LauncherScene::drawBottom(Gfx& g)
 
         if (i == selected_) {
             g.roundRect(cx + 4, cy + 1, kCellW - 8, kRowH - 2, 12, fade(kAccent, 0.55f + 0.35f * pulse));
-            g.roundRect(cx + 6, cy + 3, kCellW - 12, kRowH - 6, 10, hex(0xFFFFFF, 0xE0));
+            g.roundRect(cx + 6, cy + 3, kCellW - 12, kRowH - 6, 10, ui(hex(0xFFFFFF, 0xE0)));
         }
 
         const bool pressed = (i == pressedCell_);
@@ -159,7 +159,7 @@ void LauncherScene::drawBottom(Gfx& g)
     }
 
     // Dock
-    g.roundRect(4, kDockY - 4, Gfx::kBottomW - 8, kDockBtnH + 8, 14, hex(0xFFFFFF, 0x70));
+    g.roundRect(4, kDockY - 4, Gfx::kBottomW - 8, kDockBtnH + 8, 14, ui(hex(0xFFFFFF, 0x70)));
     drawIconButton(g, kFindX, kDockY, kDockBtnW, kDockBtnH, IconId::Find, "Find", findHeld_, kAccentDeep);
     drawIconButton(g, kLockX, kDockY, kDockBtnW, kDockBtnH, IconId::Lock, "Lock", lockHeld_, kAccentDeep);
     g.text("START  Exit", Gfx::kBottomW * 0.5f, kDockY + 9, 0.4f, kInkSoft, Align::Center);

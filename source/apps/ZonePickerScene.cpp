@@ -121,7 +121,7 @@ void ZonePickerScene::drawBottom(Gfx& g)
     const CityInfo* cities = cityCatalog(&n);
     const int pressed = list_.pressedRow();
     list_.draw(g, [&](Gfx& g, int i, float x, float y, float w, float h, bool sel) {
-        if (sel || i == pressed) g.roundRect(x + 2, y + 2, w - 10, h - 4, 8, sel ? fade(kAccentClock, 0.2f) : hex(0xFFFFFF, 0x80));
+        if (sel || i == pressed) g.roundRect(x + 2, y + 2, w - 10, h - 4, 8, sel ? fade(kAccentClock, 0.2f) : ui(hex(0xFFFFFF, 0x80)));
         g.text(cities[i].name, x + 12, y + (h - g.lineHeight(0.55f)) * 0.5f, 0.55f, kInk);
         char buf[24];
         formatOffset(buf, sizeof buf, cities[i].utcOffset + (dst_ ? 60 : 0));

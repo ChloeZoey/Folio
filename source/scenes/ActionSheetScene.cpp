@@ -61,12 +61,12 @@ void ActionSheetScene::drawBottom(Gfx& g)
     g.text(title_.c_str(), 160, top - 22, 0.5f, hex(0xFFFFFF, 0xE0), Align::Center);
 
     g.roundRect(kPadX, top + 2, kRowW, n * kRowH, 12, kShadow);
-    g.roundRect(kPadX, top, kRowW, n * kRowH, 12, hex(0xFFFFFF, 0xF4));
+    g.roundRect(kPadX, top, kRowW, n * kRowH, 12, ui(hex(0xFFFFFF, 0xF4)));
     for (int i = 0; i < n; i++) {
         const float y = rowY(i);
         if (i == held_ || i == selected_)
-            g.rect(kPadX + 4, y + 2, kRowW - 8, kRowH - 4, i == held_ ? hex(0xDCE6EF) : fade(kAccent, 0.14f));
-        if (i > 0) g.rect(kPadX + 10, y, kRowW - 20, 1, hex(0x24303C, 0x14));
+            g.rect(kPadX + 4, y + 2, kRowW - 8, kRowH - 4, i == held_ ? ui(hex(0xDCE6EF)) : fade(kAccent, 0.14f));
+        if (i > 0) g.rect(kPadX + 10, y, kRowW - 20, 1, inkA(0x14));
         std::string label = options_[i];
         const bool danger = !label.empty() && label[0] == '!';
         if (danger) label = label.substr(1);
@@ -76,6 +76,6 @@ void ActionSheetScene::drawBottom(Gfx& g)
 
     const float cy = 240 - 8 - kRowH;
     g.roundRect(kPadX, cy + 2, kRowW, kRowH, 12, kShadow);
-    g.roundRect(kPadX, cy, kRowW, kRowH, 12, held_ == n ? hex(0xDCE6EF) : hex(0xFFFFFF, 0xF8));
+    g.roundRect(kPadX, cy, kRowW, kRowH, 12, held_ == n ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0xF8)));
     g.text("Cancel", 160, cy + (kRowH - g.lineHeight(0.58f)) * 0.5f, 0.58f, kInk, Align::Center);
 }

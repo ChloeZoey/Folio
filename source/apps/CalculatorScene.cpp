@@ -257,7 +257,7 @@ void CalculatorScene::drawTop(Gfx& g)
             g.text(l.expr.c_str(), x + w - 14, y + 2, 0.45f, kInkSoft, Align::Right);
             std::string r = "= " + l.result;
             g.text(r.c_str(), x + w - 14, y + 17, 0.62f, kInk, Align::Right);
-            g.rect(x + 8, y + h - 1, w - 22, 1, hex(0x24303C, 0x10));
+            g.rect(x + 8, y + h - 1, w - 22, 1, inkA(0x10));
         });
     }
 
@@ -310,9 +310,9 @@ void CalculatorScene::drawBottom(Gfx& g)
         switch (k.kind) {
         case Op: top = lerp(kOpColor, kWhite, 0.2f); bot = kOpColor; ink = kWhite; break;
         case Equals: top = lerp(kAccent, kWhite, 0.2f); bot = kAccentDeep; ink = kWhite; break;
-        case Clear: case Delete: top = hex(0xE9EEF3); bot = hex(0xD3DCE5); ink = kDanger; break;
-        case Func: top = hex(0xE4E9F2); bot = hex(0xCDD6E3); ink = kAccentCalc; break;
-        default: top = hex(0xFFFFFF, 0xF4); bot = hex(0xEAF0F5, 0xF4); break;
+        case Clear: case Delete: top = ui(hex(0xE9EEF3)); bot = ui(hex(0xD3DCE5)); ink = kDanger; break;
+        case Func: top = ui(hex(0xE4E9F2)); bot = ui(hex(0xCDD6E3)); ink = theme::g_dark ? hex(0x9FB4D6) : kAccentCalc; break;
+        default: top = ui(hex(0xFFFFFF, 0xF4)); bot = ui(hex(0xEAF0F5, 0xF4)); break;
         }
         if (held) { top = lerp(top, kInk, 0.12f); bot = lerp(bot, kInk, 0.12f); }
         g.roundRect(x, y + 1.5f, kKeyW, kKeyH, 8, kShadow);

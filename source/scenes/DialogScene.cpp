@@ -54,8 +54,8 @@ void DialogScene::drawBottom(Gfx& g)
 {
     const float W = Gfx::kBottomW;
     g.roundRect(0, kSheetY + 2, W, 240 - kSheetY + 20, 18, kShadow);
-    g.roundRectV(0, kSheetY, W, 240 - kSheetY + 20, 18, hex(0xFFFFFF, 0xF6), hex(0xEEF3F8, 0xF6));
-    g.roundRect(W * 0.5f - 18, kSheetY + 6, 36, 4, 2, hex(0x24303C, 0x24));
+    g.roundRectV(0, kSheetY, W, 240 - kSheetY + 20, 18, ui(hex(0xFFFFFF, 0xF6)), ui(hex(0xEEF3F8, 0xF6)));
+    g.roundRect(W * 0.5f - 18, kSheetY + 6, 36, 4, 2, inkA(0x24));
 
     g.text(title_.c_str(), W * 0.5f, kSheetY + 18, 0.68f, kInk, Align::Center);
     g.textWrapped(message_.c_str(), 24, kSheetY + 46, 0.5f, kInkSoft, W - 48);
