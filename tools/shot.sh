@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out="$1"; scene="${2:-}"; secs="${3:-8}"
-if [[ -n "$scene" ]]; then ./build.sh clean >/dev/null; ./build.sh AUTOOPEN="$scene" | grep -E "error" || true; fi
+if [[ -n "$scene" ]]; then ./build.sh clean >/dev/null; ./build.sh AUTOOPEN="$scene" 2>&1 | grep -E "error:|warning:" || true; fi
 # Only emulators started by this script use -w, so cleanup never touches
 # one the user opened with run.sh.
 close_emulator() {
@@ -20,4 +20,4 @@ spectacle -b -n -a -o "$out" >/dev/null 2>&1 || true
 close_emulator
 sleep 1
 if pgrep -f "^azahar -w .*PocketOS.3dsx" >/dev/null; then echo "WARNING: emulator still running" >&2; fi
-if [[ -n "$scene" ]]; then ./build.sh clean >/dev/null; ./build.sh | grep -E "error" || true; fi
+if [[ -n "$scene" ]]; then ./build.sh clean >/dev/null; ./build.sh 2>&1 | grep -E "error:|warning:" || true; fi

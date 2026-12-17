@@ -3,6 +3,8 @@
 #include <3ds.h>
 #include <algorithm>
 
+#include "apps/Services.hpp"
+#include "core/Backlight.hpp"
 #include "core/Clock.hpp"
 #include "core/DebugOpen.hpp"
 #include "core/Settings.hpp"
@@ -38,6 +40,8 @@ bool App::init()
     storage::init();
     settings().load();
     sound::init();
+    backlight::init();
+    services::init();
     status_.init();
     gfx_.init();
     hidSetRepeatParameters(18, 5);   // frames before repeat, frames between repeats
@@ -56,6 +60,7 @@ void App::fini()
     gfx_.fini();
     status_.fini();
     sound::fini();
+    backlight::fini();
     if (romfsOk_) romfsExit();
     C2D_Fini();
     C3D_Fini();
@@ -88,6 +93,15 @@ void App::pop()
     ops_.push_back(Op{nullptr});
 }
 
+void App::goHome()
+{
+    sound::play(Sfx::Close);
+    // Drop everything between the launcher and the top instantly, then
+    // animate the final step back to the launcher.
+    while (stack_.size() > 2) stack_.erase(stack_.end() - 2);
+    pop();
+}
+
 void App::toast(const char* message)
 {
     toast_ = message;
@@ -98,6 +112,7 @@ void App::update(float dt)
 {
     time_ += dt;
     if (toastTime_ > 0) toastTime_ -= dt;
+    services::tick(*this);
 
     if (tr_.active) {
         // Input is ignored mid-transition so taps can't land on a moving scene.
@@ -112,7 +127,12 @@ void App::update(float dt)
         startNextOp();
         return;
     }
-    if (!stack_.empty()) stack_.back()->update(*this, input_, dt);
+    Scene* top = stack_.back().get();
+    if (stack_.size() > 1 && input_.pressed(KEY_START) && !top->handlesStart()) {
+        goHome();
+        return;
+    }
+    top->update(*this, input_, dt);
     if (!ops_.empty()) startNextOp();
 }
 
@@ -238,7 +258,7 @@ void App::drawScreen(bool top)
         if (tr_.active && !tr_.overlay && tr_.t < 0.5f) titled = tr_.from;
         // Overlays keep the title of the scene they cover.
         for (size_t i = stack_.size(); titled->isOverlay() && i-- > 0;) titled = stack_[i].get();
-        drawStatusBar(gfx_, titled->title(), status_);
+        if (titled->showsStatusBar()) drawStatusBar(gfx_, titled->title(), status_);
     } else if (toastTime_ > 0) {
         const float a = std::min(1.0f, toastTime_ / 0.3f);
         const float scale = 0.5f;

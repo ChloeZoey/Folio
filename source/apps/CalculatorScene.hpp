@@ -1,0 +1,44 @@
+#pragma once
+// Printing-tape calculator. Keypad on the touch screen, tape and the
+// current expression on top. Hold L for second functions; R toggles DEG/RAD.
+
+#include <string>
+#include <vector>
+
+#include "core/Scene.hpp"
+#include "ui/ListView.hpp"
+
+class CalculatorScene : public Scene {
+public:
+    CalculatorScene();
+    ~CalculatorScene() override;
+
+    void update(App& app, const Input& in, float dt) override;
+    void drawTop(Gfx& g) override;
+    void drawBottom(Gfx& g) override;
+    const char* title() const override { return "Calculator"; }
+
+private:
+    struct TapeLine {
+        std::string expr;
+        std::string result;
+        double value;
+    };
+
+    void press(int key, bool second);
+    void insert(const std::string& token, bool isOperator);
+    void evaluateNow();
+    std::string expression() const;
+    void load();
+    void save() const;
+
+    std::vector<std::string> tokens_;   // each key press appends one token
+    std::vector<TapeLine> tape_;
+    ListView tapeList_;
+    double ans_ = 0;
+    bool degrees_ = true;
+    bool justEvaluated_ = false;
+    std::string error_;
+    int held_ = -1;
+    bool second_ = false;
+};

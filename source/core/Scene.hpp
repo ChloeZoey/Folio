@@ -23,6 +23,12 @@ public:
     // below them, which stays visible but dimmed and receives no input.
     virtual bool isOverlay() const { return false; }
 
+    // START returns to the launcher unless the scene uses START itself.
+    virtual bool handlesStart() const { return false; }
+
+    // Full-screen scenes (nightstand, lock screen) can hide the status bar.
+    virtual bool showsStatusBar() const { return true; }
+
     // Called when the scene becomes the top of the stack again after a
     // scene above it was popped (e.g. to reload data an editor changed).
     virtual void onResume(App& app) { (void)app; }

@@ -4,3 +4,7 @@
 
 class App;
 void debugAutoOpen(App& app);
+
+// True when the debug build was asked for "<scene>/demo": scenes may then
+// fill themselves with sample data for screenshots.
+bool debugDemo();

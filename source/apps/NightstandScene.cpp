@@ -1,0 +1,89 @@
+#include "apps/NightstandScene.hpp"
+
+#include <3ds.h>
+#include <cmath>
+#include <cstdio>
+
+#include "apps/Services.hpp"
+#include "core/App.hpp"
+#include "core/Backlight.hpp"
+#include "core/Clock.hpp"
+#include "core/Settings.hpp"
+#include "core/Sound.hpp"
+#include "ui/BigClock.hpp"
+#include "ui/Gfx.hpp"
+#include "ui/Theme.hpp"
+
+using namespace theme;
+
+namespace {
+const u32 kGlow = hex(0xFF7A45);
+}
+
+NightstandScene::NightstandScene()
+{
+    aptSetSleepAllowed(false);
+}
+
+NightstandScene::~NightstandScene()
+{
+    backlight::setBottom(true);
+    aptSetSleepAllowed(true);
+}
+
+void NightstandScene::onResume(App&)
+{
+    graceSec_ = 0.6f;   // e.g. after an alarm was dismissed
+}
+
+void NightstandScene::update(App& app, const Input& in, float dt)
+{
+    t_ += dt;
+    if (graceSec_ > 0) {
+        graceSec_ -= dt;
+        if (graceSec_ <= 0) backlight::setBottom(false);
+        return;
+    }
+    if (in.down) {
+        backlight::setBottom(true);
+        sound::play(Sfx::Close);
+        app.pop();
+    }
+}
+
+void NightstandScene::drawTop(Gfx& g)
+{
+    g.rect(0, 0, Gfx::kTopW, Gfx::kH, hex(0x05080C));
+
+    // Drift slowly so nothing stays in one place all night.
+    const float dx = sinf(t_ * 0.013f) * 30, dy = sinf(t_ * 0.017f) * 16;
+    BigClockStyle st;
+    st.size = 1.25f;
+    st.on = fade(kGlow, 0.85f);
+    st.off = hex(0xFF7A45, 0x10);
+    st.accent = fade(kGlow, 0.6f);
+    st.showSeconds = false;
+    g.setDepth(depth::kContent);
+    const LocalTime now = rtc::now();
+    drawBigClock(g, 200 + dx, 52 + dy, now, st);
+
+    char buf[64];
+    rtc::formatLongDate(buf, sizeof buf, now);
+    g.text(buf, 200 + dx, 154 + dy, 0.55f, fade(kGlow, 0.5f), Align::Center);
+
+    s64 when = 0;
+    if (const Alarm* a = services::nextAlarm((s64)rtc::nowMs(), &when)) {
+        (void)a;
+        char t[16];
+        LocalTime lt = rtc::fromMs(when);
+        rtc::formatTime(t, sizeof t, lt, settings().use24h);
+        snprintf(buf, sizeof buf, "Alarm %s", t);
+        g.text(buf, 200 + dx, 180 + dy, 0.5f, fade(kGlow, 0.45f), Align::Center);
+    }
+}
+
+void NightstandScene::drawBottom(Gfx& g)
+{
+    g.rect(0, 0, Gfx::kBottomW, Gfx::kH, hex(0x05080C));
+    g.text("Press any button to exit", 160, 110, 0.5f, hex(0xFF7A45, 0x60), Align::Center);
+}

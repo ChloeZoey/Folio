@@ -49,7 +49,7 @@ APP_AUTHOR	:=	PocketOS
 #---------------------------------------------------------------------------------
 ARCH	:=	-march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft
 
-CFLAGS	:=	-g -Wall -O2 -mword-relocations \
+CFLAGS	:=	-g -Wall -Wno-psabi -O2 -mword-relocations \
 			-ffunction-sections \
 			$(ARCH)
 

@@ -12,6 +12,7 @@ struct Settings {
     // Time zone of the console clock, for world clocks (minutes from UTC).
     bool homeZoneSet = false;
     int homeUtcOffset = 0;
+    bool homeDst = false;          // daylight saving adds an hour
 
     // Password lock (see core/Lock). lockType: 0 none, 1 PIN, 2 pattern.
     int lockType = 0;

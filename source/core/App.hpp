@@ -23,6 +23,7 @@ public:
     // with a short transition (zoom/fade for scenes, slide-up for overlays).
     void push(std::unique_ptr<Scene> scene);
     void pop();
+    void goHome();   // back to the launcher (START)
     void quit() { running_ = false; }
 
     // Brief message at the bottom of the touch screen.

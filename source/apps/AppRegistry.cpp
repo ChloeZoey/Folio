@@ -2,6 +2,10 @@
 
 #include <strings.h>
 
+#include "apps/CalculatorScene.hpp"
+#include "apps/ClockScene.hpp"
+#include "apps/StopwatchScene.hpp"
+#include "apps/TimerScene.hpp"
 #include "scenes/PlaceholderScene.hpp"
 #include "ui/Theme.hpp"
 
@@ -57,6 +61,10 @@ std::unique_ptr<Scene> create(int index)
 {
     const AppInfo& info = kApps[index];
     switch (info.icon) {
+    case IconId::Clock: return std::make_unique<ClockScene>();
+    case IconId::Timer: return std::make_unique<TimerScene>();
+    case IconId::Stopwatch: return std::make_unique<StopwatchScene>();
+    case IconId::Calculator: return std::make_unique<CalculatorScene>();
     default:
         return std::make_unique<PlaceholderScene>(info);
     }

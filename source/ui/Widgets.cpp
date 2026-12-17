@@ -2,7 +2,9 @@
 
 #include <cmath>
 
+#include "apps/Services.hpp"
 #include "core/Clock.hpp"
+#include "core/Settings.hpp"
 #include "core/SystemStatus.hpp"
 #include "ui/Gfx.hpp"
 #include "ui/Theme.hpp"
@@ -95,8 +97,29 @@ void drawStatusBar(Gfx& g, const char* title, const SystemStatus& status)
 
     char buf[32];
     LocalTime now = rtc::now();
-    rtc::formatTime(buf, sizeof buf, now, false);
+    rtc::formatTime(buf, sizeof buf, now, settings().use24h);
     g.text(buf, W * 0.5f, ty, scale, kInk, Align::Center);
+
+    // Badges for things running in the background, right to left.
+    const s64 nowMs = (s64)rtc::nowMs();
+    float bx = W - 54;
+    const float badge = 0.45f;
+    if (const CountdownTimer* t = services::soonestTimer(nowMs)) {
+        rtc::formatDuration(buf, sizeof buf, t->remaining(nowMs) + 999);
+        float w = g.textWidth(buf, badge);
+        bx -= w;
+        g.text(buf, bx, (H - g.lineHeight(badge)) * 0.5f, badge, hex(0xF0761C));
+        bx -= 9;
+        drawIcon(g, IconId::Timer, bx, H * 0.5f, 15, hex(0xF0761C), kWhite);
+        bx -= 12;
+    }
+    if (services::stopwatch().running) {
+        drawIcon(g, IconId::Stopwatch, bx, H * 0.5f, 15, hex(0x23A257), kWhite);
+        bx -= 16;
+    }
+    if (services::nextAlarm(nowMs, nullptr)) {
+        drawIcon(g, IconId::Clock, bx, H * 0.5f, 15, hex(0x2B72D2), kWhite);
+    }
 
     drawWifi(g, W - 46, 4, status);
     drawBattery(g, W - 30, 4.5f, status);

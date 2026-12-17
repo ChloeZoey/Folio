@@ -21,9 +21,10 @@ namespace rtc {
 
 u64 nowMs() { return osGetTime(); }
 
-LocalTime now()
+LocalTime now() { return fromMs((s64)osGetTime()); }
+
+LocalTime fromMs(s64 ms)
 {
-    u64 ms = osGetTime();
     // The console RTC holds local time, so gmtime() gives the local fields.
     time_t unixSeconds = (time_t)(ms / 1000 - kSecondsFrom1900To1970);
     struct tm tm;
@@ -56,6 +57,29 @@ void formatTime(char* out, size_t n, const LocalTime& t, bool use24h, bool withS
     const char* ampm = t.hour < 12 ? "AM" : "PM";
     if (withSeconds) snprintf(out, n, "%d:%02d:%02d %s", h, t.minute, t.second, ampm);
     else             snprintf(out, n, "%d:%02d %s", h, t.minute, ampm);
+}
+
+void formatHM(char* out, size_t n, int hour, int minute, bool use24h)
+{
+    LocalTime t{};
+    t.hour = hour;
+    t.minute = minute;
+    formatTime(out, n, t, use24h, false);
+}
+
+void formatDuration(char* out, size_t n, s64 ms, bool hundredths)
+{
+    if (ms < 0) ms = 0;
+    s64 totalSec = ms / 1000;
+    int h = (int)(totalSec / 3600), m = (int)(totalSec / 60 % 60), sec = (int)(totalSec % 60);
+    int cs = (int)(ms / 10 % 100);
+    if (h > 0) {
+        if (hundredths) snprintf(out, n, "%d:%02d:%02d.%02d", h, m, sec, cs);
+        else            snprintf(out, n, "%d:%02d:%02d", h, m, sec);
+    } else {
+        if (hundredths) snprintf(out, n, "%d:%02d.%02d", m, sec, cs);
+        else            snprintf(out, n, "%d:%02d", m, sec);
+    }
 }
 
 void formatLongDate(char* out, size_t n, const LocalTime& t)

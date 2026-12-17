@@ -1,0 +1,309 @@
+#include "apps/ClockScene.hpp"
+
+#include <3ds.h>
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <memory>
+
+#include "apps/AlarmEditScene.hpp"
+#include "apps/NightstandScene.hpp"
+#include "apps/Services.hpp"
+#include "apps/ZonePickerScene.hpp"
+#include "core/App.hpp"
+#include "core/Clock.hpp"
+#include "core/Settings.hpp"
+#include "core/Sound.hpp"
+#include "scenes/DialogScene.hpp"
+#include "ui/BigClock.hpp"
+#include "ui/Gfx.hpp"
+#include "ui/Icons.hpp"
+#include "ui/Theme.hpp"
+#include "ui/Widgets.hpp"
+
+using namespace theme;
+
+namespace {
+const u32 kAccentClock = hex(0x2B72D2);
+const char* const kTabs[] = {"Alarms", "World"};
+constexpr float kTabX = 8, kTabY = 6, kTabW = 196, kTabH = 26;
+constexpr float kNightX = 212, kNightY = 6, kNightW = 100, kNightH = 26;
+constexpr float kListY = 38, kListH = 160;
+constexpr float kAddX = 8, kAddY = 204, kAddW = 304, kAddH = 30;
+constexpr float kZoneX = 216, kZoneW = 96, kCityAddW = 200;   // World tab: [+ Add city][My zone]
+constexpr float kToggleZoneW = 60;   // right edge of an alarm row toggles it
+
+int homeOffset() { return settings().homeUtcOffset + (settings().homeDst ? 60 : 0); }
+
+LocalTime cityTime(const WorldCity& c, s64 now)
+{
+    return rtc::fromMs(now + (s64)(c.offsetNow() - homeOffset()) * rtc::kMinuteMs);
+}
+
+// "Today, 6 hours ahead" / "Tomorrow, 14 hours ahead"
+void cityRelation(char* out, size_t n, const WorldCity& c, s64 now)
+{
+    const int diff = c.offsetNow() - homeOffset();
+    const s64 there = now + (s64)diff * rtc::kMinuteMs;
+    const s64 dayDiff = (rtc::dayStart(there) - rtc::dayStart(now)) / rtc::kDayMs;
+    const char* day = dayDiff > 0 ? "Tomorrow" : dayDiff < 0 ? "Yesterday" : "Today";
+    const int a = abs(diff);
+    if (diff == 0) snprintf(out, n, "%s, same time", day);
+    else if (a % 60) snprintf(out, n, "%s, %d:%02d h %s", day, a / 60, a % 60, diff > 0 ? "ahead" : "behind");
+    else snprintf(out, n, "%s, %d h %s", day, a / 60, diff > 0 ? "ahead" : "behind");
+}
+} // namespace
+
+ClockScene::ClockScene()
+{
+    alarmList_.setBounds(6, kListY, 308, kListH);
+    alarmList_.setRowHeight(46);
+    cityList_.setBounds(6, kListY, 308, kListH);
+    cityList_.setRowHeight(42);
+    refresh();
+}
+
+void ClockScene::refresh()
+{
+    alarmList_.setCount((int)services::alarms().size());
+    cityList_.setCount((int)services::worldCities().size());
+}
+
+void ClockScene::onResume(App&) { refresh(); }
+
+void ClockScene::addItem(App& app)
+{
+    sound::play(Sfx::Open);
+    if (tab_ == 0) {
+        Alarm a;
+        a.id = services::newAlarmId();
+        LocalTime now = rtc::now();
+        a.hour = (now.hour + 1) % 24;   // a sensible starting point
+        a.minute = 0;
+        app.push(std::make_unique<AlarmEditScene>(a, true));
+    } else {
+        app.push(std::make_unique<ZonePickerScene>(
+            settings().homeZoneSet ? ZonePickerScene::AddCity : ZonePickerScene::HomeZone));
+    }
+}
+
+void ClockScene::update(App& app, const Input& in, float dt)
+{
+    // Tabs: touch or L/R
+    int hit = segmentedHit(in, kTabX, kTabY, kTabW, kTabH, 2);
+    if (in.pressed(KEY_L)) hit = 0;
+    if (in.pressed(KEY_R)) hit = 1;
+    if (hit >= 0 && hit != tab_) {
+        tab_ = hit;
+        sound::play(Sfx::Toggle);
+    }
+
+    const bool split = tab_ == 1 && settings().homeZoneSet;
+    const float addW = split ? kCityAddW : kAddW;
+    held_ = in.holdingIn(kAddX, kAddY, addW, kAddH) ? 0
+          : in.holdingIn(kNightX, kNightY, kNightW, kNightH) ? 1
+          : (split && in.holdingIn(kZoneX, kAddY, kZoneW, kAddH)) ? 2 : -1;
+    if (split && in.tappedIn(kZoneX, kAddY, kZoneW, kAddH)) {
+        sound::play(Sfx::Open);
+        app.push(std::make_unique<ZonePickerScene>(ZonePickerScene::HomeZone));
+        return;
+    }
+
+    if (in.pressed(KEY_B)) {
+        sound::play(Sfx::Close);
+        app.pop();
+        return;
+    }
+    if (in.pressed(KEY_SELECT) || in.tappedIn(kNightX, kNightY, kNightW, kNightH)) {
+        sound::play(Sfx::Open);
+        app.push(std::make_unique<NightstandScene>());
+        return;
+    }
+    if (in.pressed(KEY_X) || in.tappedIn(kAddX, kAddY, addW, kAddH)) {
+        addItem(app);
+        return;
+    }
+
+    if (tab_ == 0) {
+        auto& alarms = services::alarms();
+        // Tapping the right edge of a row flips the switch instead of editing.
+        int toggleRow = -1;
+        if (in.tap && in.x > 314 - kToggleZoneW) toggleRow = alarmList_.rowAt(in.x, in.y);
+        int picked = alarmList_.update(in, dt);
+        if (in.pressed(KEY_Y) && !alarms.empty()) toggleRow = alarmList_.selected();
+        if (toggleRow >= 0 && toggleRow < (int)alarms.size()) {
+            Alarm& a = alarms[toggleRow];
+            a.enabled = !a.enabled;
+            a.snoozeUntil = 0;
+            services::saveAlarms();
+            sound::play(Sfx::Toggle);
+        } else if (picked >= 0 && picked < (int)alarms.size()) {
+            sound::play(Sfx::Open);
+            app.push(std::make_unique<AlarmEditScene>(alarms[picked], false));
+        }
+    } else {
+        int picked = cityList_.update(in, dt);
+        if (!settings().homeZoneSet) {
+            if (picked >= 0) addItem(app);
+            return;
+        }
+        auto& cities = services::worldCities();
+        if (in.pressed(KEY_Y) && cityList_.selected() < (int)cities.size()) {
+            WorldCity& c = cities[cityList_.selected()];
+            c.dst = !c.dst;
+            services::saveWorldCities();
+            sound::play(Sfx::Toggle);
+            app.toast(c.dst ? "Summer time on" : "Summer time off");
+        }
+        if (picked >= 0 && picked < (int)cities.size()) {
+            const std::string name = cities[picked].name;
+            app.push(std::make_unique<DialogScene>(
+                "Remove " + name + "?", "It will be taken off your world clocks.",
+                "Remove", "Cancel",
+                [picked](App&, bool remove) {
+                    auto& list = services::worldCities();
+                    if (!remove || picked >= (int)list.size()) return;
+                    list.erase(list.begin() + picked);
+                    services::saveWorldCities();
+                }, true));
+        }
+    }
+}
+
+void ClockScene::drawTop(Gfx& g)
+{
+    const s64 nowMs = (s64)rtc::nowMs();
+    const LocalTime now = rtc::now();
+
+    BigClockStyle st;
+    st.on = kInk;
+    st.off = kInkGhost;
+    st.accent = kAccentClock;
+    g.setDepth(depth::kHero);
+    drawBigClock(g, 200, 30, now, st);
+
+    char buf[64];
+    rtc::formatLongDate(buf, sizeof buf, now);
+    g.setDepth(depth::kContent);
+    g.text(buf, 200, 108, 0.58f, kInkSoft, Align::Center);
+
+    // Cards: next alarm + up to two world clocks.
+    const float cy = 140, ch = 88, cw = 120, gap = 8, cx0 = (400 - (3 * cw + 2 * gap)) * 0.5f;
+    for (int i = 0; i < 3; i++) {
+        float x = cx0 + i * (cw + gap);
+        g.setDepth(depth::kPanel);
+        drawPanel(g, x, cy, cw, ch, 10);
+        g.setDepth(depth::kContent);
+        if (i == 0) {
+            drawIcon(g, IconId::Clock, x + 16, cy + 16, 18, kAccentClock, kWhite);
+            g.text("Next alarm", x + 28, cy + 8, 0.42f, kInkSoft);
+            s64 when = 0;
+            const Alarm* a = services::nextAlarm(nowMs, &when);
+            if (a) {
+                LocalTime t = rtc::fromMs(when);
+                rtc::formatTime(buf, sizeof buf, t, settings().use24h);
+                g.text(buf, x + cw * 0.5f, cy + 30, 0.75f, kInk, Align::Center);
+                s64 mins = (when - nowMs + rtc::kMinuteMs - 1) / rtc::kMinuteMs;
+                if (mins >= 60 * 24) snprintf(buf, sizeof buf, "in %lld d", (long long)(mins / 1440));
+                else snprintf(buf, sizeof buf, "in %lld h %lld min", (long long)(mins / 60), (long long)(mins % 60));
+                g.text(buf, x + cw * 0.5f, cy + 60, 0.42f, kInkSoft, Align::Center);
+            } else {
+                g.text("None set", x + cw * 0.5f, cy + 38, 0.55f, kInkSoft, Align::Center);
+            }
+        } else {
+            auto& cities = services::worldCities();
+            int ci = i - 1;
+            if (!settings().homeZoneSet) {
+                if (i == 1) {
+                    g.textWrapped("Set your time zone in the World tab", x + 10, cy + 20, 0.42f, kInkSoft, cw - 20);
+                }
+                continue;
+            }
+            if (ci >= (int)cities.size()) {
+                g.text("Add a city", x + cw * 0.5f, cy + 38, 0.5f, kInkSoft, Align::Center);
+                continue;
+            }
+            const WorldCity& c = cities[ci];
+            g.text(c.name.c_str(), x + cw * 0.5f, cy + 8, 0.45f, kInkSoft, Align::Center);
+            LocalTime t = cityTime(c, nowMs);
+            rtc::formatTime(buf, sizeof buf, t, settings().use24h);
+            g.text(buf, x + cw * 0.5f, cy + 30, 0.75f, kInk, Align::Center);
+            const s64 dd = (rtc::dayStart(nowMs + (s64)(c.offsetNow() - homeOffset()) * rtc::kMinuteMs) - rtc::dayStart(nowMs)) / rtc::kDayMs;
+            g.text(dd > 0 ? "Tomorrow" : dd < 0 ? "Yesterday" : "Today", x + cw * 0.5f, cy + 60, 0.42f, kInkSoft, Align::Center);
+        }
+    }
+}
+
+void ClockScene::drawAlarms(Gfx& g)
+{
+    auto& alarms = services::alarms();
+    if (alarms.empty()) {
+        drawEmptyState(g, 160, kListY + kListH * 0.5f, "No alarms yet", "Tap + New alarm to add one");
+        return;
+    }
+    const int pressed = alarmList_.pressedRow();
+    alarmList_.draw(g, [&](Gfx& g, int i, float x, float y, float w, float h, bool sel) {
+        const Alarm& a = alarms[i];
+        g.roundRect(x + 2, y + 2, w - 10, h - 4, 10,
+                    sel ? hex(0xFFFFFF, 0xF0) : (i == pressed ? hex(0xFFFFFF, 0xC0) : hex(0xFFFFFF, 0x90)));
+        if (sel) g.roundRect(x + 2, y + 2, 4, h - 4, 2, kAccentClock);
+        char t[16];
+        rtc::formatHM(t, sizeof t, a.hour, a.minute, settings().use24h);
+        const u32 ink = a.enabled ? kInk : fade(kInkSoft, 0.7f);
+        g.text(t, x + 14, y + 4, 0.72f, ink);
+        std::string sub = services::describeDays(a.days);
+        if (!a.label.empty()) sub = a.label + "  ·  " + sub;
+        if (a.snoozeUntil) sub = "Snoozed  ·  " + sub;
+        g.text(sub.c_str(), x + 14, y + 27, 0.42f, kInkSoft);
+        drawToggle(g, x + w - 58, y + (h - 22) * 0.5f, a.enabled, kAccentClock);
+    });
+}
+
+void ClockScene::drawWorld(Gfx& g)
+{
+    if (!settings().homeZoneSet) {
+        drawPanel(g, 16, kListY + 18, 288, 120);
+        g.text("Where is your 3DS?", 160, kListY + 32, 0.6f, kInk, Align::Center);
+        g.textWrapped("World clocks need to know your own time zone. Tap below to choose it.",
+                      30, kListY + 58, 0.45f, kInkSoft, 260);
+        return;
+    }
+    auto& cities = services::worldCities();
+    if (cities.empty()) {
+        drawEmptyState(g, 160, kListY + kListH * 0.5f, "No cities", "Tap + Add city to add one");
+        return;
+    }
+    const s64 now = (s64)rtc::nowMs();
+    const int pressed = cityList_.pressedRow();
+    cityList_.draw(g, [&](Gfx& g, int i, float x, float y, float w, float h, bool sel) {
+        const WorldCity& c = cities[i];
+        g.roundRect(x + 2, y + 2, w - 10, h - 4, 10,
+                    sel ? hex(0xFFFFFF, 0xF0) : (i == pressed ? hex(0xFFFFFF, 0xC0) : hex(0xFFFFFF, 0x90)));
+        if (sel) g.roundRect(x + 2, y + 2, 4, h - 4, 2, kAccentClock);
+        g.text(c.name.c_str(), x + 14, y + 4, 0.55f, kInk);
+        char buf[48];
+        cityRelation(buf, sizeof buf, c, now);
+        g.text(buf, x + 14, y + 23, 0.4f, kInkSoft);
+        LocalTime t = cityTime(c, now);
+        rtc::formatTime(buf, sizeof buf, t, settings().use24h);
+        g.text(buf, x + w - 18, y + (h - g.lineHeight(0.62f)) * 0.5f, 0.62f, kInk, Align::Right);
+    });
+}
+
+void ClockScene::drawBottom(Gfx& g)
+{
+    drawSegmented(g, kTabX, kTabY, kTabW, kTabH, kTabs, 2, tab_, kAccentClock);
+    drawChip(g, kNightX, kNightY, kNightW, kNightH, "Nightstand", false, held_ == 1, kAccentClock);
+
+    if (tab_ == 0) drawAlarms(g);
+    else drawWorld(g);
+
+    if (tab_ == 0) {
+        drawButton(g, kAddX, kAddY, kAddW, kAddH, "+  New alarm", held_ == 0, kAccentClock);
+    } else if (!settings().homeZoneSet) {
+        drawButton(g, kAddX, kAddY, kAddW, kAddH, "Choose my time zone", held_ == 0, kAccentClock);
+    } else {
+        drawButton(g, kAddX, kAddY, kCityAddW, kAddH, "+  Add city", held_ == 0, kAccentClock);
+        drawChip(g, kZoneX, kAddY, kZoneW, kAddH, "My zone", false, held_ == 2, kAccentClock);
+    }
+}

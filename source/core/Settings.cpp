@@ -20,6 +20,7 @@ void Settings::load()
     theme = (int)json::integer(r, "theme", theme);
     homeZoneSet = json::boolean(r, "homeZoneSet", homeZoneSet);
     homeUtcOffset = (int)json::integer(r, "homeUtcOffset", homeUtcOffset);
+    homeDst = json::boolean(r, "homeDst", homeDst);
     lockType = (int)json::integer(r, "lockType", lockType);
     lockSalt = json::str(r, "lockSalt");
     lockHash = json::str(r, "lockHash");
@@ -36,6 +37,7 @@ bool Settings::save() const
     json::set(r, "theme", theme);
     json::set(r, "homeZoneSet", homeZoneSet);
     json::set(r, "homeUtcOffset", homeUtcOffset);
+    json::set(r, "homeDst", homeDst);
     json::set(r, "lockType", lockType);
     json::set(r, "lockSalt", lockSalt);
     json::set(r, "lockHash", lockHash);

@@ -10,7 +10,7 @@
 #include "core/Clock.hpp"
 #include "core/Sound.hpp"
 #include "ui/Gfx.hpp"
-#include "ui/Segment.hpp"
+#include "ui/BigClock.hpp"
 #include "ui/Theme.hpp"
 #include "ui/Widgets.hpp"
 
@@ -96,32 +96,13 @@ void LauncherScene::drawTop(Gfx& g)
 {
     const LocalTime now = rtc::now();
 
-    // --- Big LCD clock (12-hour; a 24h option comes with Settings) ---------
-    int h12 = now.hour % 12;
-    if (h12 == 0) h12 = 12;
-    char hhmm[8];
-    snprintf(hhmm, sizeof hhmm, "%2d:%02d", h12, now.minute);
-    char ss[4];
-    snprintf(ss, sizeof ss, "%02d", now.second);
-
-    SegmentStyle big;
-    big.digitW = 38; big.digitH = 70; big.thickness = 9; big.spacing = 9;
-    big.on = kInk; big.off = kInkGhost;
-    SegmentStyle small;
-    small.digitW = 15; small.digitH = 28; small.thickness = 4; small.spacing = 4;
-    small.on = kAccentDeep; small.off = kInkGhost;
-
-    const float sideW = segmentWidth(ss, small);
-    const float total = segmentWidth(hhmm, big) + 12 + sideW;
-    const float x0 = (Gfx::kTopW - total) * 0.5f;
-    const float y0 = 34;
-    const bool colon = now.millis < 500;
-
+    // --- Big LCD clock ---------------------------------------------------
+    BigClockStyle clockStyle;
+    clockStyle.on = kInk;
+    clockStyle.off = kInkGhost;
+    clockStyle.accent = kAccentDeep;
     g.setDepth(depth::kHero);
-    const float bigW = segmentDraw(g, hhmm, x0, y0, big, colon);
-    const float sx = x0 + bigW + 12;
-    g.text(now.hour < 12 ? "AM" : "PM", sx + sideW * 0.5f, y0 + 4, 0.62f, kAccentDeep, Align::Center);
-    segmentDraw(g, ss, sx, y0 + big.digitH - small.digitH, small);
+    drawBigClock(g, Gfx::kTopW * 0.5f, 34, now, clockStyle);
 
     // --- Date -----------------------------------------------------------
     char date[48];

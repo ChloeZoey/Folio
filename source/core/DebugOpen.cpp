@@ -3,6 +3,7 @@
 #ifdef POCKETOS_AUTOOPEN
 #include <cstring>
 #include <memory>
+#include <string>
 
 #include "apps/AppRegistry.hpp"
 #include "core/App.hpp"
@@ -25,6 +26,13 @@ void debugAutoOpen(App& app)
     int i = apps::find(base);
     if (i >= 0) app.push(apps::create(i));
 }
+
+bool debugDemo()
+{
+    const std::string name = POCKETOS_AUTOOPEN;
+    return name.find("/demo") != std::string::npos;
+}
 #else
 void debugAutoOpen(App&) {}
+bool debugDemo() { return false; }
 #endif
