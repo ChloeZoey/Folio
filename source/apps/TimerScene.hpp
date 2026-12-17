@@ -1,6 +1,7 @@
 #pragma once
 // Timer app: several countdown timers that keep running in the background.
-// "New" tab: number pad + presets.  "Timers" tab: control running timers.
+// "New" tab: number pad + presets, and a clock-face dial on the top screen
+// set with the Circle Pad.  "Timers" tab: control running timers.
 
 #include <string>
 
@@ -26,6 +27,12 @@ private:
     void updateTimers(App& app, const Input& in, float dt);
     void drawNew(Gfx& g);
     void drawTimers(Gfx& g);
+    void updateDial(float dt);
+    void drawDial(Gfx& g);
+    // The entry as hours/minutes/seconds (each 0..99, as typed) and back.
+    void entryUnits(int u[3]) const;
+    void setEntryUnits(const int u[3]);
+    float dialTargetAngle() const;
 
     int tab_ = 0;            // 0 new, 1 timers
     std::string digits_;     // up to 6 digits, read as HHMMSS from the right
@@ -33,4 +40,13 @@ private:
     int held_ = -1;          // id of the pressed control
     float t_ = 0;
     BackButton back_;   // touch twin of B
+
+    // Circle Pad dial: point to pick the active unit's value, let go to move on.
+    int dialUnit_ = 1;           // 0 hours, 1 minutes, 2 seconds
+    bool dialEngaged_ = false;   // pad pushed past the dead zone
+    bool dialWaitCenter_ = true; // ignore the pad until it's centered (after switching tabs)
+    float dialAngle_ = 0;        // needle, drawn (radians clockwise from 12)
+    float dialPush_ = 0;         // 0..1, eased: how far the knob is pushed out
+    float dialSwitch_ = 0;       // 1 just after the unit changed, decays
+    float lastTick_ = -1;
 };

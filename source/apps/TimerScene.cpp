@@ -72,6 +72,34 @@ void drawRing(Gfx& g, float cx, float cy, float r, float thick, float progress, 
     g.circle(cx + cosf(a0) * (r - thick * 0.5f), cy + sinf(a0) * (r - thick * 0.5f), thick * 0.5f, color);
 }
 
+// Circle Pad dial (top screen, New tab). The pad reads about -156..156 on
+// each axis; it engages past kDialEngage and lets go below kDialRelease.
+constexpr float kTwoPi = 6.2831853f;
+constexpr float kDialEngage = 48, kDialRelease = 32;
+constexpr float kDialX = 124, kDialY = 130, kDialR = 98, kDialLabelR = 72;
+const char* const kUnitNames[3] = {"hours", "minutes", "seconds"};
+const char* const kUnitLetters[3] = {"h", "m", "s"};
+
+int dialSteps(int unit) { return unit == 0 ? 12 : 60; }
+
+// The value the pad points at: nearest step, with a little stickiness so it
+// doesn't flicker between two values, and the labeled steps (every 5 minutes
+// or seconds) a bit wider so round numbers are easy to hit.
+int dialPick(float angle, int steps, int current)
+{
+    const float f = angle / kTwoPi * steps;
+    auto dist = [steps](float a, float b) {
+        const float d = fmodf(fabsf(a - b), (float)steps);
+        return std::min(d, steps - d);
+    };
+    if (steps == 60) {
+        const int m5 = (int)lroundf(f / 5) * 5 % 60;
+        if (dist(f, (float)m5) < (current == m5 ? 0.95f : 0.75f)) return m5;
+    }
+    if (current >= 0 && current < steps && dist(f, (float)current) < 0.65f) return current;
+    return (int)lroundf(f) % steps;
+}
+
 // "1:05:00" -> seven-segment friendly text.
 void segText(char* out, size_t n, long long ms)
 {
@@ -95,11 +123,26 @@ void TimerScene::onResume(App&)
     list_.setCount((int)services::timers().size());
 }
 
-long long TimerScene::entryMs() const
+void TimerScene::entryUnits(int u[3]) const
 {
     std::string d = std::string(6 - std::min<size_t>(6, digits_.size()), '0') + digits_;
-    int h = atoi(d.substr(0, 2).c_str()), m = atoi(d.substr(2, 2).c_str()), s = atoi(d.substr(4, 2).c_str());
-    return ((long long)h * 3600 + m * 60 + s) * 1000;
+    for (int i = 0; i < 3; i++) u[i] = atoi(d.substr(i * 2, 2).c_str());
+}
+
+void TimerScene::setEntryUnits(const int u[3])
+{
+    char buf[16];
+    snprintf(buf, sizeof buf, "%02d%02d%02d", std::clamp(u[0], 0, 99), std::clamp(u[1], 0, 99), std::clamp(u[2], 0, 99));
+    const char* p = buf;
+    while (*p == '0') p++;   // digits_ never starts with 0
+    digits_ = p;
+}
+
+long long TimerScene::entryMs() const
+{
+    int u[3];
+    entryUnits(u);
+    return ((long long)u[0] * 3600 + u[1] * 60 + u[2]) * 1000;
 }
 
 void TimerScene::start(App& app, long long ms, const char* label)
@@ -126,6 +169,7 @@ void TimerScene::start(App& app, long long ms, const char* label)
     timers.push_back(t);
     services::saveTimers();
     digits_.clear();
+    dialUnit_ = 1;
     sound::play(Sfx::Success);
     list_.setCount((int)timers.size());
     list_.setSelected((int)timers.size() - 1);
@@ -141,6 +185,8 @@ void TimerScene::update(App& app, const Input& in, float dt)
     if (in.pressed(KEY_R)) hit = 1;
     if (hit >= 0 && hit != tab_) {
         tab_ = hit;
+        dialEngaged_ = false;
+        dialWaitCenter_ = true;   // a pad still held from the other tab doesn't set anything
         sound::play(Sfx::Toggle);
     }
     if ((in.pressed(KEY_B) || backTap)) {
@@ -148,8 +194,12 @@ void TimerScene::update(App& app, const Input& in, float dt)
         app.pop();
         return;
     }
-    if (tab_ == 0) updateNew(app, in);
-    else updateTimers(app, in, dt);
+    if (tab_ == 0) {
+        updateDial(dt);
+        updateNew(app, in);
+    } else {
+        updateTimers(app, in, dt);
+    }
 }
 
 void TimerScene::updateNew(App& app, const Input& in)
@@ -176,8 +226,62 @@ void TimerScene::updateNew(App& app, const Input& in)
             return;
         }
     }
+    if (in.pressed(KEY_Y) && !dialEngaged_) {   // pick the dial's unit by hand
+        dialUnit_ = (dialUnit_ + 1) % 3;
+        dialSwitch_ = 1;
+        sound::play(Sfx::Toggle);
+    }
     if (in.holdingIn(kStartX, kStartY, kStartW, kStartH)) held_ = Start;
     if (in.pressed(KEY_A) || in.tappedIn(kStartX, kStartY, kStartW, kStartH)) start(app, entryMs(), nullptr);
+}
+
+float TimerScene::dialTargetAngle() const
+{
+    int u[3];
+    entryUnits(u);
+    const int steps = dialSteps(dialUnit_);
+    return (float)(u[dialUnit_] % steps) / steps * kTwoPi;
+}
+
+// The Circle Pad sets the active unit while pushed; letting it go back to the
+// center commits it and moves on (hours -> minutes -> seconds -> hours). Only
+// the D-pad drives the keypad highlight (focus::filter), so the pad is free here.
+void TimerScene::updateDial(float dt)
+{
+    circlePosition cp;
+    hidCircleRead(&cp);
+    const float mag = hypotf((float)cp.dx, (float)cp.dy);
+    if (dialWaitCenter_ && mag < kDialRelease) dialWaitCenter_ = false;
+    const bool pushed = !dialWaitCenter_ && mag >= (dialEngaged_ ? kDialRelease : kDialEngage);
+    if (pushed) {
+        float a = atan2f((float)cp.dx, (float)cp.dy);   // clockwise from up; dy is positive up
+        if (a < 0) a += kTwoPi;
+        int u[3];
+        entryUnits(u);
+        const int steps = dialSteps(dialUnit_);
+        const int v = dialPick(a, steps, u[dialUnit_] < steps ? u[dialUnit_] : -1);
+        if (v != u[dialUnit_] || !dialEngaged_) {
+            u[dialUnit_] = v;
+            setEntryUnits(u);
+            if (t_ - lastTick_ > 0.03f) {   // a tick per step, but not a buzz on fast sweeps
+                sound::play(Sfx::Tap);
+                lastTick_ = t_;
+            }
+        }
+        dialEngaged_ = true;
+    } else if (dialEngaged_) {
+        dialEngaged_ = false;
+        dialUnit_ = (dialUnit_ + 1) % 3;
+        dialSwitch_ = 1;
+        sound::play(Sfx::Toggle);
+    }
+
+    // The needle eases the shorter way round to the value.
+    const float half = kTwoPi * 0.5f;
+    const float d = fmodf(dialTargetAngle() - dialAngle_ + 2 * kTwoPi + half, kTwoPi) - half;
+    dialAngle_ = fmodf(dialAngle_ + d * (1 - expf(-dt * 20)) + kTwoPi, kTwoPi);
+    dialPush_ += ((dialEngaged_ ? 1.0f : 0.0f) - dialPush_) * (1 - expf(-dt * 14));
+    dialSwitch_ = std::max(0.0f, dialSwitch_ - dt * 3);
 }
 
 void TimerScene::updateTimers(App& app, const Input& in, float dt)
@@ -244,8 +348,100 @@ void TimerScene::updateTimers(App& app, const Input& in, float dt)
     if (changed) services::saveTimers();
 }
 
+void TimerScene::drawDial(Gfx& g)
+{
+    const int unit = dialUnit_, steps = dialSteps(unit);
+    int u[3];
+    entryUnits(u);
+
+    // Face and tick marks
+    g.setDepth(depth::kPanel);
+    g.circle(kDialX, kDialY, kDialR, kPanel);
+    g.ring(kDialX, kDialY, kDialR - 1.5f, kDialR, inkA(0x18), 64);
+    for (int i = 0; i < steps; i++) {
+        const bool major = steps == 12 || i % 5 == 0;
+        const float a = i * kTwoPi / steps, sa = sinf(a), ca = cosf(a);
+        const float r1 = kDialR - 6, r0 = r1 - (major ? 7 : 3.5f);
+        g.line(kDialX + sa * r0, kDialY - ca * r0, kDialX + sa * r1, kDialY - ca * r1, major ? 2 : 1.2f,
+               inkA(major ? 0x60 : 0x30));
+    }
+
+    // Numbers: they pop in a little when the unit changes.
+    g.setDepth(depth::kContent);
+    const float scale = 0.5f * (1 + 0.15f * dialSwitch_);
+    const u32 numColor = fade(kInk, 1 - 0.6f * dialSwitch_);
+    for (int i = 0; i < 12; i++) {
+        const float a = i * kTwoPi / 12;
+        char buf[4];
+        if (unit == 0) snprintf(buf, sizeof buf, "%d", i);
+        else snprintf(buf, sizeof buf, "%02d", i * 5);
+        g.text(buf, kDialX + sinf(a) * kDialLabelR, kDialY - cosf(a) * kDialLabelR - g.lineHeight(scale) * 0.5f,
+               scale, numColor, Align::Center);
+    }
+
+    // Needle with the value in a bubble at its tip, which swells while the pad is pushed.
+    const float sa = sinf(dialAngle_), ca = cosf(dialAngle_);
+    const float br = 15 + 2.5f * dialPush_;
+    const float px = kDialX + sa * kDialLabelR, py = kDialY - ca * kDialLabelR;
+    g.line(kDialX, kDialY, kDialX + sa * (kDialLabelR - br + 1), kDialY - ca * (kDialLabelR - br + 1), 2.5f, kAccentTimer);
+    g.circle(kDialX, kDialY, 4.5f, kAccentTimer);
+    g.setDepth(depth::kHero);
+    if (dialPush_ > 0.01f) g.circle(px, py, br + 5 * dialPush_, fade(kAccentTimer, 0.25f * dialPush_));
+    g.circle(px, py, br, kAccentTimer);
+    char val[8];
+    snprintf(val, sizeof val, unit == 0 ? "%d" : "%02d", u[unit]);   // as typed, even past the dial (e.g. 90 seconds)
+    g.text(val, px, py - g.lineHeight(0.5f) * 0.5f, 0.5f, hex(0xFFFFFF), Align::Center);
+
+    // Right side: the entry as h / m / s, the dial's unit highlighted.
+    const float pcx = 318, boxW = 42, boxH = 52, gap = 8, by = 58;
+    const float bx0 = pcx - (3 * boxW + 2 * gap) * 0.5f;
+    char title[24];
+    snprintf(title, sizeof title, "Set %s", kUnitNames[unit]);
+    g.setDepth(depth::kContent);
+    g.text(title, pcx, 30, 0.5f, kAccentTimer, Align::Center);
+    SegmentStyle st;
+    st.digitW = 13; st.digitH = 26; st.thickness = 3.5f; st.spacing = 3;
+    st.off = kInkGhost;
+    for (int k = 0; k < 3; k++) {
+        const float bx = bx0 + k * (boxW + gap);
+        const bool active = k == unit;
+        g.setDepth(depth::kPanel);
+        if (active) {
+            g.roundRect(bx, by, boxW, boxH, 9, fade(kAccentTimer, 0.16f + 0.12f * dialPush_));
+            g.roundRect(bx + 8, by + boxH - 4, boxW - 16, 3, 1.5f, kAccentTimer);
+        } else {
+            g.roundRect(bx, by, boxW, boxH, 9, inkA(0x0C));
+        }
+        if (k < 2) {
+            g.circle(bx + boxW + gap * 0.5f, by + 16, 1.7f, inkA(0x60));
+            g.circle(bx + boxW + gap * 0.5f, by + 28, 1.7f, inkA(0x60));
+        }
+        char buf[8];
+        snprintf(buf, sizeof buf, "%02d", u[k]);
+        st.on = active ? kAccentTimer : kInk;
+        g.setDepth(depth::kHero);
+        segmentDraw(g, buf, bx + (boxW - segmentWidth(buf, st)) * 0.5f, by + 7, st);
+        g.setDepth(depth::kContent);
+        g.text(kUnitLetters[k], bx + boxW * 0.5f, by + 35, 0.38f, active ? kAccentTimer : kInkSoft, Align::Center);
+    }
+    g.text(digits_.empty() ? "Enter a time" : "Ready: press Start", pcx, 122, 0.45f, kInkSoft, Align::Center);
+    g.text("Circle Pad: point to set", pcx, 152, 0.4f, kInkSoft, Align::Center);
+    g.text("Let go: next unit", pcx, 168, 0.4f, kInkSoft, Align::Center);
+    g.text("Y: change unit", pcx, 184, 0.4f, kInkSoft, Align::Center);
+    const int running = (int)services::timers().size();
+    if (running > 0) {
+        char buf[24];
+        snprintf(buf, sizeof buf, running == 1 ? "1 timer running" : "%d timers running", running);
+        g.text(buf, pcx, 212, 0.4f, kAccentTimer, Align::Center);
+    }
+}
+
 void TimerScene::drawTop(Gfx& g)
 {
+    if (tab_ == 0) {
+        drawDial(g);
+        return;
+    }
     const s64 now = (s64)rtc::nowMs();
     auto& timers = services::timers();
     const bool showTimer = tab_ == 1 && !timers.empty();
