@@ -1,7 +1,8 @@
 #pragma once
 // Notes: Palm-style categories, pinned notes first. Text notes open in the
 // keyboard editor; scribble notes open the drawing canvas. The D-pad moves
-// through the list, the Circle Pad scrolls the note shown on top.
+// through the list, the Circle Pad scrolls the note shown on top. X: new
+// note, SELECT: new scribble, Y (or hold): the note's menu.
 
 #include <vector>
 
@@ -23,9 +24,12 @@ public:
     // Opens the editor for a new text note (X); also used by the quick menu.
     void newTextNote(App& app);
 
+    // Opens a note: the editor for text (emptied and saved: the note is
+    // deleted), the canvas for scribbles. Shared with Find.
+    static void openNote(App& app, int noteId);
+
 private:
     void refresh();
-    void open(App& app, int noteId);
     void newScribble(App& app);
     void options(App& app, int noteId);
     int selectedNote() const;   // index into notes::all(), or -1

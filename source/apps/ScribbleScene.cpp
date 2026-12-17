@@ -40,12 +40,13 @@ const PageStyle kPages[] = {
     {"Night", hex(0x14171C), true},
 };
 
-// Toolbar layout: 5 ink swatches, size, page, eraser, undo
-constexpr float kSwX = 6, kSwW = 26;
-constexpr float kSizeX = 138, kSizeW = 34;
-constexpr float kPageX = 176, kPageW = 34;
-constexpr float kEraseX = 214, kEraseW = 50;
-constexpr float kUndoX = 268, kUndoW = 46;
+// Toolbar layout: 5 ink swatches, size, page (menu), eraser, undo, done
+constexpr float kSwX = 4, kSwW = 23;
+constexpr float kSizeX = 122, kSizeW = 30;
+constexpr float kPageX = 155, kPageW = 30;
+constexpr float kEraseX = 188, kEraseW = 44;
+constexpr float kUndoX = 235, kUndoW = 42;
+constexpr float kDoneX = 280, kDoneW = 36;
 
 void put16(std::string& s, uint16_t v) { s += (char)(v & 0xFF); s += (char)(v >> 8); }
 void put32(std::string& s, uint32_t v) { put16(s, v & 0xFFFF); put16(s, v >> 16); }
@@ -148,12 +149,42 @@ void ScribbleScene::setBackground(int bg)
 
 void ScribbleScene::pickBackground(App& app)
 {
+    // The page backgrounds, then the title and clearing (touch twins of X and SELECT).
     std::vector<std::string> opts;
     for (int i = 0; i < BgCount; i++) opts.push_back(i == bg_ ? std::string(bgName(i)) + "  (current)" : bgName(i));
+    const Note* n = notes::find(id_);
+    opts.push_back(n && !n->body.empty() ? "Rename..." : "Add a title...");
+    if (!strokes_.empty()) opts.push_back("!Clear page");
     sound::play(Sfx::Open);
-    app.push(std::make_unique<ActionSheetScene>("Page", opts, [this](App&, int choice) {
-        if (choice >= 0) setBackground(choice);
+    app.push(std::make_unique<ActionSheetScene>("Page", opts, [this](App& a, int choice) {
+        if (choice >= 0 && choice < BgCount) setBackground(choice);
+        else if (choice == BgCount) editTitle(a);
+        else if (choice == BgCount + 1) confirmClear(a);
     }));
+}
+
+void ScribbleScene::editTitle(App& app)
+{
+    const int id = id_;
+    Note* n = notes::find(id_);
+    sound::play(Sfx::Open);
+    app.push(std::make_unique<TextEditScene>("Scribble title", n ? n->body : "", TextEditScene::SingleLine, 60,
+        [id](App&, bool saved, const std::string& text) {
+            if (Note* x = notes::find(id); x && saved) { x->body = text; notes::save(); }
+        }));
+}
+
+void ScribbleScene::confirmClear(App& app)
+{
+    if (strokes_.empty()) return;
+    sound::play(Sfx::Open);
+    app.push(std::make_unique<DialogScene>("Clear the page?", "Every stroke on this scribble will be erased.",
+        "Clear", "Cancel", [this](App&, bool ok) {
+            if (!ok) return;
+            strokes_.clear();
+            dirty_ = true;
+            redrawAll();
+        }, true));
 }
 
 ScribbleScene::~ScribbleScene()
@@ -226,6 +257,7 @@ void ScribbleScene::update(App& app, const Input& in, float)
     if (in.tappedIn(kEraseX, kBarY, kEraseW, kBarH) || in.pressed(KEY_R)) { eraser_ = !eraser_; sound::play(Sfx::Toggle); }
     if (in.holdingIn(kUndoX, kBarY, kUndoW, kBarH)) held_ = 0;
     if (in.holdingIn(kPageX, kBarY, kPageW, kBarH)) held_ = 1;
+    if (in.holdingIn(kDoneX, kBarY, kDoneW, kBarH)) held_ = 2;
     if (in.tappedIn(kPageX, kBarY, kPageW, kBarH)) { pickBackground(app); return; }
     if (in.pressed(KEY_UP | KEY_DOWN)) {
         setBackground((bg_ + (in.pressed(KEY_UP) ? BgCount - 1 : 1)) % BgCount);
@@ -238,29 +270,15 @@ void ScribbleScene::update(App& app, const Input& in, float)
         redrawAll();
         sound::play(Sfx::Tap);
     }
-    if (in.pressed(KEY_LEFT)) color_ = (color_ + kInkCount - 1) % kInkCount;
-    if (in.pressed(KEY_RIGHT)) color_ = (color_ + 1) % kInkCount;
+    if (in.pressed(KEY_LEFT | KEY_RIGHT)) {
+        color_ = (color_ + (in.pressed(KEY_LEFT) ? kInkCount - 1 : 1)) % kInkCount;
+        eraser_ = false;
+        sound::play(Sfx::Tap);
+    }
 
-    if (in.pressed(KEY_X)) {
-        const int id = id_;
-        Note* n = notes::find(id_);
-        app.push(std::make_unique<TextEditScene>("Scribble title", n ? n->body : "", TextEditScene::SingleLine, 60,
-            [id](App&, bool saved, const std::string& text) {
-                if (Note* x = notes::find(id); x && saved) { x->body = text; notes::save(); }
-            }));
-        return;
-    }
-    if (in.pressed(KEY_SELECT) && !strokes_.empty()) {
-        app.push(std::make_unique<DialogScene>("Clear the page?", "Every stroke on this scribble will be erased.",
-            "Clear", "Cancel", [this](App&, bool ok) {
-                if (!ok) return;
-                strokes_.clear();
-                dirty_ = true;
-                redrawAll();
-            }, true));
-        return;
-    }
-    if (in.pressed(KEY_B | KEY_A)) close(app);
+    if (in.pressed(KEY_X)) { editTitle(app); return; }
+    if (in.pressed(KEY_SELECT) && !strokes_.empty()) { confirmClear(app); return; }
+    if (in.pressed(KEY_B | KEY_A) || in.tappedIn(kDoneX, kBarY, kDoneW, kBarH)) close(app);
 }
 
 void ScribbleScene::drawOffscreen(Gfx& g)
@@ -310,7 +328,7 @@ void ScribbleScene::drawTop(Gfx& g)
     g.setDepth(depth::kContent);
     g.image(img_, 40, 30);
     const Note* n = notes::find(id_);
-    if (n && !n->body.empty()) g.text(n->body.c_str(), 356, 34, 0.45f, kInkSoft, Align::Right);
+    if (n && !n->body.empty()) g.textFit(n->body.c_str(), 356, 34, 300, 0.45f, kInkSoft, Align::Right);
     else g.text(" Add a title", 356, 34, 0.4f, fade(kInkSoft, 0.7f), Align::Right);
 }
 
@@ -326,7 +344,7 @@ void ScribbleScene::drawBottom(Gfx& g)
     for (int i = 0; i < kInkCount; i++) {
         const float cx = kSwX + i * kSwW + kSwW * 0.5f - 1, cy = kBarY + kBarH * 0.5f;
         const u32 ink = inkOn(kInks[i], bg_);
-        if (i == color_ && !eraser_) g.circle(cx, cy, 13, fade(ink, 0.35f));
+        if (i == color_ && !eraser_) g.circle(cx, cy, 12, fade(ink, 0.35f));
         g.circle(cx, cy, 10, fade(kInk, 0.3f));   // rim, so a light ink still shows on a light bar
         g.circle(cx, cy, 9, ink);
     }
@@ -346,6 +364,7 @@ void ScribbleScene::drawBottom(Gfx& g)
     }
     drawChip(g, kEraseX, kBarY, kEraseW, kBarH, "Erase", eraser_, false, kAccentDeep);
     drawChip(g, kUndoX, kBarY, kUndoW, kBarH, "Undo", false, held_ == 0, kAccentDeep);
+    drawIconChip(g, kDoneX, kBarY, kDoneW, kBarH, IconId::Check, true, held_ == 2, kAccentDeep);
 }
 
 void ScribbleScene::debugSeed()

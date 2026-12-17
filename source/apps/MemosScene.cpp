@@ -21,7 +21,7 @@ using namespace theme;
 
 namespace {
 const u32 kAccentMemo = hex(0xD63384);
-constexpr float kListY = 36, kListH = 116;
+constexpr float kListY = 36, kListH = 114;   // three whole 38 px rows, clear of the progress bar
 // Progress bar (the touch area is taller than the drawn bar).
 constexpr float kBarX = 52, kBarW = 216, kBarY = 168, kScrubY = 154, kScrubH = 30;
 // Transport row.
@@ -243,6 +243,7 @@ void MemosScene::options(App& app, int id)
     if (!m) return;
     const bool playing = loadedId_ == id && audio_->state() == MemoAudio::State::Playing;
     std::vector<std::string> opts = {playing ? "Pause" : "Play", "Rename", "!Delete memo"};
+    sound::play(Sfx::Open);
     app.push(std::make_unique<ActionSheetScene>(m->name, opts, [this, id](App& a, int choice) {
         Memo* x = memos::find(id);
         if (!x || choice < 0) return;
@@ -382,7 +383,9 @@ void MemosScene::drawTop(Gfx& g)
         g.circle(36, 49, 6, blink ? kDanger : fade(kDanger, 0.35f));
         g.text("Recording", 50, 38, 0.6f, kDanger);
         snprintf(buf, sizeof buf, "%s", duration(samplesMs(n)).c_str());
+        g.setDepth(depth::kHero);
         g.text(buf, 368, 34, 0.9f, kInk, Align::Right);
+        g.setDepth(depth::kContent);
         // Newest bars on the right, scrolling left.
         std::vector<uint8_t> bars(kLiveBars, 0);
         const size_t k = std::min(live_.size(), kLiveBars);
@@ -401,15 +404,13 @@ void MemosScene::drawTop(Gfx& g)
     }
     const Memo* m = memos::find(selectedId());
     if (!m) {
-        drawIcon(g, IconId::Mic, 200, 92, 48, fade(kAccentMemo, 0.8f), kWhite);
+        drawIcon(g, IconId::Mic, 200, 92, 48, fade(kAccentMemo, 0.8f), ui(kWhite));
         g.text("No voice memos yet", 200, 128, 0.65f, kInkSoft, Align::Center);
         g.text("Press  or tap Record (up to 10 minutes)", 200, 158, 0.45f, kInkSoft, Align::Center);
         return;
     }
 
-    g.clip(28, 34, 344, 30);
-    g.text(m->name.c_str(), 30, 36, 0.7f, kInk);
-    g.unclip();
+    g.textFit(m->name.c_str(), 30, 36, 340, 0.7f, kInk);
     g.text(when(m->created).c_str(), 30, 62, 0.42f, kInkSoft);
     g.text(duration(m->durationMs()).c_str(), 370, 62, 0.42f, kInkSoft, Align::Right);
 
@@ -441,7 +442,7 @@ void MemosScene::drawBottom(Gfx& g)
     if (recording_) {
         const uint32_t n = audio_->recordedSamples();
         g.text("Recording...", kBackRight + 4, 9, 0.5f, kDanger);
-        drawPanel(g, 6, kListY, 308, kListH + 10);
+        drawPanel(g, 6, kListY, 308, kListH + 6);   // ends above the progress bar's time labels
         g.text(duration(samplesMs(n)).c_str(), 160, kListY + 8, 1.2f, kInk, Align::Center);
         g.text("of 10:00 max", 160, kListY + 50, 0.42f, kInkSoft, Align::Center);
         // Level meter: 24 segments, green to amber to red.
@@ -459,7 +460,16 @@ void MemosScene::drawBottom(Gfx& g)
             snprintf(buf, sizeof buf, "%d memo%s", (int)all.size(), all.size() == 1 ? "" : "s");
             g.text(buf, kBackRight + 4, 9, 0.48f, kInkSoft);
         }
-        g.text("Max 10 min each", 314, 9, 0.42f, kInkSoft, Align::Right);
+        if (all.empty() || memos::blocked()) {
+            g.text("Max 10 min each", 314, 9, 0.42f, kInkSoft, Align::Right);
+        } else {   // how to use the list: double tap plays, Y (or hold) for the menu
+            const float ps = 0.42f;
+            const float pw = g.textWidth("\uE003", ps * 1.3f) + 4 + g.textWidth("Options", ps);
+            const float tw = g.textWidth("Double tap: play  \u00B7  ", ps);
+            const float px = 314 - pw;
+            g.text("Double tap: play  \u00B7  ", px - tw, 9, ps, kInkSoft);
+            drawPrompt(g, px, 9, "\uE003", "Options", kInkSoft, ps);
+        }
         if (memos::blocked()) {
             drawEmptyState(g, 160, kListY + kListH * 0.5f, "Can't open memos", "Locked or damaged");
         } else if (all.empty()) {
@@ -469,12 +479,12 @@ void MemosScene::drawBottom(Gfx& g)
             const bool playing = audio_->state() == MemoAudio::State::Playing;
             list_.draw(g, [&](Gfx& g, int i, float x, float y, float w, float h, bool sel) {
                 const Memo& m = all[i];
-                g.roundRect(x + 2, y + 2, w - 10, h - 4, 10,
-                            sel ? ui(hex(0xFFFFFF)) : (i == pressed ? ui(hex(0xFFFFFF, 0xC0)) : ui(hex(0xFFFFFF, 0x90))));
+                const u32 bg = sel ? ui(hex(0xFFFFFF)) : (i == pressed ? ui(hex(0xFFFFFF, 0xC0)) : ui(hex(0xFFFFFF, 0x90)));
+                g.roundRect(x + 2, y + 2, w - 10, h - 4, 10, bg);
                 if (sel) g.roundRect(x + 2, y + 2, 4, h - 4, 2, kAccentMemo);
                 float tx = x + 12;
                 if (m.id == loadedId_ && playing) {
-                    drawIcon(g, IconId::Play, tx + 6, y + 12, 14, kAccentMemo, kWhite);
+                    drawIcon(g, IconId::Play, tx + 6, y + 12, 14, kAccentMemo, withAlpha(bg, 0xFF));
                     tx += 16;
                 }
                 g.clip(x, y, w - 64, h);

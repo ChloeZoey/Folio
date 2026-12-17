@@ -26,7 +26,9 @@ using namespace theme;
 namespace {
 const u32 kAccentNotes = hex(0xE09A0E);
 constexpr float kCatY = 6, kCatH = 26;
-constexpr float kListY = 38, kListH = 160;
+constexpr float kListY = 38, kListH = 160;   // four 40 px rows
+// Top screen: the paper, and the button prompts under it.
+constexpr float kPaperY = 28, kPaperH = 190, kPromptY = 222;
 constexpr float kNewX = 8, kNewW = 198, kScribX = 212, kScribW = 100, kBtnY = 204, kBtnH = 30;
 
 std::string when(long long ms)
@@ -70,7 +72,7 @@ int NotesScene::selectedNote() const
     return rows_[std::min(list_.selected(), (int)rows_.size() - 1)];
 }
 
-void NotesScene::open(App& app, int noteId)
+void NotesScene::openNote(App& app, int noteId)
 {
     Note* n = notes::find(noteId);
     if (!n) return;
@@ -138,6 +140,7 @@ void NotesScene::options(App& app, int noteId)
     opts.push_back("!Delete note");
 
     const int current = n->category;
+    sound::play(Sfx::Open);
     app.push(std::make_unique<ActionSheetScene>(n->title(), opts, [this, noteId, current, opts](App& a, int choice) {
         Note* x = notes::find(noteId);
         if (!x || choice < 0) return;
@@ -184,7 +187,7 @@ void NotesScene::update(App& app, const Input& in, float dt)
     int picked = list_.update(in, dt);
     body_.update(dt);
     if (picked >= 0 && picked < (int)rows_.size()) {
-        open(app, notes::all()[rows_[picked]].id);
+        openNote(app, notes::all()[rows_[picked]].id);
         return;
     }
     if (list_.longPressed() >= 0 && list_.longPressed() < (int)rows_.size()) {
@@ -193,7 +196,7 @@ void NotesScene::update(App& app, const Input& in, float dt)
     }
     held_ = in.holdingIn(kNewX, kBtnY, kNewW, kBtnH) ? 0 : in.holdingIn(kScribX, kBtnY, kScribW, kBtnH) ? 1 : -1;
     if (in.pressed(KEY_X) || in.tappedIn(kNewX, kBtnY, kNewW, kBtnH)) newTextNote(app);
-    else if (in.tappedIn(kScribX, kBtnY, kScribW, kBtnH)) newScribble(app);
+    else if (in.pressed(KEY_SELECT) || in.tappedIn(kScribX, kBtnY, kScribW, kBtnH)) newScribble(app);
     else if (in.pressed(KEY_Y) && selectedNote() >= 0) options(app, notes::all()[selectedNote()].id);
     else if ((in.pressed(KEY_B) || backTap)) {
         sound::play(Sfx::Close);
@@ -206,11 +209,20 @@ void NotesScene::drawTop(Gfx& g)
     const int sel = selectedNote();
     g.setDepth(depth::kPanel);
     // Paper-like page
-    g.roundRect(20, 30, 360, 202, 6, kShadow);
-    g.roundRectV(20, 28, 360, 202, 6, ui(hex(0xFFFDF4)), ui(hex(0xFBF6E4)));
-    for (float y = 76; y < 226; y += 18) g.rect(30, y, 340, 1, hex(0xE0B040, 0x30));
-    g.rect(52, 32, 1, 196, hex(0xE5484D, 0x40));
+    g.roundRect(20, kPaperY + 2, 360, kPaperH, 6, kShadow);
+    g.roundRectV(20, kPaperY, 360, kPaperH, 6, ui(hex(0xFFFDF4)), ui(hex(0xFBF6E4)));
+    for (float y = 76; y < kPaperY + kPaperH - 4; y += 18) g.rect(30, y, 340, 1, hex(0xE0B040, 0x30));
+    g.rect(52, kPaperY + 4, 1, kPaperH - 8, hex(0xE5484D, 0x40));
     g.setDepth(depth::kContent);
+    // Button prompts (SELECT has no symbol in the system font).
+    {
+        float px = 24;
+        px += drawPrompt(g, px, kPromptY, "\uE002", "New note", kInkSoft, 0.4f) + 12;
+        px += g.text("SELECT", px, kPromptY + 1, 0.34f, kInkSoft) + 4;
+        px += g.text("Scribble", px, kPromptY, 0.4f, kInkSoft) + 12;
+        if (sel >= 0) px += drawPrompt(g, px, kPromptY, "\uE003", "Options", kInkSoft, 0.4f) + 12;
+        drawPrompt(g, px, kPromptY, "\uE004\uE005", "Category", kInkSoft, 0.4f);
+    }
     if (sel < 0) {
         g.text("No notes here", 200, 110, 0.65f, kInkSoft, Align::Center);
         g.text("Press  to write one", 200, 140, 0.45f, kInkSoft, Align::Center);
@@ -218,7 +230,7 @@ void NotesScene::drawTop(Gfx& g)
     }
     const Note& n = notes::all()[sel];
     body_.follow(n.id);
-    g.text(n.title().c_str(), 62, 38, 0.75f, kInk);
+    g.textFit(n.title().c_str(), 62, 38, 306, 0.75f, kInk);
     std::string meta = notes::categories()[n.category] + "  ·  " + when(n.modified);
     if (n.pinned) meta = "Pinned  ·  " + meta;
     g.text(meta.c_str(), 62, 60, 0.4f, kInkSoft);
@@ -232,7 +244,7 @@ void NotesScene::drawTop(Gfx& g)
         }
         // The 320x200 canvas at 3/4 size, thinned out so a dense page stays
         // within the per-frame draw budget.
-        constexpr float k = 0.75f, ox = 80, oy = 76;
+        constexpr float k = 0.7f, ox = 200 - 160 * k, oy = 76;
         size_t total = 0;
         for (const auto& st : preview_) total += st.pts.size();
         const size_t step = std::max<size_t>(1, total / 1200 + 1);
@@ -255,10 +267,10 @@ void NotesScene::drawTop(Gfx& g)
         }
         g.unclip();
         if (preview_.empty())
-            g.text("Empty scribble", 200, 140, 0.45f, ScribbleScene::bgDark(previewBg_) ? hex(0xFFFFFF, 0x90) : kInkSoft, Align::Center);
+            g.text("Empty scribble", 200, oy + 100 * k - 8, 0.45f, ScribbleScene::bgDark(previewBg_) ? hex(0xFFFFFF, 0x90) : kInkSoft, Align::Center);
         return;
     }
-    float y = body_.begin(g, 56, 76, 320, 150) + 2;
+    float y = body_.begin(g, 56, 76, 320, kPaperY + kPaperH - 80) + 2;
     size_t nl = n.body.find('\n');
     if (nl != std::string::npos) y = body_.text(g, n.body.substr(nl + 1), 62, y, 304, 0.52f, kInk);
     body_.end(g, y + 4);
@@ -277,12 +289,12 @@ void NotesScene::drawBottom(Gfx& g)
         const int pressed = list_.pressedRow();
         list_.draw(g, [&](Gfx& g, int i, float x, float y, float w, float h, bool sel) {
             const Note& n = notes::all()[rows_[i]];
-            g.roundRect(x + 2, y + 2, w - 10, h - 4, 10,
-                        sel ? ui(hex(0xFFFDF4)) : (i == pressed ? ui(hex(0xFFFFFF, 0xC0)) : ui(hex(0xFFFFFF, 0x90))));
+            const u32 bg = sel ? ui(hex(0xFFFDF4)) : (i == pressed ? ui(hex(0xFFFFFF, 0xC0)) : ui(hex(0xFFFFFF, 0x90)));
+            g.roundRect(x + 2, y + 2, w - 10, h - 4, 10, bg);
             if (sel) g.roundRect(x + 2, y + 2, 4, h - 4, 2, kAccentNotes);
             float tx = x + 12;
             if (n.pinned) { drawPin(g, tx + 4, y + 12, kAccentNotes); tx += 14; }
-            if (n.scribble) { drawIcon(g, IconId::Notes, tx + 6, y + 12, 14, kAccentNotes, kWhite); tx += 16; }
+            if (n.scribble) { drawIcon(g, IconId::Notes, tx + 6, y + 12, 14, kAccentNotes, withAlpha(bg, 0xFF)); tx += 16; }
             g.clip(x, y, w - 70, h);
             g.text(n.title().c_str(), tx, y + 3, 0.52f, kInk);
             g.text(n.preview().c_str(), x + 12, y + 21, 0.4f, kInkSoft);

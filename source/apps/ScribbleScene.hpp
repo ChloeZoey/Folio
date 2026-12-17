@@ -47,7 +47,9 @@ private:
     void redrawAll() { needClear_ = true; }
     void eraseAt(float x, float y);
     void setBackground(int bg);
-    void pickBackground(App& app);
+    void pickBackground(App& app);   // the page menu: backgrounds, title, clear
+    void editTitle(App& app);
+    void confirmClear(App& app);
 
     int id_;
     bool isNew_;

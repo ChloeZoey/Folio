@@ -1,5 +1,7 @@
 #pragma once
-// Find: one search box over tasks, contacts, notes and calendar events.
+// Find: one search box over tasks, contacts, notes, calendar events,
+// countdowns and habits. Tap selects a result (shown on top), double tap or
+// A opens it, hold for a small menu; X or Y searches again.
 
 #include <string>
 #include <vector>
