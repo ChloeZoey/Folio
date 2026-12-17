@@ -77,7 +77,7 @@ int ListView::update(const Input& in, float dt, int flags, bool aActivates)
         }
         if (in.longPress && in.startedIn(x_, y_, w_, h_)) {
             const int row = rowAt(in.x, in.y);
-            if (row >= 0) { selected_ = row; longPressed_ = row; }
+            if (row >= 0) { selected_ = row; longPressed_ = row; in.consumeLongPress(); }
             pressed_ = -1;
             lastTapRow_ = -1;
         }

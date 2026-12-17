@@ -12,7 +12,8 @@ struct Input {
     bool touching = false;
     bool touchDown = false;   // stylus touched this frame
     bool touchUp = false;     // stylus lifted this frame
-    bool tap = false;         // lifted this frame without having dragged (or long-pressed)
+    bool tap = false;         // lifted this frame without having dragged (unless a
+                              // long press was used for something, see below)
     bool longPress = false;   // held still for kLongPressMs: true for that one frame
     bool longPressed = false; // the current/last touch was a long press
     bool dragged = false;     // moved past the tap threshold since touchDown
@@ -24,6 +25,12 @@ struct Input {
     u64 touchStartMs = 0;
 
     void scan();
+
+    // A scene that acts on longPress (a list opening an item's menu) calls
+    // this so lifting the stylus afterwards isn't also a tap. Without it a
+    // long hold still ends in a tap, so big buttons can be held and act on
+    // release.
+    void consumeLongPress() const;
 
     bool pressed(u32 keys) const { return (down & keys) != 0; }
     bool repeated(u32 keys) const { return (repeat & keys) != 0; }

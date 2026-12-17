@@ -4,7 +4,10 @@
 
 namespace {
 constexpr int kTapSlop = 8;   // pixels the stylus may wander and still count as a tap
+bool g_holdConsumed = false;  // the current touch's long press was used
 }
+
+void Input::consumeLongPress() const { g_holdConsumed = true; }
 
 void Input::scan()
 {
@@ -32,6 +35,7 @@ void Input::scan()
         startY = y;
         dragged = false;
         longPressed = false;
+        g_holdConsumed = false;
         touchStartMs = now;
     }
     if (touching && !dragged) {
@@ -40,5 +44,5 @@ void Input::scan()
     }
     longPress = touching && !dragged && !longPressed && now - touchStartMs >= kLongPressMs;
     if (longPress) longPressed = true;
-    tap = touchUp && !dragged && !longPressed;
+    tap = touchUp && !dragged && !(longPressed && g_holdConsumed);
 }
