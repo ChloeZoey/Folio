@@ -6,14 +6,16 @@
 //            TextEditScene::SingleLine, 32,
 //            [](App& app, bool saved, const std::string& text) { ... }));
 //
-// Buttons: D-pad moves the cursor, B deletes, Y types a space,
-// START or A (single-line) finishes, SELECT cancels.
+// Buttons: D-pad moves the cursor, B deletes, Y types a space, X Enter,
+// START or A (single-line) finishes, SELECT cancels. The Circle Pad shows a
+// highlight over the keys, suggestions and toolbar; A then taps it.
 
 #include <functional>
 #include <memory>
 #include <string>
 
 #include "core/Scene.hpp"
+#include "ui/Focus.hpp"
 #include "ui/InputMethod.hpp"
 #include "ui/TextLayout.hpp"
 
@@ -50,6 +52,7 @@ private:
     float scroll_ = 0;       // top line shown
     float blink_ = 0;
     bool closed_ = false;
-    int held_ = -1;          // toolbar: 0 cancel, 1 done
+    int held_ = -1;          // toolbar: 0 cancel, 1 done, 2 switch
+    focus::Navigator nav_;   // button highlight, on the Circle Pad
     TextLayout layout_;
 };

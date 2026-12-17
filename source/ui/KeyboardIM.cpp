@@ -3,9 +3,11 @@
 //  - A balloon shows the key under the stylus.
 //  - Shift: tap for one capital, double-tap for caps lock.  "?123" for symbols.
 //  - Holding Del repeats.  L = shift, R = symbols.
-//  - Word suggestions (Settings): a bar above the keys completes the word
-//    being typed, or offers a fix for a typo; tapping one replaces the word
-//    and adds a space. Learns the words you save (shared with handwriting).
+//  - Word suggestions (Settings): the editor's toolbar strip completes the
+//    word being typed, or offers a fix for a typo; tapping one replaces the
+//    word and adds a space. Learns the words you save (shared with handwriting).
+//  - Keys and suggestions record their rects for the editor's button
+//    highlight (focus::Navigator), which taps them like the stylus.
 
 #include <3ds.h>
 #include <algorithm>
@@ -20,6 +22,7 @@
 #include "core/Sound.hpp"
 #include "hw/Handwriting.hpp"
 #include "hw/HandwritingStore.hpp"
+#include "ui/Focus.hpp"
 #include "ui/Gfx.hpp"
 #include "ui/InputMethod.hpp"
 #include "ui/Theme.hpp"
@@ -38,8 +41,8 @@ struct KeySpec {
 };
 
 constexpr int kRows = 5;
-constexpr float kTop = 36, kGap = 3;
-constexpr float kSuggY = 36, kSuggH = 22;   // suggestion bar; keys start below it
+constexpr float kTop = imbar::kImTop, kGap = 3;
+constexpr float kSuggX = imbar::kStripX, kSuggY = imbar::kY, kSuggW = imbar::kStripW, kSuggH = imbar::kH;
 constexpr int kSuggestions = 3;
 constexpr float kUnit = (320 - 6) / 10.0f;
 
@@ -71,7 +74,6 @@ public:
     KeyboardIM()
     {
         if (settings().wordSuggestions) lex_ = &hwstore::recognizer().lexicon();
-        top_ = lex_ ? kSuggY + kSuggH + 2 : kTop;
         rowH_ = (240 - top_ - 2) / kRows;
     }
     void update(const Input& in, float dt, std::vector<TextEvent>& out) override;
@@ -87,6 +89,7 @@ private:
     void activate(const KeySpec& k, std::vector<TextEvent>& out);
     bool upper() const { return shift_ || capsLock_ || autoShift_; }
     int suggestionAt(float x) const;
+    void layoutSuggestions(Gfx& g);
     void pickSuggestion(int i, std::vector<TextEvent>& out);
 
     int layer_ = 0;
@@ -101,7 +104,9 @@ private:
     std::string before_;                  // text before the cursor
     std::string partial_;                 // the word being typed (end of before_)
     std::vector<std::string> sugg_;
+    std::vector<float> suggX_, suggW_;    // chip layout, from the last draw
     int suggHeld_ = -1;
+    bool delTouched_ = false;             // the stylus went down on Del (it deletes then)
     bool autoSpaced_ = false;             // a suggestion just added a space
 };
 
@@ -145,11 +150,26 @@ void KeyboardIM::finished(const std::string& text, bool saved)
     hwstore::save();
 }
 
+// As many suggestions as fit in the strip, each as wide as its word.
+void KeyboardIM::layoutSuggestions(Gfx& g)
+{
+    suggX_.clear();
+    suggW_.clear();
+    float x = kSuggX;
+    for (const std::string& s : sugg_) {
+        const float w = std::min(kSuggW, std::max(40.0f, g.textWidth(s.c_str(), 0.45f) + 18));
+        if (x + w > kSuggX + kSuggW) break;
+        suggX_.push_back(x);
+        suggW_.push_back(w);
+        x += w + 4;
+    }
+}
+
 int KeyboardIM::suggestionAt(float x) const
 {
-    const float w = (320 - 8) / (float)kSuggestions;
-    const int i = (int)((x - 4) / w);
-    return i >= 0 && i < (int)sugg_.size() ? i : -1;
+    for (size_t i = 0; i < suggX_.size() && i < sugg_.size(); i++)
+        if (x >= suggX_[i] && x < suggX_[i] + suggW_[i]) return (int)i;
+    return -1;
 }
 
 void KeyboardIM::pickSuggestion(int i, std::vector<TextEvent>& out)
@@ -247,9 +267,8 @@ void KeyboardIM::update(const Input& in, float dt, std::vector<TextEvent>& out)
     time_ += dt;
     suggHeld_ = -1;
     if (lex_) {
-        if (in.touching && in.startedIn(0, kSuggY, 320, kSuggH) && in.touchIn(0, kSuggY, 320, kSuggH))
-            suggHeld_ = suggestionAt(in.x);
-        if (in.tappedIn(0, kSuggY, 320, kSuggH)) {
+        if (in.holdingIn(kSuggX, kSuggY, kSuggW, kSuggH)) suggHeld_ = suggestionAt(in.x);
+        if (in.tappedIn(kSuggX, kSuggY, kSuggW, kSuggH)) {
             const int i = suggestionAt(in.x);
             if (i >= 0) pickSuggestion(i, out);
         }
@@ -259,7 +278,9 @@ void KeyboardIM::update(const Input& in, float dt, std::vector<TextEvent>& out)
 
     if (in.touching) {
         Hit h = hitAt(in.x, in.y);
+        if (in.touchDown) delTouched_ = false;
         if (in.touchDown && h.row >= 0 && rowFor(layer_, h.row)[h.col].special == Del) {
+            delTouched_ = true;
             out.push_back({TextEvent::Backspace, ""});   // immediate, then repeat
             sound::play(Sfx::Tap);
             delHeld_ = 0;
@@ -282,9 +303,12 @@ void KeyboardIM::update(const Input& in, float dt, std::vector<TextEvent>& out)
         Hit h = hitAt(in.x, in.y);
         if (h.row >= 0 && in.startedIn(0, top_, 320, 240)) {
             const KeySpec& k = rowFor(layer_, h.row)[h.col];
-            if (k.special != Del) activate(k, out);
+            // Del already deleted when touched; a tap from the button
+            // highlight never touched it.
+            if (k.special != Del || !delTouched_) activate(k, out);
         }
         pressed_ = Hit{};
+        delTouched_ = false;
     }
 }
 
@@ -316,9 +340,9 @@ void drawEnterIcon(Gfx& g, float cx, float cy, u32 color)
 void KeyboardIM::draw(Gfx& g)
 {
     if (lex_) {
-        const float w = (320 - 8) / (float)kSuggestions;
-        for (int i = 0; i < (int)sugg_.size(); i++)
-            drawChip(g, 4 + i * w, kSuggY, w - 4, kSuggH, sugg_[i].c_str(), false, suggHeld_ == i, kAccentDeep);
+        layoutSuggestions(g);
+        for (size_t i = 0; i < suggX_.size(); i++)
+            drawChip(g, suggX_[i], kSuggY, suggW_[i], kSuggH, sugg_[i].c_str(), false, suggHeld_ == (int)i, kAccentDeep);
     }
     for (int r = 0; r < kRows; r++) {
         const Row& row = rowFor(layer_, r);
@@ -326,6 +350,7 @@ void KeyboardIM::draw(Gfx& g)
             const KeySpec& k = row[c];
             float x, y, w, h;
             keyRect(r, c, x, y, w, h);
+            focus::add(x, y, w, h);
             const bool held = pressed_.row == r && pressed_.col == c;
             const bool special = k.special != None && k.special != Space;
             u32 top = special ? ui(hex(0xDCE3EA)) : ui(hex(0xFFFFFF, 0xF6));
@@ -367,7 +392,7 @@ void KeyboardIM::draw(Gfx& g)
             keyRect(pressed_.row, pressed_.col, x, y, w, h);
             std::string t = k.label;
             if (layer_ == 0 && upper() && t.size() == 1 && t[0] >= 'a' && t[0] <= 'z') t[0] = (char)(t[0] - 32);
-            const float bw = w + 16, bh = 46, bx = x + w * 0.5f - bw * 0.5f, by = y - bh - 2;
+            const float bw = w + 16, bh = 46, bx = x + w * 0.5f - bw * 0.5f, by = std::max(2.0f, y - bh - 2);
             g.roundRect(bx, by + 2, bw, bh, 10, kShadow);
             g.roundRect(bx, by, bw, bh, 10, ui(kWhite));
             g.text(t.c_str(), bx + bw * 0.5f, by + (bh - g.lineHeight(0.95f)) * 0.5f, 0.95f, kInk, Align::Center);

@@ -38,6 +38,10 @@ void drawToggle(Gfx& g, float x, float y, bool on, u32 accent);
 void drawChip(Gfx& g, float x, float y, float w, float h, const char* label,
               bool active, bool pressed, u32 accent);
 
+// The same chip with an icon (drawn at its 32 px design size) instead of a label.
+void drawIconChip(Gfx& g, float x, float y, float w, float h, IconId icon,
+                  bool active, bool pressed, u32 accent);
+
 // Centered message for empty lists.
 void drawEmptyState(Gfx& g, float cx, float cy, const char* title, const char* hint);
 

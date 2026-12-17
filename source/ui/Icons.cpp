@@ -119,6 +119,33 @@ void drawIcon(Gfx& g, IconId id, float cx, float cy, float size, u32 fg, u32 bg)
         g.line(X(7), Y(17), X(15), Y(8.8f), 3.2f * u, fg);
         g.line(X(7), Y(15), X(15), Y(23.2f), 3.2f * u, fg);
         break;
+
+    case IconId::Close:
+        g.line(X(9), Y(9), X(23), Y(23), 3.2f * u, fg);
+        g.line(X(9), Y(23), X(23), Y(9), 3.2f * u, fg);
+        break;
+
+    case IconId::Check:
+        g.line(X(7), Y(16.5f), X(12.5f), Y(22), 3.4f * u, fg);
+        g.line(X(12.5f), Y(22), X(25.5f), Y(9), 3.4f * u, fg);
+        // Mitred corner: a square the width of the strokes, on the joint.
+        g.tri(X(10.1f), Y(22), X(12.5f), Y(19.6f), X(14.9f), Y(22), fg);
+        g.tri(X(10.1f), Y(22), X(14.9f), Y(22), X(12.5f), Y(24.4f), fg);
+        break;
+
+    case IconId::Keyboard:   // body 24x19 with two rows of four keys and a space bar
+        g.roundRect(std::round(X(4)), std::round(Y(7)), std::round(24 * u), std::round(19 * u), 2.5f * u, fg);
+        for (int row = 0; row < 2; row++)
+            for (int col = 0; col < 4; col++) R(7 + col * 5, 10 + row * 5, 3, 3, bg);
+        R(11, 20, 10, 3, bg);
+        break;
+
+    case IconId::Pen:   // a pencil writing a line
+        g.line(X(11.5f), Y(20.5f), X(19.4f), Y(12.6f), 5 * u, fg);
+        g.line(X(20.6f), Y(11.4f), X(24), Y(8), 5 * u, fg);   // eraser band
+        g.tri(X(9.7f), Y(18.7f), X(13.3f), Y(22.3f), X(7), Y(25), fg);
+        R(14, 24, 12, 2, fg);
+        break;
     }
 }
 

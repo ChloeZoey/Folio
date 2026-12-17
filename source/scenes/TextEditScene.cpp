@@ -9,6 +9,8 @@
 #include "core/Settings.hpp"
 #include "core/Sound.hpp"
 #include "core/Utf8.hpp"
+#include "core/Input.hpp"
+#include "ui/Focus.hpp"
 #include "ui/Gfx.hpp"
 #include "ui/Theme.hpp"
 #include "ui/Widgets.hpp"
@@ -18,8 +20,13 @@ using namespace theme;
 namespace {
 constexpr float kTextX = 26, kTextY = 52, kTextW = 348, kTextH = 172;
 constexpr float kScale = 0.62f;
-constexpr float kCancelX = 4, kDoneX = 236, kBarY = 4, kBarW = 80, kBarH = 28;
-constexpr float kImX = 100, kImW = 120;   // input method switch, between Cancel and Done
+using imbar::kCancelX;
+using imbar::kSwitchX;
+using imbar::kDoneX;
+constexpr float kBarY = imbar::kY, kBarH = imbar::kH, kBtnW = imbar::kBtnW;
+// The Circle Pad moves the button highlight over the keys and suggestions
+// (the D-pad keeps moving the text cursor).
+constexpr u32 kHighlightKeys = KEY_CPAD_UP | KEY_CPAD_DOWN | KEY_CPAD_LEFT | KEY_CPAD_RIGHT;
 
 InputMethodId savedMethod()
 {
@@ -104,9 +111,14 @@ void TextEditScene::apply(App& app, const TextEvent& e)
     blink_ = 0;
 }
 
-void TextEditScene::update(App& app, const Input& in, float dt)
+void TextEditScene::update(App& app, const Input& raw, float dt)
 {
     blink_ += dt;
+
+    // Button typing: A taps the highlighted key, suggestion or button, so
+    // everything below sees it as a touch.
+    nav_.setRects(focus::recorded());
+    const Input in = nav_.filter(raw, true, kHighlightKeys);
 
     std::vector<TextEvent> events;
     im_->update(in, dt, events);
@@ -114,21 +126,23 @@ void TextEditScene::update(App& app, const Input& in, float dt)
     // Physical buttons. Anything that moves on or closes first turns pending
     // input (handwriting ink) into text, so nothing is lost or misplaced.
     const bool done = in.pressed(KEY_START) || (in.pressed(KEY_A) && mode_ == SingleLine) ||
-                      in.tappedIn(kDoneX, kBarY, kBarW, kBarH);
-    if (done || in.repeated(KEY_LEFT | KEY_RIGHT | KEY_UP | KEY_DOWN) || in.pressed(KEY_Y)) im_->flush(events);
-    if (in.repeated(KEY_LEFT)) events.push_back({TextEvent::Left, ""});
-    if (in.repeated(KEY_RIGHT)) events.push_back({TextEvent::Right, ""});
+                      in.tappedIn(kDoneX, kBarY, kBtnW, kBarH);
+    const u32 dpad = KEY_DLEFT | KEY_DRIGHT | KEY_DUP | KEY_DDOWN;
+    if (done || in.repeated(dpad) || in.pressed(KEY_Y | KEY_X)) im_->flush(events);
+    if (in.repeated(KEY_DLEFT)) events.push_back({TextEvent::Left, ""});
+    if (in.repeated(KEY_DRIGHT)) events.push_back({TextEvent::Right, ""});
     if (in.repeated(KEY_B) && !im_->undoPending()) events.push_back({TextEvent::Backspace, ""});
     if (in.pressed(KEY_Y)) events.push_back({TextEvent::Insert, " "});
+    if (in.pressed(KEY_X)) events.push_back({TextEvent::Enter, ""});
     if (in.pressed(KEY_SELECT)) events.push_back({TextEvent::Cancel, ""});
 
-    held_ = in.holdingIn(kCancelX, kBarY, kBarW, kBarH) ? 0 : in.holdingIn(kDoneX, kBarY, kBarW, kBarH) ? 1
-          : in.holdingIn(kImX, kBarY, kImW, kBarH) ? 2 : -1;
-    if (in.tappedIn(kCancelX, kBarY, kBarW, kBarH)) events.push_back({TextEvent::Cancel, ""});
+    held_ = in.holdingIn(kCancelX, kBarY, kBtnW, kBarH) ? 0 : in.holdingIn(kDoneX, kBarY, kBtnW, kBarH) ? 1
+          : in.holdingIn(kSwitchX, kBarY, kBtnW, kBarH) ? 2 : -1;
+    if (in.tappedIn(kCancelX, kBarY, kBtnW, kBarH)) events.push_back({TextEvent::Cancel, ""});
     if (done) events.push_back({TextEvent::Done, ""});
 
     // Switch keyboard <-> handwriting (remembered).
-    if (in.tappedIn(kImX, kBarY, kImW, kBarH)) {
+    if (in.tappedIn(kSwitchX, kBarY, kBtnW, kBarH)) {
         im_->flush(events);
         const int next = ((int)savedMethod() + 1) % kInputMethodCount;
         settings().inputMethod = next;
@@ -146,8 +160,8 @@ void TextEditScene::update(App& app, const Input& in, float dt)
         if (closed_) return;
     }
 
-    if (in.repeated(KEY_UP)) { moveVertical(app.gfx(), -1); blink_ = 0; }
-    if (in.repeated(KEY_DOWN)) { moveVertical(app.gfx(), 1); blink_ = 0; }
+    if (in.repeated(KEY_DUP)) { moveVertical(app.gfx(), -1); blink_ = 0; }
+    if (in.repeated(KEY_DDOWN)) { moveVertical(app.gfx(), 1); blink_ = 0; }
     if (!events.empty()) updateAutoCaps();
 }
 
@@ -199,8 +213,12 @@ void TextEditScene::drawTop(Gfx& g)
 void TextEditScene::drawBottom(Gfx& g)
 {
     g.rect(0, 0, Gfx::kBottomW, Gfx::kH, ui(hex(0xD5DEE7, 0xF4)));
-    drawChip(g, kCancelX, kBarY, kBarW, kBarH, "Cancel", false, held_ == 0, kAccentDeep);
-    drawChip(g, kDoneX, kBarY, kBarW, kBarH, "Done", true, held_ == 1, kAccentDeep);
-    drawChip(g, kImX, kBarY, kImW, kBarH, im_->name(), false, held_ == 2, kAccentDeep);
+    drawIconChip(g, kCancelX, kBarY, kBtnW, kBarH, IconId::Close, false, held_ == 0, kAccentDeep);
+    // The switch shows the method it switches to.
+    const bool toHand = (InputMethodId)(((int)savedMethod() + 1) % kInputMethodCount) == InputMethodId::Handwriting;
+    drawIconChip(g, kSwitchX, kBarY, kBtnW, kBarH, toHand ? IconId::Pen : IconId::Keyboard, false, held_ == 2,
+                 kAccentDeep);
+    drawIconChip(g, kDoneX, kBarY, kBtnW, kBarH, IconId::Check, true, held_ == 1, kAccentDeep);
     im_->draw(g);
+    nav_.draw(g);
 }
