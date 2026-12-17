@@ -194,6 +194,7 @@ void ContactsScene::update(App& app, const Input& in, float dt)
 
     held_ = in.holdingIn(kFindX, kFindY, kFindW, kFindH) ? 0 : in.holdingIn(kNewX, kFindY, kNewW, kFindH) ? 1 : -1;
     if (in.tappedIn(kFindX, kFindY, kFindW, kFindH) || in.pressed(KEY_SELECT)) {
+        sound::play(Sfx::Open);
         app.push(std::make_unique<TextEditScene>("Find contact", filter_, TextEditScene::SingleLine, 40,
             [this](App&, bool saved, const std::string& text) {
                 if (!saved) return;
@@ -219,6 +220,7 @@ void ContactsScene::update(App& app, const Input& in, float dt)
         if (!filter_.empty()) {   // B clears a search first
             filter_.clear();
             refresh();
+            sound::play(Sfx::Close);
             return;
         }
         sound::play(Sfx::Close);
@@ -242,8 +244,8 @@ void ContactsScene::drawTop(Gfx& g)
     g.setDepth((depth::kContent + depth::kHero) * 0.5f);
     drawAvatar(g, c, 62, 76, 32);
     g.setDepth(depth::kContent);
-    g.text(c.displayName().c_str(), 108, 46, 0.85f, kInk);
-    if (!c.company.empty() && c.company != c.displayName()) g.text(c.company.c_str(), 108, 78, 0.5f, kInkSoft);
+    g.textFit(c.displayName().c_str(), 108, 46, 266, 0.85f, kInk);
+    if (!c.company.empty() && c.company != c.displayName()) g.textFit(c.company.c_str(), 108, 78, 266, 0.5f, kInkSoft);
 
     struct Line { const char* label; std::string value; };
     std::vector<Line> lines;
@@ -269,9 +271,10 @@ void ContactsScene::drawBottom(Gfx& g)
 {
     back_.draw(g);
     std::string find = filter_.empty() ? "Find..." : "\"" + filter_ + "\"";
-    g.roundRect(kFindX, kFindY, kFindW, kFindH, 13, held_ == 0 ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0xE8)));
-    drawIcon(g, IconId::Find, kFindX + 16, kFindY + 13, 16, kInkSoft, kWhite);
-    g.text(find.c_str(), kFindX + 30, kFindY + 5, 0.5f, filter_.empty() ? kInkSoft : kInk);
+    const u32 findBg = held_ == 0 ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0xE8));
+    g.roundRect(kFindX, kFindY, kFindW, kFindH, 13, findBg);
+    drawIcon(g, IconId::Find, kFindX + 16, kFindY + 13, 16, kInkSoft, withAlpha(findBg, 0xFF));
+    g.textFit(find.c_str(), kFindX + 30, kFindY + 5, kFindW - 40, 0.5f, filter_.empty() ? kInkSoft : kInk);
     drawChip(g, kNewX, kFindY, kNewW, kFindH, "+ New", true, held_ == 1, kAccentContacts);
 
     if (rows_.empty()) {
@@ -289,8 +292,10 @@ void ContactsScene::drawBottom(Gfx& g)
             drawAvatar(g, c, x + 22, y + h * 0.5f, 13);
             const std::string sub = !c.company.empty() && c.company != c.displayName() ? c.company
                                   : !c.mobile.empty() ? c.mobile : c.email;
-            g.text(c.displayName().c_str(), x + 42, sub.empty() ? y + 10 : y + 3, 0.52f, kInk);
-            if (!sub.empty()) g.text(sub.c_str(), x + 42, y + 20, 0.4f, kInkSoft);
+            // Text stops short of the letter header at the right (or the card's edge).
+            const float textW = (header ? w - 32 : w - 14) - 42;
+            g.textFit(c.displayName().c_str(), x + 42, sub.empty() ? y + 10 : y + 3, textW, 0.52f, kInk);
+            if (!sub.empty()) g.textFit(sub.c_str(), x + 42, y + 20, textW, 0.4f, kInkSoft);
             if (header) {
                 char l[2] = {firstLetter(c), 0};
                 g.text(l, x + w - 18, y + 10, 0.5f, fade(kAccentContacts, 0.6f), Align::Right);
@@ -299,7 +304,7 @@ void ContactsScene::drawBottom(Gfx& g)
     }
 
     // A-Z rail
-    g.roundRect(kRailX, kListY, kRailW, kListH, 9, hex(0xFFFFFF, railLetter_ >= 0 ? 0xD0 : 0x60));
+    g.roundRect(kRailX, kListY, kRailW, kListH, 9, ui(hex(0xFFFFFF, railLetter_ >= 0 ? 0xD0 : 0x60)));
     for (int i = 0; i < 26; i++) {
         char l[2] = {(char)('A' + i), 0};
         const float y = kListY + i * (kListH / 26);
@@ -341,6 +346,7 @@ void ContactEditScene::editField(App& app, int f)
     Contact* c = contacts::find(id_);
     if (!c) return;
     const int id = id_;
+    sound::play(Sfx::Open);
     if (!kFields[f].member) {
         app.push(std::make_unique<DatePickerScene>("Birthday", c->birthday ? c->birthday : date::pack(1990, 1, 1), true,
             [id](App&, int d) {
@@ -367,6 +373,7 @@ void ContactEditScene::update(App& app, const Input& in, float dt)
     if (!isNew_ && (in.pressed(KEY_Y) || in.tappedIn(8, 202, 96, 32))) {
         const int id = id_;
         Contact* c = contacts::find(id_);
+        sound::play(Sfx::Open);
         app.push(std::make_unique<DialogScene>("Delete contact?", c ? c->displayName() + " will be removed." : "",
             "Delete", "Cancel", [id](App& a, bool ok) {
                 if (!ok) return;
@@ -387,9 +394,10 @@ void ContactEditScene::drawTop(Gfx& g)
     g.setDepth((depth::kContent + depth::kHero) * 0.5f);
     drawAvatar(g, *c, 200, 80, 40);
     g.setDepth(depth::kContent);
-    g.text(c->displayName().c_str(), 200, 130, 0.85f, kInk, Align::Center);
+    g.textFit(c->displayName().c_str(), 200, 130, 360, 0.85f, kInk, Align::Center);
     g.text("Tap a field below to edit it", 200, 170, 0.45f, kInkSoft, Align::Center);
-    g.text(" Edit field    Done", 200, 196, 0.42f, kInkSoft, Align::Center);
+    g.text(isNew_ ? "\uE000 Edit field   \uE001 Done" : "\uE000 Edit field   \uE003 Delete   \uE001 Done",
+           200, 196, 0.42f, kInkSoft, Align::Center);
 }
 
 void ContactEditScene::drawBottom(Gfx& g)
@@ -403,7 +411,7 @@ void ContactEditScene::drawBottom(Gfx& g)
         g.text(kFields[i].label, x + 12, y + 3, 0.38f, kAccentContacts);
         std::string v = kFields[i].member ? (*c).*kFields[i].member : (c->birthday ? age(c->birthday) : "");
         std::replace(v.begin(), v.end(), '\n', ',');
-        g.text(v.empty() ? "Add" : v.c_str(), x + 12, y + 17, 0.5f, v.empty() ? fade(kInkSoft, 0.6f) : kInk);
+        g.textFit(v.empty() ? "Add" : v.c_str(), x + 12, y + 17, w - 32, 0.5f, v.empty() ? fade(kInkSoft, 0.6f) : kInk);
     });
     if (!isNew_) drawButton(g, 8, 202, 96, 32, "Delete", held_ == 0, kDanger);
     drawButton(g, 216, 202, 96, 32, "Done", held_ == 1, kAccentContacts);

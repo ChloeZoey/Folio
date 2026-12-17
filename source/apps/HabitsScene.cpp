@@ -81,9 +81,7 @@ void drawHabitTop(Gfx& g, const Habit& h, long today, int monthsBack)
     g.rect(14, 40, 4, 180, color);
 
     // Left: name, goal, streaks.
-    g.clip(24, 30, 172, 30);
-    g.text(h.name.empty() ? "Untitled habit" : h.name.c_str(), 28, 36, 0.62f, h.name.empty() ? kInkSoft : kInk);
-    g.unclip();
+    g.textFit(h.name.empty() ? "Untitled habit" : h.name.c_str(), 28, 36, 166, 0.62f, h.name.empty() ? kInkSoft : kInk);
     g.text(goalText(h.perWeek).c_str(), 28, 60, 0.42f, kInkSoft);
 
     const int streak = tracker::currentStreak(h.days, h.perWeek, today);
@@ -271,7 +269,7 @@ void HabitsScene::update(App& app, const Input& in, float dt)
         menu(app, sel);
         return;
     }
-    if (in.pressed(KEY_A) && sel >= 0) toggle(sel, today_);
+    if (in.pressed(KEY_A) && sel >= 0) toggle(sel, today_);   // as the hint at the top says
 
     if (in.repeated(KEY_L | KEY_CPAD_LEFT)) { month_++; sound::play(Sfx::Tap); }
     if (in.repeated(KEY_R | KEY_CPAD_RIGHT) && month_ > 0) { month_--; sound::play(Sfx::Tap); }
@@ -292,7 +290,7 @@ void HabitsScene::drawTop(Gfx& g)
         g.setDepth(depth::kPanel);
         drawPanel(g, 14, 28, 372, 204);
         g.setDepth(depth::kContent);
-        drawIcon(g, IconId::Habits, 200, 100, 44, kAccentHabit, kWhite);
+        drawIcon(g, IconId::Habits, 200, 100, 44, kAccentHabit, ui(kWhite));   // the panel's surface
         g.text("Build a habit, one day at a time", 200, 140, 0.55f, kInk, Align::Center);
         g.text("Check it off each day and watch the streak grow", 200, 164, 0.45f, kInkSoft, Align::Center);
         g.text("Press  or tap + New habit", 200, 196, 0.45f, kInkSoft, Align::Center);
@@ -308,9 +306,18 @@ void HabitsScene::drawBottom(Gfx& g)
     int doneToday = 0;
     for (const Habit& h : v) doneToday += tracker::has(h.days, today_) ? 1 : 0;
     char head[48];
-    snprintf(head, sizeof head, "%s  ·  %d of %d done", date::formatShort(tracker::fromDayNumber(today_)).c_str(),
-             doneToday, (int)v.size());
-    g.text(head, kBackRight + 8, 12, 0.5f, kInkSoft);
+    // With habits listed the line is shared with the button hint, so it
+    // drops the date (the top screen's month marks today).
+    if (v.empty()) snprintf(head, sizeof head, "%s", date::formatShort(tracker::fromDayNumber(today_)).c_str());
+    else snprintf(head, sizeof head, "%d of %d done today", doneToday, (int)v.size());
+    float headW = 314 - kBackRight - 8;
+    if (!v.empty()) {   // A checks today off here instead of opening: say so
+        const char* hint = "\uE000 Done today  \uE003 Options";
+        const float hw = g.textWidth(hint, 0.4f);
+        g.text(hint, 314, 13, 0.4f, kInkSoft, Align::Right);
+        headW -= hw + 8;
+    }
+    g.textFit(head, kBackRight + 8, 12, headW, 0.5f, kInkSoft);
 
     if (v.empty()) {
         drawEmptyState(g, 160, kListY + kListH * 0.5f, "No habits yet", "Tap + New habit to start one");
@@ -340,8 +347,8 @@ void HabitsScene::drawBottom(Gfx& g)
                 snprintf(sub, sizeof sub, today ? "Done today" : "Not done yet today");
             }
             g.clip(x + 10, y, kYestX - x - 12, h);
-            g.text(hb.name.empty() ? "Untitled" : hb.name.c_str(), x + 14, y + 3, 0.52f, kInk);
-            g.text(sub, x + 14, y + 21, 0.4f, streak ? lerp(color, kInk, 0.35f) : kInkSoft);
+            g.textFit(hb.name.empty() ? "Untitled" : hb.name.c_str(), x + 14, y + 3, kYestX - x - 18, 0.52f, kInk);
+            g.textFit(sub, x + 14, y + 21, kYestX - x - 18, 0.4f, streak ? lerp(color, kInk, 0.35f) : kInkSoft);
             g.unclip();
         });
     }
@@ -369,6 +376,7 @@ void HabitEditScene::editName(App& app)
     if (!h) return;
     const int id = id_;
     const bool firstAsk = isNew_ && !asked_;
+    if (!firstAsk) sound::play(Sfx::Open);   // the first ask follows the list's Open
     asked_ = true;
     app.push(std::make_unique<TextEditScene>("Habit", h->name, TextEditScene::SingleLine, 60,
         [this, id, firstAsk](App&, bool saved, const std::string& text) {
@@ -412,12 +420,13 @@ void HabitEditScene::update(App& app, const Input& in, float)
     }
     for (int n = 0; n <= 6; n++)
         if (in.tappedIn(goalChipX(n), kGoalY, goalChipW(n), kGoalH)) { h->perWeek = n; sound::play(Sfx::Toggle); }
-    if (in.pressed(KEY_L)) h->perWeek = (h->perWeek + 6) % 7;
-    if (in.pressed(KEY_R)) h->perWeek = (h->perWeek + 1) % 7;
+    if (in.pressed(KEY_L)) { h->perWeek = (h->perWeek + 6) % 7; sound::play(Sfx::Toggle); }
+    if (in.pressed(KEY_R)) { h->perWeek = (h->perWeek + 1) % 7; sound::play(Sfx::Toggle); }
     for (int k = 0; k < kHabitColors; k++)
         if (in.tappedIn(kColX + k * kColStep, kColY, kColStep - 2, kColH)) { h->color = k; sound::play(Sfx::Tap); }
 
     if (!isNew_ && (in.pressed(KEY_Y) || in.tappedIn(8, kEBtnY, 96, kEBtnH))) {
+        sound::play(Sfx::Open);
         app.push(std::make_unique<DialogScene>("Delete habit?", "\"" + h->name + "\" and its history will be removed.",
             "Delete", "Cancel", [id](App& a, bool ok) {
                 if (!ok) return;
@@ -446,10 +455,8 @@ void HabitEditScene::drawBottom(Gfx& g)
     focus::add(kFX, kNameY, kFW, kNameH);
     g.roundRect(kFX, kNameY, kFW, kNameH, 10, held_ == 0 ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0xE8)));
     g.text("HABIT", kFX + 10, kNameY + 2, 0.38f, kInkSoft);
-    g.clip(kFX + 8, kNameY, kFW - 16, kNameH);
-    g.text(h->name.empty() ? "Tap to name it" : h->name.c_str(), kFX + 10, kNameY + 15, 0.52f,
-           h->name.empty() ? fade(kInkSoft, 0.7f) : kInk);
-    g.unclip();
+    g.textFit(h->name.empty() ? "Tap to name it" : h->name.c_str(), kFX + 10, kNameY + 15, kFW - 20, 0.52f,
+              h->name.empty() ? fade(kInkSoft, 0.7f) : kInk);
 
     g.text("GOAL", kFX + 2, kGoalY - 13, 0.35f, kInkSoft);
     g.text("or times a week", goalChipX(1) + 2, kGoalY - 13, 0.35f, kInkSoft);
