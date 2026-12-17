@@ -195,6 +195,7 @@ void App::render()
 {
     C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
     gfx_.beginFrame();
+    for (auto& s : stack_) s->drawOffscreen(gfx_);
 
     const float slider = osGet3DSliderState();
     gfx_.beginScreen(topLeft_, true, slider, theme::kBgTop1);

@@ -8,6 +8,7 @@
 #include "apps/AppRegistry.hpp"
 #include "apps/DataStores.hpp"
 #include "apps/SettingsScene.hpp"
+#include "apps/ScribbleScene.hpp"
 #include "scenes/LockScene.hpp"
 #include "core/Crypto.hpp"
 #include "core/PrivateStore.hpp"
@@ -162,6 +163,12 @@ void debugAutoOpen(App& app)
     }
     if (strcmp(base, "selftest") == 0) {
         app.push(std::make_unique<DialogScene>("Crypto self-test", cryptoSelfTest(), "OK", "Close", nullptr, false));
+        return;
+    }
+    if (strcmp(base, "scribble") == 0) {
+        auto sc = std::make_unique<ScribbleScene>(-1, true);   // id -1: never saved
+        sc->debugSeed();
+        app.push(std::move(sc));
         return;
     }
     if (strcmp(base, "advanced") == 0) {

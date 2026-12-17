@@ -68,6 +68,20 @@ void Gfx::beginScreen(C3D_RenderTarget* target, bool top, float eye, u32 clearCo
     unclip();
 }
 
+void Gfx::beginOffscreen(C3D_RenderTarget* target)
+{
+    C2D_SceneBegin(target);
+    C2D_ViewReset();
+    top_ = false;
+    eye_ = 0.0f;
+    setDepth(0.0f);
+}
+
+void Gfx::image(const C2D_Image& img, float x, float y, float sx, float sy)
+{
+    C2D_DrawImageAt(img, x + ox_, y, 0.0f, nullptr, sx, sy);
+}
+
 void Gfx::clip(float x, float y, float w, float h)
 {
     // The 3DS framebuffers are rotated 90 degrees: screen x runs along the

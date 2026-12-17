@@ -25,6 +25,9 @@ public:
     // eye: +slider for the left eye, -slider for the right, 0 for mono/bottom.
     void beginScreen(C3D_RenderTarget* target, bool top, float eye, u32 clearColor);
 
+    // Draw into an offscreen render target (no clear, no stereo offset).
+    void beginOffscreen(C3D_RenderTarget* target);
+
     bool isTop() const { return top_; }
     float width() const { return top_ ? kTopW : kBottomW; }
     float height() const { return kH; }
@@ -47,6 +50,7 @@ public:
     // Filled wedge from angle a0 to a1 (radians; 0 = +x, increasing clockwise on screen).
     void pie(float cx, float cy, float r, float a0, float a1, u32 color, int segments = 16);
     void line(float x0, float y0, float x1, float y1, float thickness, u32 color);
+    void image(const C2D_Image& img, float x, float y, float sx = 1.0f, float sy = 1.0f);
     void tri(float x0, float y0, float x1, float y1, float x2, float y2, u32 color);
 
     // --- text (system font) ---------------------------------------------

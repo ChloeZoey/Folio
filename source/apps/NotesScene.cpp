@@ -6,6 +6,8 @@
 #include <memory>
 
 #include "apps/DataStores.hpp"
+#include "apps/ScribbleScene.hpp"
+#include "core/Storage.hpp"
 #include "core/App.hpp"
 #include "core/Clock.hpp"
 #include "core/Date.hpp"
@@ -71,7 +73,7 @@ void NotesScene::open(App& app, int noteId)
     if (!n) return;
     sound::play(Sfx::Open);
     if (n->scribble) {
-        newScribble(app);   // placeholder until the canvas lands
+        app.push(std::make_unique<ScribbleScene>(noteId, false));
         return;
     }
     app.push(std::make_unique<TextEditScene>(
@@ -112,7 +114,14 @@ void NotesScene::newTextNote(App& app)
 
 void NotesScene::newScribble(App& app)
 {
-    app.toast("Scribble notes arrive in Phase 6");
+    Note n;
+    n.id = notes::newId();
+    n.scribble = true;
+    n.category = category_ < 0 ? 0 : category_;
+    n.modified = (long long)rtc::nowMs();
+    notes::all().push_back(n);
+    sound::play(Sfx::Open);
+    app.push(std::make_unique<ScribbleScene>(n.id, true));
 }
 
 void NotesScene::options(App& app, int noteId)
@@ -135,6 +144,7 @@ void NotesScene::options(App& app, int noteId)
             a.push(std::make_unique<DialogScene>("Delete note?", "\"" + x->title() + "\" will be removed.",
                 "Delete", "Cancel", [this, noteId](App&, bool ok) {
                     if (!ok) return;
+                    storage::removeFile(storage::path(datastores::scribbleFile(noteId)));
                     auto& v = notes::all();
                     v.erase(std::remove_if(v.begin(), v.end(), [noteId](const Note& y) { return y.id == noteId; }), v.end());
                     notes::save();

@@ -32,4 +32,8 @@ public:
     // Called when the scene becomes the top of the stack again after a
     // scene above it was popped (e.g. to reload data an editor changed).
     virtual void onResume(App& app) { (void)app; }
+
+    // Called every frame before the screens are drawn, for scenes that paint
+    // into their own render targets (e.g. the scribble canvas).
+    virtual void drawOffscreen(Gfx& g) { (void)g; }
 };
