@@ -1,0 +1,97 @@
+#pragma once
+// Pure logic for Wi-Fi transfer (no 3DS APIs; unit-tested on the PC in
+// tests/transfer_test.cpp): reading HTTP requests, form and cookie parsing,
+// HTML escaping, cleaning text typed in a browser, the pairing-code
+// throttle, an iCalendar exporter and tar headers for the backup download.
+
+#include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
+
+struct Event;
+
+namespace web {
+
+// ------------------------------------------------------------------ HTTP
+struct Request {
+    std::string method;    // "GET", "POST"
+    std::string path;      // "/notes" (percent-decoded, no query)
+    std::string query;     // raw text after '?', "" if none
+    std::vector<std::pair<std::string, std::string>> headers;   // names lowercased
+    std::string body;
+
+    // Value of a header (name in lowercase), "" if absent.
+    std::string header(const char* name) const;
+};
+
+enum class Parse { Incomplete, Done, Bad, TooLarge };
+
+// Parses one request from the bytes received so far. Incomplete: wait for
+// more. TooLarge: the head or the declared body would pass `maxBytes`.
+// Chunked uploads aren't supported (Bad); browsers send Content-Length.
+Parse parseRequest(const std::string& buf, size_t maxBytes, Request& out);
+
+const char* statusText(int code);   // 200 -> "OK"
+
+// ------------------------------------------------------------ forms/text
+using Form = std::vector<std::pair<std::string, std::string>>;
+
+// Percent-decoding; '+' is a space when `plusIsSpace` (form bodies, queries).
+std::string urlDecode(const std::string& s, bool plusIsSpace = true);
+// application/x-www-form-urlencoded (or a query string), in order.
+Form parseForm(const std::string& s);
+// First value for `key`, or "" if there is none.
+std::string formValue(const Form& form, const char* key);
+
+// The value of cookie `name` in a Cookie header, "" if absent.
+std::string cookieValue(const std::string& cookieHeader, const char* name);
+
+// & < > " ' escaped, for text and attribute values alike.
+std::string htmlEscape(const std::string& s);
+// Like htmlEscape, with line breaks as <br>.
+std::string htmlLines(const std::string& s);
+
+// Text typed in a browser, made fit to store: CRLF and CR become LF (or a
+// space when !multiline), other control characters and invalid UTF-8 are
+// dropped, surrounding blanks trimmed, and the result cut to at most
+// `maxBytes` without splitting a character.
+std::string cleanText(const std::string& s, size_t maxBytes, bool multiline);
+
+// Both strings the same, timing independent of where they differ.
+bool sameSecret(const std::string& a, const std::string& b);
+
+// Six digits exactly.
+bool isPairCode(const std::string& s);
+
+// --------------------------------------------------------- pairing throttle
+// Wrong pairing codes: the first four are free, then each miss blocks
+// guessing for 30 s, doubling every time (up to an hour). A right code resets it.
+class PairThrottle {
+public:
+    int secondsLeft(uint64_t nowMs) const;   // > 0 while guesses are refused
+    void fail(uint64_t nowMs);
+    void succeed() { failures_ = 0; until_ = 0; }
+    int failures() const { return failures_; }
+
+private:
+    int failures_ = 0;
+    uint64_t until_ = 0;
+};
+
+// ------------------------------------------------------------- iCalendar
+// Events as an iCalendar (RFC 5545) file: floating local times, all-day
+// events as dates, repeats as RRULEs, text escaped and lines folded at 75
+// bytes, CRLF line ends. `stamp` is the DTSTAMP ("20261217T120000Z").
+std::string icsText(const std::vector<Event>& events, const std::string& stamp);
+std::string icsEscape(const std::string& s);
+std::string icsFold(const std::string& line);   // with the CRLF
+
+// -------------------------------------------------------------------- tar
+// A POSIX ustar header for a regular file. `name` must be under 100 bytes.
+void tarHeader(unsigned char out[512], const std::string& name, uint64_t size, int64_t mtime);
+inline uint64_t tarPadding(uint64_t size) { return (512 - size % 512) % 512; }
+// Bytes a tar of files with these sizes takes, end marker included.
+uint64_t tarSize(const std::vector<uint64_t>& sizes);
+
+} // namespace web

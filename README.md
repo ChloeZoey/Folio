@@ -23,12 +23,13 @@ The touch screen is for doing (keyboard, lists, drawing); the top screen shows t
 | Journal | One entry a day with a mood (five faces, Awful to Great): entries newest first and a month view coloured by mood (L/R switch). The top screen shows the day's entry, word count, your writing streak and "On this day" (the same date in earlier months and years). A writes or edits the day, X writes today, Y has Edit, Change mood, Delete |
 | Lists | Checklists for groceries, packing and shopping: named lists with a colour and icon, quantities ("2x Eggs"), checked items sink into a foldable Done section, drag the ≡ handle (or Y → Move) to reorder, Uncheck all to reuse a packing list. Start blank or from Groceries, Packing or Party; adding items keeps the editor open for the next one. Inside a list: A checks, X adds, Y item menu, SELECT list menu, L/R next list |
 | Expenses | Spending by month against a budget: quick add with a keypad, seven renameable categories, income entries, entries grouped by day, a category donut, what's left per day and a 6-month chart on top. L/R change month; SELECT (Menu): budget, currency symbol, category names, CSV export |
+| Transfer | Wi-Fi transfer: while this screen is open, a browser on the same network can read your notes, journal, lists, contacts, calendar, to-dos and expenses, download contacts (`.vcf`), the calendar (`.ics`), a month of expenses (`.csv`) and a full backup (`.tar`), and type new notes or list items on a real keyboard. Open the address shown (e.g. `http://192.168.1.20/`) and type the 6-digit pairing code; A stops or restarts sharing |
 
 **Today at a glance:** the launcher's top screen shows the clock, then a short summary of your day: a running focus session or timer, the next alarm (within a day, with how long until it), today's next events (or tomorrow's first), to-dos due today or overdue, what's left of this month's budget (if you set one), daily habits still to do, a countdown within a week and a nudge when today's journal entry isn't written yet. Only things with something to say get a row, and the four most important are shown (the clock grows back when there are fewer). The selected app sits in a strip below it with the usual X Actions / A Open. It refreshes when you come back from an app and every minute, and stays hidden while Folio is locked. Settings → *Today on home screen* turns it off for the big clock and app card.
 
 **Find** (launcher, or Y) searches tasks, contacts, notes, events, countdowns and habits at once (tap a result to see it on top, double tap or A to open it).
 
-**Quick actions:** hold an app on the launcher (or press X on it) for shortcuts into it: New alarm, Nightstand, start a 5-minute timer or a focus session, start/stop the stopwatch, new note or scribble, new event, task, countdown or habit, record a memo, a level mode, Appearance or Lock now, write today's journal entry, a new list or your last one, add an expense, a tip calculator or unit converter. Slide onto one and let go, or tap it; B or a tap elsewhere closes the menu.
+**Quick actions:** hold an app on the launcher (or press X on it) for shortcuts into it: New alarm, Nightstand, start a 5-minute timer or a focus session, start/stop the stopwatch, new note or scribble, new event, task, countdown or habit, record a memo, a level mode, Appearance or Lock now, write today's journal entry, a new list or your last one, add an expense, a tip calculator or unit converter, share over Wi-Fi. Slide onto one and let go, or tap it; B or a tap elsewhere closes the menu.
 
 **Calculator modes:** tap **Modes** (inside a mode, L/R also switch). Tap a field (or highlight it with the D-Pad and press A) and type with the keypad; the first digit replaces the old value, A or **Next** moves on, ± makes a number negative, **Reset** restores the mode's defaults. Results show on the top screen; the mode and values are remembered.
 
@@ -81,6 +82,13 @@ still score the same way.
   lock. **If you forget your PIN or pattern, that data cannot be recovered.** A short PIN
   can be brute-forced by someone who copies the SD card, so use a long one if it matters.
   Settings, alarms, timers, exported `.vcf` files and Expenses' CSV exports (`exports/`) are never encrypted.
+- **Wi-Fi transfer** only runs while the Transfer screen is open: leaving it, the HOME Menu,
+  sleep and closing Folio all stop it. A browser must type the 6-digit code shown on the 3DS
+  (new every time sharing starts; wrong guesses are throttled: after 4, a wait of 30 s that
+  doubles each time) to get a session cookie, and requests must use the console's IP address.
+  Pages are plain HTTP on your local network, so use it on a network you trust. The backup
+  download is the same set of files a backup copies (encrypted files stay encrypted); unpack
+  it into `sdmc:/3ds/Folio/backups/` to restore it from Settings.
 - **Backups** (Settings → Backup & restore) copy everything (settings, alarms, tasks, contacts,
   notes, scribbles, events, countdowns, habits, voice memos, journal, lists, expenses, learned handwriting) to
   `sdmc:/3ds/Folio/backups/<date_time>/`. Encrypted files stay encrypted. Restoring
@@ -106,7 +114,7 @@ The toolchain runs in a container: nothing to install besides podman.
     ./build.sh clean    # any make target works
     ./build.sh shell    # shell inside the toolchain container
     ./run.sh            # build + launch in Azahar (flatpak)
-    tools/test.sh       # host unit tests (calculator and its modes, dates, journal, lists, expenses, home summary, ...)
+    tools/test.sh       # host unit tests (calculator and its modes, dates, journal, lists, expenses, home summary, transfer, ...)
 
 Emulator: `flatpak install flathub org.azahar_emu.Azahar`
 
@@ -148,10 +156,11 @@ Uninstalling leaves `sdmc:/3ds/Folio/`, so delete that folder too if you want yo
 `tools/shot.sh out.png <scene>[/flags] [seconds]` builds a debug copy that opens a scene
 at startup, screenshots the emulator, closes it and rebuilds the normal app. Scenes are
 app names (`calendar`, `to-do`...) or `editor`, `dialog`, `pin`, `pattern`, `scribble`,
-`find`, `advanced`, `selftest` (crypto checks), `backuptest`, `hand` (handwriting pad).
+`find`, `advanced`, `selftest` (crypto checks), `backuptest`, `hand` (handwriting pad), `transfer`.
 Flags: `/demo` (sample data, kept in memory), `/dark`, `/week`, `/agenda`, `/ink`
 (pre-written words on the handwriting pad; also writes the recognition time to
-`hw-timing.txt`), `/hold` (keep the ink unread), `/typing` and `/typo` (editor with a half-typed word).
+`hw-timing.txt`), `/hold` (keep the ink unread), `/typing` and `/typo` (editor with a half-typed word),
+`/connected` (Transfer: a pretend browser, no network) and `/testcode` (Transfer: pairing code 123456, for scripted tests).
 
 `tools/test.sh` runs the host unit tests, including the handwriting recognizer against a
 synthetic messy writer. `tools/gen_glyphs.py --sheet out.png` regenerates the built-in
@@ -229,7 +238,8 @@ Done saves the text and what was learned from it; if that takes a moment, a smal
     source/hw/      handwriting recognizer (no 3DS dependencies; unit-tested on the PC)
                     and HandwritingStore (what it learned, stored privately)
     source/apps/    one scene per app, DataStores (tasks/contacts/notes/events), Services, QuickActions, AppOrder; Journal/List/Expense stores and their host-tested *Math files
-                    (alarms, timers, stopwatch in the background), AppRegistry
+                    (alarms, timers, stopwatch in the background), AppRegistry; Transfer* (Wi-Fi transfer:
+                    non-blocking HTTP server polled from the main loop, its pages, and host-tested TransferMath)
     tests/          host-side unit tests
     meta/           .cia banner and settings
     romfs/          English word list for handwriting

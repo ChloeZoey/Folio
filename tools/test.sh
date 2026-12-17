@@ -34,3 +34,5 @@ $CXX -Itests/stubs -Isource tests/calcmodes_test.cpp source/apps/CalcModes.cpp s
 "$out/calcmodes_test"
 $CXX -Itests/stubs -Isource tests/glance_test.cpp source/apps/GlanceMath.cpp source/apps/TrackerMath.cpp source/core/Date.cpp -o "$out/glance_test"
 "$out/glance_test"
+$CXX -Itests/stubs -Isource tests/transfer_test.cpp source/apps/TransferMath.cpp source/core/Date.cpp -o "$out/transfer_test"
+"$out/transfer_test"
