@@ -1,6 +1,6 @@
 #include "core/DebugOpen.hpp"
 
-#ifdef POCKETOS_AUTOOPEN
+#ifdef FOLIO_AUTOOPEN
 #include <cstdio>
 #include <cstring>
 #include <memory>
@@ -213,7 +213,7 @@ void debugAutoOpen(App& app)
 {
     if (debugDemo()) seedDemoData();
     if (debugFlag("/dark")) settings().theme = 1;
-    const char* name = POCKETOS_AUTOOPEN;
+    const char* name = FOLIO_AUTOOPEN;
     // "app/extra" opens the app; scenes may read the extra via debugExtra().
     char base[32];
     strncpy(base, name, sizeof base - 1);
@@ -336,13 +336,13 @@ void debugAutoOpen(App& app)
 
 bool debugDemo()
 {
-    const std::string name = POCKETOS_AUTOOPEN;
+    const std::string name = FOLIO_AUTOOPEN;
     return name.find("/demo") != std::string::npos;
 }
 
 bool debugFlag(const char* flag)
 {
-    return std::string(POCKETOS_AUTOOPEN).find(flag) != std::string::npos;
+    return std::string(FOLIO_AUTOOPEN).find(flag) != std::string::npos;
 }
 #else
 bool debugFlag(const char*) { return false; }

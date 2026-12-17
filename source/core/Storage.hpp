@@ -1,5 +1,5 @@
 #pragma once
-// SD card file access. All PocketOS data lives under sdmc:/3ds/PocketOS/.
+// SD card file access. All Folio data lives under sdmc:/3ds/Folio/.
 //
 // Writes are atomic: data goes to "<file>.tmp" first and only replaces the
 // real file once fully written, so a crash or dead battery mid-save can't
@@ -38,7 +38,7 @@ void shutdown();                               // flushes and stops the writer
 void flush();                                  // waits for pending writes
 bool flushFor(int ms);                         // the same, but gives up after `ms`; true if done
 
-// A tiny diagnostic log written straight to sdmc:/3ds/PocketOS/trace.txt
+// A tiny diagnostic log written straight to sdmc:/3ds/Folio/trace.txt
 // (not through the worker), for finding where a hang happens: the last line
 // survives a forced power-off.
 void trace(const char* event);

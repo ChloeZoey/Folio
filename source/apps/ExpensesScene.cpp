@@ -361,7 +361,7 @@ void ExpensesScene::exportMonth(App& app)
     char file[48];
     snprintf(file, sizeof file, "exports/expenses-%04d-%02d.csv", y, m);
     app.push(std::make_unique<DialogScene>("Export " + monthTitle(y, m) + "?",
-        std::string("Saves ") + file + " in the PocketOS folder for a spreadsheet. The CSV file is NOT encrypted, "
+        std::string("Saves ") + file + " in the Folio folder for a spreadsheet. The CSV file is NOT encrypted, "
         "even when encryption is on.", "Export", "Cancel", [y, m](App& a, bool ok) {
             if (!ok) return;
             std::string name;

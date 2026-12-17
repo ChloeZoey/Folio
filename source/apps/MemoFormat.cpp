@@ -57,7 +57,7 @@ bool parseWav(const uint8_t* head, size_t len, uint32_t& dataOffset, uint32_t& d
         if (memcmp(head + pos, "fmt ", 4) == 0) {
             if (size < 16 || pos + 8 + 16 > len) return false;
             const uint8_t* f = head + pos + 8;
-            // Only what PocketOS writes: mono 16-bit PCM.
+            // Only what Folio writes: mono 16-bit PCM.
             if (getU16(f) != 1 || getU16(f + 2) != 1 || getU16(f + 14) != 16) return false;
             rate = getU32(f + 4);
             fmtOk = true;

@@ -1,9 +1,9 @@
-# makerom settings for building PocketOS as an installable .cia (make cia).
+# makerom settings for building Folio as an installable .cia (make cia).
 # Based on the common devkitPro homebrew template.
 
 BasicInfo:
-  Title                   : "PocketOS"
-  ProductCode             : "CTR-H-PKOS"
+  Title                   : "Folio"
+  ProductCode             : "CTR-H-FOLO"
   Logo                    : Homebrew
 
 RomFs:

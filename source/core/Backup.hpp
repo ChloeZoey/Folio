@@ -1,6 +1,6 @@
 #pragma once
-// Backups of all PocketOS data (settings, alarms, tasks, contacts, notes,
-// scribbles, events...) into sdmc:/3ds/PocketOS/backups/<yyyy-mm-dd_hhmm>/.
+// Backups of all Folio data (settings, alarms, tasks, contacts, notes,
+// scribbles, events...) into sdmc:/3ds/Folio/backups/<yyyy-mm-dd_hhmm>/.
 // Files are copied byte for byte, so encrypted data stays encrypted.
 // create() and restore() wait until the copies are on the card, which takes
 // a while: run them with App::runBusy.

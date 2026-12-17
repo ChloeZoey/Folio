@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Generates PocketOS's home-menu artwork (needs Pillow):
+"""Generates Folio's home-menu artwork (needs Pillow):
   icon.png          48x48 app icon (used for the .3dsx and the .cia)
   meta/banner.png   256x128 home-menu banner (for the .cia)
   meta/banner.wav   short chime played with the banner (for the .cia)
-Both pictures show the PocketOS logo (a little PDA and stylus on a cyan tile)
+Both pictures show the Folio logo (a little PDA and stylus on a cyan tile)
 ringed by the nine app tiles, drawn like the launcher's (source/ui/Icons.cpp
 drawIcon / drawAppTile, colours from source/apps/AppRegistry.cpp).
 Run from anywhere: tools/make_art.py [preview-dir]
@@ -215,7 +215,7 @@ def app_tile(size, top, bottom, glyph=None, small=False, gloss=0x66):
     return img
 
 def logo_tile(size):
-    """The PocketOS logo: glossy cyan tile with a little PDA and stylus."""
+    """The Folio logo: glossy cyan tile with a little PDA and stylus."""
     s = size
     img = app_tile(s, LOGO_TOP, LOGO_BOTTOM, gloss=0x50)
     d = ImageDraw.Draw(img)
@@ -312,11 +312,10 @@ def banner():
     d = ImageDraw.Draw(bg)
     x, y = 136, 36
     fs = 30   # as big as fits
-    while d.textlength("PocketOS", font=font(FONTS, fs)) > w - x - 8: fs -= 1
+    while d.textlength("Folio", font=font(FONTS, fs)) > w - x - 8: fs -= 1
     big = font(FONTS, fs)
-    d.text((x, y), "Pocket", font=big, fill=INK)
-    d.text((x + d.textlength("Pocket", font=big), y), "OS", font=big, fill=(0x0A, 0x87, 0xAE))
-    tw = d.textlength("PocketOS", font=big)
+    d.text((x, y), "Folio", font=big, fill=INK)
+    tw = d.textlength("Folio", font=big)
     d.rounded_rectangle([x + 1, 78, x + tw, 80], radius=1, fill=(0x2A, 0xC4, 0xE6))
     d.text((x + 1, 85), "pocket organizer", font=font(FONTS_MED, 12), fill=(0x55, 0x6A, 0x7E))
     bg.convert("RGB").save(os.path.join(ROOT, "meta", "banner.png"))

@@ -73,7 +73,7 @@ struct State {
 
     // The phase ran out at endMs (call when due()). The next phase starts on
     // its own if c.autoStart, timed from the moment this one ended when that
-    // was recent (so the cycle doesn't drift) or from `now` when PocketOS
+    // was recent (so the cycle doesn't drift) or from `now` when Folio
     // wasn't running then; otherwise it waits for start().
     Transition finish(const Config& c, int64_t now);
     // Moves on to the next phase now. The cycle advances as if the phase had

@@ -100,7 +100,7 @@ void ZonePickerScene::drawTop(Gfx& g)
     drawPanel(g, 30, 116, 340, 96);
     g.setDepth(depth::kContent);
     if (mode_ == HomeZone) {
-        g.textWrapped("Pick the city whose time your 3DS clock is set to. PocketOS uses it "
+        g.textWrapped("Pick the city whose time your 3DS clock is set to. Folio uses it "
                       "to work out the time in other cities.", 46, 126, 0.5f, kInkSoft, 310);
     } else if (settings().homeZoneSet) {
         // Preview the city's time now.

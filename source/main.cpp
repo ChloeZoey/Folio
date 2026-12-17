@@ -1,4 +1,4 @@
-// PocketOS — a Palm-style PDA for the Nintendo 3DS.
+// Folio — a Palm-style PDA for the Nintendo 3DS.
 
 #include "core/App.hpp"
 

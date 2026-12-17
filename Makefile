@@ -31,7 +31,7 @@ include $(DEVKITARM)/3ds_rules
 #     - icon.png
 #     - <libctru folder>/default_icon.png
 #---------------------------------------------------------------------------------
-TARGET		:=	PocketOS
+TARGET		:=	Folio
 BUILD		:=	build
 SOURCES		:=	source source/core source/ui source/scenes source/apps source/hw
 DATA		:=	data
@@ -39,9 +39,9 @@ INCLUDES	:=	source
 GRAPHICS	:=	gfx
 GFXBUILD	:=	$(BUILD)
 ROMFS		:=	romfs
-APP_TITLE	:=	PocketOS
+APP_TITLE	:=	Folio
 APP_DESCRIPTION	:=	A pocket PDA for your 3DS
-APP_AUTHOR	:=	PocketOS
+APP_AUTHOR	:=	Folio
 #GFXBUILD	:=	$(ROMFS)/gfx
 
 #---------------------------------------------------------------------------------
@@ -57,7 +57,7 @@ CFLAGS	+=	$(INCLUDE) -D__3DS__
 
 # Debug: `make AUTOOPEN=<scene>` opens a scene at startup (see source/core/DebugOpen.cpp).
 ifdef AUTOOPEN
-CFLAGS	+=	-DPOCKETOS_AUTOOPEN=\"$(AUTOOPEN)\"
+CFLAGS	+=	-DFOLIO_AUTOOPEN=\"$(AUTOOPEN)\"
 endif
 
 CXXFLAGS	:= $(CFLAGS) -fno-rtti -fno-exceptions -std=gnu++17

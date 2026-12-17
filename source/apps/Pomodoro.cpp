@@ -8,7 +8,7 @@ namespace pomo {
 namespace {
 constexpr int64_t kMinuteMs = 60 * 1000LL;
 // A phase that ended at most this long ago chains the next one from its end
-// time; later than that (PocketOS was closed or asleep) the next one starts now.
+// time; later than that (Folio was closed or asleep) the next one starts now.
 constexpr int64_t kChainMs = 10 * 1000LL;
 const Limit kLimits[FieldCount] = {{5, 90, 5}, {1, 30, 1}, {5, 60, 5}, {1, 8, 1}};
 } // namespace

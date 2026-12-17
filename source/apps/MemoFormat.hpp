@@ -3,7 +3,7 @@
 // host unit tests can check them).
 //
 // A memo is mono 16-bit PCM recorded at the microphone's 10.9 kHz rate,
-// stored as sdmc:/3ds/PocketOS/memos/<id>.wav:
+// stored as sdmc:/3ds/Folio/memos/<id>.wav:
 //  - Plain: a standard 44-byte-header WAV file (plays on a PC as is).
 //  - Encrypted (data encryption on): "PKV1", the sample rate (u32 LE), then
 //    blocks of [u32 LE length][AES-256-GCM sealed bytes]. Each sealed block

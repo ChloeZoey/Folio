@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Build PocketOS inside the official devkitPro container (no host toolchain needed).
-# Usage: ./build.sh            -> builds PocketOS.3dsx
+# Build Folio inside the official devkitPro container (no host toolchain needed).
+# Usage: ./build.sh            -> builds Folio.3dsx
 #        ./build.sh clean      -> any make target/args are passed through
 #        ./build.sh shell      -> interactive shell in the toolchain container
 set -euo pipefail

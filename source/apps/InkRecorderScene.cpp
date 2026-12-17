@@ -373,7 +373,7 @@ void InkRecorderScene::drawTop(Gfx& g)
         g.text("Who's writing?", 200, 44, 0.7f, kInk, Align::Center);
         g.textWrapped("Help tune the handwriting recognizer: each person picks their name (or adds "
                       "a new one) and writes the words shown, in their normal handwriting. "
-                      "Everyone gets their own file in the hw-samples folder of the PocketOS "
+                      "Everyone gets their own file in the hw-samples folder of the Folio "
                       "folder on the SD card (not encrypted) and picks up where they stopped.",
                       36, 76, 0.45f, kInkSoft, 330);
         g.textWrapped(" and , or tap, to choose.  adds a writer,   turn the page,  leaves.",

@@ -1,4 +1,4 @@
-# PocketOS
+# Folio
 
 A Palm-Pilot-style PDA for the Nintendo 3DS (homebrew), styled after the 3DS system UI.
 The touch screen is for doing (keyboard, lists, drawing); the top screen shows the details.
@@ -36,14 +36,14 @@ The touch screen is for doing (keyboard, lists, drawing); the top screen shows t
 
 Every text field can take handwriting instead of the keyboard: tap the pen button next to
 the ✕ (Cancel) at the top left to switch, and the keyboard button to switch back
-(PocketOS remembers your choice). There is no special alphabet
+(Folio remembers your choice). There is no special alphabet
 to learn. Write words the way you normally print them, capitals or lowercase, in any
 stroke order, dotting i's and crossing t's whenever you like.
 
 - Pause briefly after a word and it becomes text (with a space before it when needed).
   Space and Enter do it right away.
 - Other readings of the last word appear in the bar at the top; tap one to fix it (or
-  pick it with the Circle Pad and A). PocketOS then
+  pick it with the Circle Pad and A). Folio then
   remembers how you write the misread letters, and the word itself.
 - Del (or B) removes the last stroke while there is ink, otherwise a character. Space and
   Enter are Y and X.
@@ -61,7 +61,7 @@ optional), then writes a 93-prompt session, most valuable first: the commonest w
 (covering every lowercase letter in the first 26), then capitals, digits, punctuation
 (`. , ' ! ? - : @ & ( ) / + =`) and short phrases, with extra words after. Progress is shown
 and anyone can stop with B and resume later. Each writer's ink goes to
-`hw-samples/<name>.txt` in the PocketOS folder (not encrypted): a header line
+`hw-samples/<name>.txt` in the Folio folder (not encrypted): a header line
 `# hw-samples writer=Sam hand=left next=12`, then one line per sample,
 `word<TAB>x,y x,y|x,y ...<TAB>t t|t ...` (pad pixels, strokes split by `|`; the optional
 last field is each point's time in ms since the first touch). Score the recognizer on a PC
@@ -81,17 +81,17 @@ still score the same way.
   Settings, alarms, timers, exported `.vcf` files and Expenses' CSV exports (`exports/`) are never encrypted.
 - **Backups** (Settings → Backup & restore) copy everything (settings, alarms, tasks, contacts,
   notes, scribbles, events, countdowns, habits, voice memos, journal, lists, expenses, learned handwriting) to
-  `sdmc:/3ds/PocketOS/backups/<date_time>/`. Encrypted files stay encrypted. Restoring
-  makes a safety backup first, then closes PocketOS so it reloads cleanly.
+  `sdmc:/3ds/Folio/backups/<date_time>/`. Encrypted files stay encrypted. Restoring
+  makes a safety backup first, then closes Folio so it reloads cleanly.
 
-All data lives in `sdmc:/3ds/PocketOS/` as JSON (scribbles as small binary files, voice
+All data lives in `sdmc:/3ds/Folio/` as JSON (scribbles as small binary files, voice
 memos as `.wav`). Writes are atomic, so a crash or dead battery can't leave a half-written file.
 `trace.txt` there is a small diagnostic log (app start and close, kept under
 16 KB) for finding where a hang happens; it's safe to delete.
 
 ## Text
 
-PocketOS draws text with its own copy of Noto Sans (in `romfs/font/`, three sizes so text
+Folio draws text with its own copy of Noto Sans (in `romfs/font/`, three sizes so text
 stays sharp at any size; SIL Open Font License, see `romfs/font/LICENSE.txt`). The 3DS
 system font is only used for the button icons, so text looks the same on a console and in
 emulators that lack the system font. `tools/make_fonts.sh` rebuilds the fonts.
@@ -100,7 +100,7 @@ emulators that lack the system font. `tools/make_fonts.sh` rebuilds the fonts.
 
 The toolchain runs in a container: nothing to install besides podman.
 
-    ./build.sh          # builds PocketOS.3dsx
+    ./build.sh          # builds Folio.3dsx
     ./build.sh clean    # any make target works
     ./build.sh shell    # shell inside the toolchain container
     ./run.sh            # build + launch in Azahar (flatpak)
@@ -108,7 +108,9 @@ The toolchain runs in a container: nothing to install besides podman.
 
 Emulator: `flatpak install flathub org.azahar_emu.Azahar`
 
-On hardware: copy `PocketOS.3dsx` to `sdmc:/3ds/` and launch from the Homebrew Launcher.
+On hardware: copy `Folio.3dsx` to `sdmc:/3ds/` and launch from the Homebrew Launcher.
+Folio was called PocketOS until December 2026: on first launch it moves any data from
+`sdmc:/3ds/PocketOS/` into `sdmc:/3ds/Folio/` (the old `.3dsx` is left behind and can be deleted).
 Sound needs `sdmc:/3ds/dspfirm.cdc` (dump it with DSP1).
 
 ### Installable .cia (optional)
@@ -164,7 +166,7 @@ The Timer app's **Focus** tab runs focus sessions with breaks: 25 minutes of foc
 
 ### Alarm and timer sounds
 
-Ringtones are made by PocketOS itself: Classic (the default), Chimes, Digital, Marimba, Rising and Bell. A ring starts a little softer and swells to full volume within a few seconds. Each alarm has its own sound (the Sound row in the alarm editor, or L/R); finished timers use Settings → Timer sound.
+Ringtones are made by Folio itself: Classic (the default), Chimes, Digital, Marimba, Rising and Bell. A ring starts a little softer and swells to full volume within a few seconds. Each alarm has its own sound (the Sound row in the alarm editor, or L/R); finished timers use Settings → Timer sound.
 
 In the alarm editor the D-Pad sets the time; the Circle Pad moves a highlight over the sound, label, days and buttons, and A presses it. X edits the label. In a scribble, the ✓ chip finishes, and the page chip also sets the title and clears the page.
 

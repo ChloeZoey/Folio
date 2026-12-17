@@ -48,7 +48,7 @@ void save();
 void sort();
 int newId();
 Contact* find(int id);
-// vCard 3.0 interchange with sdmc:/3ds/PocketOS/contacts.vcf
+// vCard 3.0 interchange with sdmc:/3ds/Folio/contacts.vcf
 bool exportVcf(int* count, const Progress& progress = Progress());
 bool importVcf(int* count, const Progress& progress = Progress());   // adds contacts not already present
 std::string vcfPath();

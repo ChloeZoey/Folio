@@ -6,7 +6,7 @@
 // so it is streamed to and from the card block by block (encrypting or
 // decrypting each block) on whatever thread calls it: run it with
 // App::runBusy. Files are written to "<file>.tmp" and renamed, like every
-// other PocketOS save.
+// other Folio save.
 
 #include <cstdint>
 #include <string>

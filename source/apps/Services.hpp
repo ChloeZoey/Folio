@@ -1,10 +1,10 @@
 #pragma once
 // Background services that keep running while other apps are open:
 // alarms, countdown timers, the Pomodoro focus cycle and the stopwatch. State is persisted so it
-// survives closing PocketOS (times are stored as absolute clock values).
+// survives closing Folio (times are stored as absolute clock values).
 //
 // The 3DS can't run homebrew in the background, so alarms and timers only
-// ring while PocketOS is open (sleep mode is fine: they ring on wake).
+// ring while Folio is open (sleep mode is fine: they ring on wake).
 
 #include <3ds/types.h>
 #include <deque>

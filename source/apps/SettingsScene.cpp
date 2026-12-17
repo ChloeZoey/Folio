@@ -124,7 +124,7 @@ void SettingsScene::backupMenu(App& app)
                     const std::string name = names[k];
                     a2.push(std::make_unique<DialogScene>("Restore this backup?",
                         "Your current data is replaced with the copy from " + backup::describe(name) +
-                        ". It's backed up first. PocketOS then closes; open it again to finish.",
+                        ". It's backed up first. Folio then closes; open it again to finish.",
                         "Restore", "Cancel", [name](App& a3, bool ok) {
                             if (!ok) return;
                             bool restored = false;
@@ -231,7 +231,7 @@ void SettingsScene::drawTop(Gfx& g)
 {
     struct Help { const char* title; const char* body; };
     static const Help kHelp[kRows] = {
-        {"24-hour clock", "Show times as 18:30 instead of 6:30 PM, everywhere in PocketOS."},
+        {"24-hour clock", "Show times as 18:30 instead of 6:30 PM, everywhere in Folio."},
         {"Sounds", "Taps, clicks and chimes. Alarms and timers always ring, even with sounds off."},
         {"Timer sound", "What a finished timer plays. Tap to choose from the list; each one plays when you pick it. "
                         "Rings start a little softer and swell to full volume within a few seconds. "
@@ -240,14 +240,14 @@ void SettingsScene::drawTop(Gfx& g)
                              "It learns the words you save, kept with your other data."},
         {"Appearance", "Light, Dark, or Auto: dark from 8 PM to 7 AM, easier on the eyes at night."},
         {"Your time zone", "The console clock doesn't know its time zone. Set it so the World clock can show other cities correctly."},
-        {"Password lock", "Ask for a PIN or pattern when PocketOS starts, when you press Lock (or SELECT on the home screen), and after sleep."},
-        {"Lock after sleep", "How long the console can sleep (or sit in the HOME menu) before PocketOS locks again."},
+        {"Password lock", "Ask for a PIN or pattern when Folio starts, when you press Lock (or SELECT on the home screen), and after sleep."},
+        {"Lock after sleep", "How long the console can sleep (or sit in the HOME menu) before Folio locks again."},
         {"Backup & restore", "Copies everything (settings, alarms, tasks, contacts, notes, scribbles, events, "
                              "countdowns, habits and voice memos) "
-                             "to a dated folder in sdmc:/3ds/PocketOS/backups. Restoring brings a copy back; "
+                             "to a dated folder in sdmc:/3ds/Folio/backups. Restoring brings a copy back; "
                              "your current data is backed up first, just in case."},
         {"Advanced", "Optional data encryption. Most people don't need it."},
-        {"About PocketOS", ""},
+        {"About Folio", ""},
     };
     const int row = list_.selected();
     g.setDepth(depth::kPanel);
@@ -273,7 +273,7 @@ void SettingsScene::drawTop(Gfx& g)
         g.textFit(buf, 40 + i % 3 * 108, 104 + i / 3 * 18, 104, 0.46f, kInk);
     }
     g.text("Data folder", 40, 162, 0.42f, kInkSoft);
-    g.text("sdmc:/3ds/PocketOS/", 40, 177, 0.5f, kInk);
+    g.text("sdmc:/3ds/Folio/", 40, 177, 0.5f, kInk);
     g.text(settings().encryptData ? "Personal data is encrypted" : "Data is stored as plain files", 40, 199, 0.42f, kInkSoft);
 }
 
@@ -285,7 +285,7 @@ void SettingsScene::drawBottom(Gfx& g)
     const int pressed = list_.pressedRow();
     list_.draw(g, [&](Gfx& g, int i, float x, float y, float w, float h, bool sel) {
         static const char* const kLabels[kRows] = {"24-hour clock", "Sounds", "Timer sound", "Word suggestions", "Appearance", "Your time zone", "Password lock",
-                                                   "Lock after sleep", "Backup & restore", "Advanced", "About PocketOS"};
+                                                   "Lock after sleep", "Backup & restore", "Advanced", "About Folio"};
         g.roundRect(x + 2, y + 2, w - 10, h - 4, 9,
                     sel ? ui(hex(0xFFFFFF, 0xF0)) : (i == pressed ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0x90))));
         g.text(kLabels[i], x + 14, y + (h - g.lineHeight(0.52f)) * 0.5f, 0.52f, kInk);

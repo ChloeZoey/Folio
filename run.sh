@@ -3,4 +3,4 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 ./build.sh
-exec flatpak run org.azahar_emu.Azahar "$PWD/PocketOS.3dsx"
+exec flatpak run org.azahar_emu.Azahar "$PWD/Folio.3dsx"

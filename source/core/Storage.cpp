@@ -8,7 +8,9 @@
 #include <sys/stat.h>
 
 namespace {
-const char* const kRoot = "sdmc:/3ds/PocketOS";
+const char* const kRoot = "sdmc:/3ds/Folio";
+// Where data lived while the app was called PocketOS.
+const char* const kOldRoot = "sdmc:/3ds/PocketOS";
 
 // If a save was interrupted after the old file was removed but before the
 // temp file was renamed, the temp file is complete: finish the job.
@@ -126,6 +128,27 @@ bool readNow(const std::string& p, std::vector<unsigned char>& out)
     fclose(f);
     return got == (size_t)size;
 }
+// The app was renamed from PocketOS to Folio: move everything from the old
+// folder into the new one (same card, so each move is a quick rename). The
+// old .3dsx stays behind, and anything the new folder already has is left
+// alone, so running this again changes nothing.
+void migrateOldRoot()
+{
+    DIR* d = opendir(kOldRoot);
+    if (!d) return;
+    std::vector<std::string> names;
+    while (dirent* e = readdir(d)) {
+        const std::string n = e->d_name;
+        if (n == "." || n == ".." || (n.size() > 5 && n.compare(n.size() - 5, 5, ".3dsx") == 0)) continue;
+        names.push_back(n);
+    }
+    closedir(d);
+    for (const std::string& n : names) {
+        const std::string from = std::string(kOldRoot) + "/" + n, to = std::string(kRoot) + "/" + n;
+        struct stat st;
+        if (stat(to.c_str(), &st) != 0) rename(from.c_str(), to.c_str());
+    }
+}
 } // namespace
 
 namespace storage {
@@ -134,6 +157,7 @@ bool init()
 {
     makeDir("sdmc:/3ds");
     bool ok = makeDir(kRoot);
+    migrateOldRoot();
     makeDir(path("notes"));
     makeDir(path("scribbles"));
 

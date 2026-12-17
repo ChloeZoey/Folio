@@ -203,7 +203,7 @@ void LockScene::drawTop(Gfx& g)
     drawPanel(g, 70, 140, 260, 84);
     g.setDepth(depth::kContent);
     drawIcon(g, IconId::Lock, 104, 182, 34, kAccentDeep, ui(hex(0xF8FAFC)));   // keyhole in the panel colour
-    const char* head = mode_ == Unlock ? "PocketOS is locked" : (purpose_.empty() ? "Confirm it's you" : purpose_.c_str());
+    const char* head = mode_ == Unlock ? "Folio is locked" : (purpose_.empty() ? "Confirm it's you" : purpose_.c_str());
     g.textFit(head, 132, 154, 190, 0.55f, kInk);
 
     std::string line = prompt();

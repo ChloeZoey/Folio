@@ -147,7 +147,7 @@ void HandwritingIM::commit(std::vector<TextEvent>& out)
     const u64 t0 = svcGetSystemTick();
     const hw::Result r = rec_.recognize(strokes, autoCap_);
     if (debugFlag("/ink")) {   // timing for screenshots/debugging only
-        if (FILE* f = fopen("sdmc:/3ds/PocketOS/hw-timing.txt", "w")) {
+        if (FILE* f = fopen("sdmc:/3ds/Folio/hw-timing.txt", "w")) {
             fprintf(f, "%.1f ms for %zu strokes -> %s\n", (svcGetSystemTick() - t0) / (double)SYSCLOCK_ARM11 * 1000.0,
                     strokes.size(), r.text.c_str());
             fclose(f);

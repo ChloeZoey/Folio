@@ -19,7 +19,7 @@ public:
     void drawTop(Gfx& g) override;
     void drawBottom(Gfx& g) override;
     bool handlesStart() const override { return true; }
-    const char* title() const override { return "PocketOS"; }
+    const char* title() const override { return "Folio"; }
     void onResume(App& app) override;
 
 private:
