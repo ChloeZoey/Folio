@@ -202,9 +202,9 @@ void LockScene::drawTop(Gfx& g)
     g.setDepth(depth::kPanel);
     drawPanel(g, 70, 140, 260, 84);
     g.setDepth(depth::kContent);
-    drawIcon(g, IconId::Lock, 104, 182, 34, kAccentDeep, kWhite);
+    drawIcon(g, IconId::Lock, 104, 182, 34, kAccentDeep, ui(hex(0xF8FAFC)));   // keyhole in the panel colour
     const char* head = mode_ == Unlock ? "PocketOS is locked" : (purpose_.empty() ? "Confirm it's you" : purpose_.c_str());
-    g.text(head, 132, 154, 0.55f, kInk);
+    g.textFit(head, 132, 154, 190, 0.55f, kInk);
 
     std::string line = prompt();
     u32 color = kInkSoft;
@@ -218,8 +218,8 @@ void LockScene::drawTop(Gfx& g)
         line = message_;
         color = kDanger;
     }
-    g.text(line.c_str(), 132, 178, 0.48f, color);
-    if (mode_ != Unlock) g.text(" Cancel", 132, 200, 0.4f, kInkSoft);
+    g.textFit(line.c_str(), 132, 178, 190, 0.48f, color);
+    if (mode_ != Unlock) drawPrompt(g, 132, 200, "\uE001", "Cancel", kInkSoft, 0.4f);
 }
 
 void LockScene::drawBottom(Gfx& g)

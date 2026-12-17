@@ -15,13 +15,13 @@ The touch screen is for doing (keyboard, lists, drawing); the top screen shows t
 | Notes | Text notes with categories and pins, plus stylus **scribble** notes |
 | Calendar | Month, week and agenda views; repeating events; shows to-dos and birthdays |
 | To-Do | Today / Upcoming / Someday / Done, priorities 1–5, due dates |
-| Settings | 24-hour clock, sounds, timer ringtone, Light/Dark/Auto theme, time zone, lock, backups |
+| Settings | 24-hour clock, sounds, word suggestions, time zone, lock, backups. Timer sound, Appearance (Light/Dark/Auto) and Lock after sleep open a list of every choice with the current one ticked |
 | Level | Bubble level (lying flat), edge level for hanging pictures, and an angle finder between two surfaces; calibrate on a flat surface. No compass: the 3DS has no magnetometer |
 | Countdowns | Days until (or since) anything; yearly birthdays and anniversaries roll over; big 3D card with hours and minutes near the day |
 | Habits | Daily or N-times-a-week habits: check today (or yesterday), streaks, 30-day completion, month heat map |
 | Voice | Voice memos from the microphone (up to 10 minutes each): live level meter and waveform, scrub to any point, rename, delete; stored as `.wav` (encrypted when encryption is on) |
 
-**Find** (launcher, or Y) searches tasks, contacts, notes and events at once.
+**Find** (launcher, or Y) searches tasks, contacts, notes, events, countdowns and habits at once.
 
 ## Handwriting
 
@@ -66,16 +66,19 @@ still score the same way.
   PBKDF2-SHA256 hash. Locks at start, from the launcher (Lock or SELECT), and after
   sleep or the HOME menu (delay is configurable). Wrong guesses are throttled.
 - **Data encryption** is optional and lives in Settings → Advanced. It encrypts tasks,
-  contacts, notes, scribbles, events and learned handwriting with AES-256-GCM, using a key derived from your
+  contacts, notes, scribbles, events, countdowns, habits, voice memos and learned handwriting with AES-256-GCM, using a key derived from your
   lock. **If you forget your PIN or pattern, that data cannot be recovered.** A short PIN
   can be brute-forced by someone who copies the SD card, so use a long one if it matters.
   Settings, alarms, timers and exported `.vcf` files are never encrypted.
-- **Backups** (Settings → Backup & restore) copy everything to
+- **Backups** (Settings → Backup & restore) copy everything (settings, alarms, tasks, contacts,
+  notes, scribbles, events, countdowns, habits, voice memos, learned handwriting) to
   `sdmc:/3ds/PocketOS/backups/<date_time>/`. Encrypted files stay encrypted. Restoring
   makes a safety backup first, then closes PocketOS so it reloads cleanly.
 
-All data lives in `sdmc:/3ds/PocketOS/` as JSON (scribbles as small binary files).
-Writes are atomic, so a crash or dead battery can't leave a half-written file.
+All data lives in `sdmc:/3ds/PocketOS/` as JSON (scribbles as small binary files, voice
+memos as `.wav`). Writes are atomic, so a crash or dead battery can't leave a half-written file.
+`trace.txt` there is a small diagnostic log (start, close, HOME and sleep events, kept under
+16 KB) for finding where a hang happens; it's safe to delete.
 
 ## Text
 
@@ -132,8 +135,11 @@ letter shapes (and a proof sheet); `tools/gen_words.py` regenerates the dictiona
 | X | New item (task, contact, note, event, alarm) |
 | Y | Secondary action: the selected item's menu in lists (same as holding it), Find on the launcher |
 | L / R | Switch tabs or pages (launcher pages too: or swipe the grid) |
-| SELECT | Lock (on the launcher) |
+| SELECT | Lock (on the launcher); elsewhere as labelled on screen (e.g. Level's Reset) |
 | START | Back to the launcher; exits from the launcher |
+
+On-screen prompts show the 3DS button symbols for A, B, X, Y, L, R, the D-Pad and the Circle
+Pad; START and SELECT, which have no symbol, are spelled out.
 
 ### Typing numbers with the Circle Pad
 
@@ -172,6 +178,8 @@ Everything can be typed with the buttons alone:
 | START / SELECT | Done / Cancel |
 
 Touching the screen hides the highlight; the Circle Pad brings it back where it was.
+Done saves the text and what was learned from it; if that takes a moment, a small
+"Saving" popup shows instead of the screen freezing.
 
 ## Code layout
 

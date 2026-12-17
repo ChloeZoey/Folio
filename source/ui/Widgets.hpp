@@ -31,8 +31,11 @@ void drawSegmented(Gfx& g, float x, float y, float w, float h,
                    const char* const* labels, int count, int selected, u32 accent);
 int segmentedHit(const Input& in, float x, float y, float w, float h, int count);   // tapped index or -1
 
-// iOS-style switch, 40x22, top-left at (x, y).
-void drawToggle(Gfx& g, float x, float y, bool on, u32 accent);
+// iOS-style switch, 40x22, top-left at (x, y). It is a focus stop of its own
+// unless `focusStop` is false: pass false when the switch sits in a row that
+// is itself the control (and already a focus stop), so the D-pad doesn't
+// visit the row and then the switch inside it.
+void drawToggle(Gfx& g, float x, float y, bool on, u32 accent, bool focusStop = true);
 
 // Small rounded label button (presets, filters).
 void drawChip(Gfx& g, float x, float y, float w, float h, const char* label,
