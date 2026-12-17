@@ -211,7 +211,7 @@ void debugAutoOpen(App& app)
         n.body = "Doodle";
         n.modified = (long long)rtc::nowMs();
         notes::all().insert(notes::all().begin(), n);
-        secure::write(datastores::scribbleFile(n.id), ScribbleScene::encode(seed.strokes()));
+        secure::write(datastores::scribbleFile(n.id), ScribbleScene::encode(seed.strokes(), ScribbleScene::Paper));
     }
     if (strcmp(base, "scribble") == 0) {
         auto sc = std::make_unique<ScribbleScene>(-1, true);   // id -1: never saved

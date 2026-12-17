@@ -6,7 +6,17 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out="$1"; scene="${2:-}"; secs="${3:-8}"
-if [[ -n "$scene" ]]; then ./build.sh clean >/dev/null; ./build.sh AUTOOPEN="$scene" 2>&1 | grep -E "error:|warning:" || true; fi
+if [[ -n "$scene" ]]; then
+  ./build.sh clean >/dev/null
+  if ! log=$(./build.sh AUTOOPEN="$scene" 2>&1) || [[ ! -s PocketOS.3dsx ]]; then
+    # Never hand the emulator a missing/stale file; restore a normal build.
+    echo "$log" | grep -E "error" >&2
+    echo "shot.sh: debug build failed, emulator not started" >&2
+    ./build.sh clean >/dev/null; ./build.sh >/dev/null 2>&1 || true
+    exit 1
+  fi
+  echo "$log" | grep -E "warning:" || true
+fi
 # Only emulators started by this script use -w, so cleanup never touches
 # one the user opened with run.sh.
 close_emulator() {
