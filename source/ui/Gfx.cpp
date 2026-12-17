@@ -74,10 +74,19 @@ bool Gfx::hasGlyph(const Face& f, u32 cp) const
 
 template <typename F> void Gfx::forRuns(const char* s, const Face* face, F&& fn) const
 {
-    const std::string str(s);
+    // Plain ASCII (other than '?' when it doubles as the missing glyph) is
+    // always in our font: skip the glyph lookups.
+    size_t len = 0;
+    bool ascii = true;
+    for (; s[len]; len++) ascii = ascii && (unsigned char)s[len] < 0x80;
+    if (face && ascii) {
+        if (len) fn(s, len, true);
+        return;
+    }
+    const std::string str(s, len);
     size_t start = 0;
     bool cur = true;
-    for (size_t i = 0; i < str.size();) {
+    for (size_t i = 0; i < len;) {
         size_t n = 1;
         const u32 cp = utf8::decode(str, i, &n);
         const bool mine = face && hasGlyph(*face, cp);
@@ -89,7 +98,7 @@ template <typename F> void Gfx::forRuns(const char* s, const Face* face, F&& fn)
         }
         i += n;
     }
-    if (start < str.size()) fn(s + start, str.size() - start, cur);
+    if (start < len) fn(s + start, len - start, cur);
 }
 
 float Gfx::charWidth(u32 cp, float scale) const
@@ -303,6 +312,28 @@ void Gfx::drawRun(const char* s, size_t len, const Face* face, float x, float y,
 float Gfx::text(const char* s, float x, float y, float scale, u32 color, Align align)
 {
     const Face* face = faceFor(scale);
+    // Common case: all in one font. Parse once, let citro2d align.
+    bool single = true, first = true, mine0 = true;
+    forRuns(s, face, [&](const char*, size_t, bool mine) {
+        if (!first) single = false;
+        first = false;
+        mine0 = mine;
+    });
+    if (single) {
+        C2D_Text t;
+        const Face* f = mine0 ? face : nullptr;
+        if (f) C2D_TextFontParse(&t, f->font, buf_, s);
+        else C2D_TextParse(&t, buf_, s);
+        C2D_TextOptimize(&t);
+        const float fs = f ? faceScale(*f, scale) : scale;
+        u32 flags = C2D_WithColor;
+        if (align == Align::Center) flags |= C2D_AlignCenter;
+        else if (align == Align::Right) flags |= C2D_AlignRight;
+        C2D_DrawText(&t, flags, x + ox_, y, 0.0f, fs, fs, color);
+        float w = 0, h = 0;
+        C2D_TextGetDimensions(&t, fs, fs, &w, &h);
+        return w;
+    }
     const float w = textWidth(s, scale);
     float cx = align == Align::Center ? x - w * 0.5f : align == Align::Right ? x - w : x;
     // System-font runs (button icons) moved so their baseline meets ours.

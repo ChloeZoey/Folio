@@ -1,5 +1,6 @@
 #include "hw/HandwritingStore.hpp"
 
+#include <3ds.h>
 #include <cstdio>
 #include <memory>
 #include <string>
@@ -13,6 +14,8 @@ namespace hwstore {
 namespace {
 const char* const kFile = "handwriting.json";
 std::unique_ptr<hw::Recognizer> g_rec;
+hw::Recognizer* g_base = nullptr;   // built by the preload thread
+Thread g_loader = nullptr;
 bool g_dirty = false;
 bool g_blocked = false;   // the file exists but couldn't be read: never overwrite it
 
@@ -27,13 +30,38 @@ std::string readFile(const char* path)
     fclose(f);
     return data;
 }
+hw::Recognizer* build()
+{
+    auto* r = new hw::Recognizer();
+    r->lexicon().setDictionary(readFile("romfs:/words.txt"));
+    return r;
+}
+
+void loaderMain(void*) { g_base = build(); }
 } // namespace
+
+void preload()
+{
+    if (g_loader || g_rec) return;
+    s32 prio = 0x30;
+    svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
+    g_loader = threadCreate(loaderMain, nullptr, 64 * 1024, prio + 2, -2, false);
+}
+
+void finishPreload()
+{
+    if (!g_loader) return;
+    threadJoin(g_loader, U64_MAX);
+    threadFree(g_loader);
+    g_loader = nullptr;
+}
 
 hw::Recognizer& recognizer()
 {
     if (g_rec) return *g_rec;
-    g_rec = std::make_unique<hw::Recognizer>();
-    g_rec->lexicon().setDictionary(readFile("romfs:/words.txt"));
+    finishPreload();
+    g_rec.reset(g_base ? g_base : build());
+    g_base = nullptr;
 
     std::string text;
     const secure::Read r = secure::read(kFile, text);

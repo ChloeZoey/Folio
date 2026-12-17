@@ -8,7 +8,11 @@ namespace hw { class Recognizer; }
 
 namespace hwstore {
 
-// Built on first use: letter shapes, romfs:/words.txt, then handwriting.json.
+// Starts building the recognizer (letter shapes, romfs:/words.txt) on a
+// background thread, so the first text box opens without a pause.
+void preload();
+void finishPreload();   // before exit: wait for the loader thread
+// Waits for that if needed, then adds what was learned (handwriting.json).
 hw::Recognizer& recognizer();
 void markDirty();
 void save();   // if anything changed (and the file could be read)

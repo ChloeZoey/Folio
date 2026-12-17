@@ -12,6 +12,7 @@
 #include "core/Settings.hpp"
 #include "core/Sound.hpp"
 #include "core/Storage.hpp"
+#include "hw/HandwritingStore.hpp"
 #include "scenes/LauncherScene.hpp"
 #include "scenes/LockScene.hpp"
 #include "ui/Theme.hpp"
@@ -43,6 +44,7 @@ bool App::init()
     romfsOk_ = R_SUCCEEDED(romfsInit());
     storage::init();
     settings().load();
+    hwstore::preload();   // dictionary for word suggestions/handwriting, in the background
     crypto::init();
     sound::init();
     backlight::init();
@@ -65,7 +67,9 @@ void App::fini()
     aptUnhook(&aptHook_);
     tr_.leaving.reset();
     ops_.clear();
-    stack_.clear();
+    stack_.clear();   // scenes may save as they close
+    storage::shutdown();
+    hwstore::finishPreload();
 
     gfx_.fini();
     status_.fini();
@@ -122,7 +126,9 @@ void App::toast(const char* message)
 void App::aptCallback(APT_HookType hook, void* param)
 {
     App* app = (App*)param;
-    if (hook == APTHOOK_ONSUSPEND || hook == APTHOOK_ONSLEEP) {
+    if (hook == APTHOOK_ONSUSPEND || hook == APTHOOK_ONSLEEP || hook == APTHOOK_ONEXIT) {
+        // The console may be switched off from here: get saves onto the card.
+        storage::flush();
         if (!app->awayStartMs_) app->awayStartMs_ = rtc::nowMs();
     } else if (hook == APTHOOK_ONRESTORE || hook == APTHOOK_ONWAKEUP) {
         app->backFromAway_ = true;

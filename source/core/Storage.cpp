@@ -1,6 +1,8 @@
 #include "core/Storage.hpp"
 
+#include <3ds.h>
 #include <cstdio>
+#include <deque>
 #include <dirent.h>
 #include <sys/stat.h>
 
@@ -12,7 +14,96 @@ const char* const kRoot = "sdmc:/3ds/PocketOS";
 void recover(const std::string& p)
 {
     std::string tmp = p + ".tmp";
-    if (!storage::exists(p) && storage::exists(tmp)) rename(tmp.c_str(), p.c_str());
+    struct stat st;
+    if (stat(p.c_str(), &st) != 0 && stat(tmp.c_str(), &st) == 0) rename(tmp.c_str(), p.c_str());
+}
+
+bool fileExists(const std::string& p)
+{
+    struct stat st;
+    return stat(p.c_str(), &st) == 0;
+}
+
+bool writeNow(const std::string& p, const void* data, size_t size)
+{
+    std::string tmp = p + ".tmp";
+    FILE* f = fopen(tmp.c_str(), "wb");
+    if (!f) return false;
+    bool ok = fwrite(data, 1, size, f) == size;
+    ok = (fflush(f) == 0) && ok;
+    ok = (fclose(f) == 0) && ok;
+    if (!ok) { ::remove(tmp.c_str()); return false; }
+
+    // The 3DS SD driver won't rename over an existing file, so remove first.
+    ::remove(p.c_str());
+    return rename(tmp.c_str(), p.c_str()) == 0;
+}
+
+// ------------------------------------------------------------ background writer
+struct Job {
+    bool remove;
+    std::string path;
+    std::vector<unsigned char> data;
+};
+
+std::deque<Job> g_jobs;       // front is the one being written while g_busy
+bool g_busy = false;
+LightLock g_lock;
+LightEvent g_wake, g_idle;
+Thread g_thread = nullptr;
+volatile bool g_quit = false;
+
+void worker(void*)
+{
+    while (true) {
+        LightEvent_Wait(&g_wake);
+        while (true) {
+            LightLock_Lock(&g_lock);
+            if (g_jobs.empty()) {
+                g_busy = false;
+                LightEvent_Signal(&g_idle);
+                LightLock_Unlock(&g_lock);
+                break;
+            }
+            g_busy = true;
+            Job& job = g_jobs.front();   // stays valid: others are only appended or edited behind it
+            LightLock_Unlock(&g_lock);
+
+            if (job.remove) ::remove(job.path.c_str());
+            else writeNow(job.path, job.data.data(), job.data.size());
+
+            LightLock_Lock(&g_lock);
+            g_jobs.pop_front();
+            LightLock_Unlock(&g_lock);
+        }
+        if (g_quit) return;
+    }
+}
+
+// The newest pending job for a path, or null. Call with g_lock held.
+Job* pendingFor(const std::string& p)
+{
+    for (auto it = g_jobs.rbegin(); it != g_jobs.rend(); ++it)
+        if (it->path == p) return &*it;
+    return nullptr;
+}
+
+void enqueue(Job&& job)
+{
+    if (!g_thread) {   // no worker (init failed): do it now
+        if (job.remove) ::remove(job.path.c_str());
+        else writeNow(job.path, job.data.data(), job.data.size());
+        return;
+    }
+    LightLock_Lock(&g_lock);
+    // Saving the same file again before the last save started: just update it.
+    Job* last = pendingFor(job.path);
+    const bool inFlight = g_busy && !g_jobs.empty() && last == &g_jobs.front();
+    if (last && !last->remove && !job.remove && !inFlight) last->data = std::move(job.data);
+    else g_jobs.push_back(std::move(job));
+    LightEvent_Clear(&g_idle);
+    LightLock_Unlock(&g_lock);
+    LightEvent_Signal(&g_wake);
 }
 } // namespace
 
@@ -24,7 +115,34 @@ bool init()
     bool ok = makeDir(kRoot);
     makeDir(path("notes"));
     makeDir(path("scribbles"));
+
+    LightLock_Init(&g_lock);
+    LightEvent_Init(&g_wake, RESET_ONESHOT);
+    LightEvent_Init(&g_idle, RESET_STICKY);
+    LightEvent_Signal(&g_idle);
+    s32 prio = 0x30;
+    svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
+    // Lower priority than the UI, same core: it runs while the UI waits for
+    // the next frame, and SD access mostly waits on the card anyway.
+    g_thread = threadCreate(worker, nullptr, 32 * 1024, prio + 1, -2, false);
     return ok;
+}
+
+void flush()
+{
+    if (!g_thread) return;
+    LightEvent_Wait(&g_idle);
+}
+
+void shutdown()
+{
+    if (!g_thread) return;
+    flush();
+    g_quit = true;
+    LightEvent_Signal(&g_wake);
+    threadJoin(g_thread, U64_MAX);
+    threadFree(g_thread);
+    g_thread = nullptr;
 }
 
 std::string path(const std::string& name)
@@ -34,20 +152,32 @@ std::string path(const std::string& name)
 
 bool exists(const std::string& p)
 {
-    struct stat st;
-    return stat(p.c_str(), &st) == 0;
+    if (g_thread) {
+        LightLock_Lock(&g_lock);
+        const Job* j = pendingFor(p);
+        const int state = j ? (j->remove ? 0 : 1) : -1;
+        LightLock_Unlock(&g_lock);
+        if (state >= 0) return state == 1;
+    }
+    return fileExists(p);
 }
 
-bool removeFile(const std::string& p) { return ::remove(p.c_str()) == 0; }
+bool removeFile(const std::string& p)
+{
+    if (!exists(p)) return false;
+    enqueue(Job{true, p, {}});
+    return true;
+}
 
 bool makeDir(const std::string& p)
 {
-    if (exists(p)) return true;
+    if (fileExists(p)) return true;
     return mkdir(p.c_str(), 0777) == 0;
 }
 
 std::vector<std::string> listDir(const std::string& p)
 {
+    flush();
     std::vector<std::string> names;
     DIR* dir = opendir(p.c_str());
     if (!dir) return names;
@@ -61,6 +191,14 @@ std::vector<std::string> listDir(const std::string& p)
 
 bool readBytes(const std::string& p, std::vector<unsigned char>& out)
 {
+    if (g_thread) {   // a pending change is the truth
+        LightLock_Lock(&g_lock);
+        const Job* j = pendingFor(p);
+        const bool found = j != nullptr, removed = j && j->remove;
+        if (j && !removed) out = j->data;
+        LightLock_Unlock(&g_lock);
+        if (found) return !removed;
+    }
     recover(p);
     FILE* f = fopen(p.c_str(), "rb");
     if (!f) return false;
@@ -84,17 +222,9 @@ bool readText(const std::string& p, std::string& out)
 
 bool writeBytesAtomic(const std::string& p, const void* data, size_t size)
 {
-    std::string tmp = p + ".tmp";
-    FILE* f = fopen(tmp.c_str(), "wb");
-    if (!f) return false;
-    bool ok = fwrite(data, 1, size, f) == size;
-    ok = (fflush(f) == 0) && ok;
-    ok = (fclose(f) == 0) && ok;
-    if (!ok) { ::remove(tmp.c_str()); return false; }
-
-    // The 3DS SD driver won't rename over an existing file, so remove first.
-    ::remove(p.c_str());
-    return rename(tmp.c_str(), p.c_str()) == 0;
+    const unsigned char* b = (const unsigned char*)data;
+    enqueue(Job{false, p, std::vector<unsigned char>(b, b + size)});
+    return true;
 }
 
 bool writeTextAtomic(const std::string& p, const std::string& data)
