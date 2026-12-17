@@ -20,3 +20,5 @@ $CXX -O2 -Isource tests/handwriting_test.cpp source/hw/Handwriting.cpp -o "$out/
 "$out/handwriting_test"
 $CXX -Isource tests/level_test.cpp source/apps/LevelMath.cpp -o "$out/level_test"
 "$out/level_test"
+$CXX -Isource tests/memo_test.cpp source/apps/MemoFormat.cpp -o "$out/memo_test"
+"$out/memo_test"

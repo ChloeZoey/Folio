@@ -12,6 +12,7 @@ enum class IconId {
     Close, Check, Keyboard, Pen,   // text editor toolbar
     Level,
     Countdowns, Habits,
+    Mic, Play, Pause, Stop,        // Voice Memos (Stop is the transport square)
 };
 
 // Glyph centered on (cx, cy), designed on a 32-unit grid scaled to `size`.

@@ -9,6 +9,7 @@
 #include "apps/LevelScene.hpp"
 #include "apps/CountdownsScene.hpp"
 #include "apps/HabitsScene.hpp"
+#include "apps/MemosScene.hpp"
 #include "apps/NotesScene.hpp"
 #include "apps/SettingsScene.hpp"
 #include "apps/StopwatchScene.hpp"
@@ -58,6 +59,9 @@ const AppInfo kApps[] = {
     {"Habits", "A daily habit tracker with streaks and a month heat map.",
      IconId::Habits, hex(0x9AA8FF), hex(0x4A5BD8), 7,
      {"Daily or N times a week", "Streaks and best streaks", "Month heat map", "Log yesterday too"}},
+    {"Voice", "Voice memos recorded with the microphone.",
+     IconId::Mic, hex(0xFF7AB6), hex(0xD63384), 7,
+     {"Up to 10 minutes each", "Waveform and scrubbing", "Encrypted with your data", nullptr}},
 };
 
 } // namespace
@@ -90,6 +94,7 @@ std::unique_ptr<Scene> create(int index)
     case IconId::Level: return std::make_unique<LevelScene>();
     case IconId::Countdowns: return std::make_unique<CountdownsScene>();
     case IconId::Habits: return std::make_unique<HabitsScene>();
+    case IconId::Mic: return std::make_unique<MemosScene>();
     default:
         return std::make_unique<PlaceholderScene>(info);
     }

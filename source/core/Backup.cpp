@@ -26,12 +26,40 @@ std::vector<std::string> dataFiles(const std::string& base)
         if (endsWith(n, ".json")) out.push_back(n);
     for (const std::string& n : storage::listDir(base + "/scribbles"))
         if (endsWith(n, ".bin")) out.push_back("scribbles/" + n);
+    for (const std::string& n : storage::listDir(base + "/memos"))
+        if (endsWith(n, ".wav")) out.push_back("memos/" + n);
     return out;
+}
+
+// Voice memos can be many megabytes: copied in pieces, straight to the card
+// (after the queued writes, so a queued removal can't land afterwards).
+bool copyLarge(const std::string& from, const std::string& to)
+{
+    storage::flush();
+    FILE* in = fopen(from.c_str(), "rb");
+    if (!in) return false;
+    const std::string tmp = to + ".tmp";
+    FILE* out = fopen(tmp.c_str(), "wb");
+    if (!out) { fclose(in); return false; }
+    static char buf[32 * 1024];
+    bool ok = true;
+    size_t n;
+    while (ok && (n = fread(buf, 1, sizeof buf, in)) > 0) ok = fwrite(buf, 1, n, out) == n;
+    ok = !ferror(in) && ok;
+    fclose(in);
+    ok = (fclose(out) == 0) && ok;
+    if (ok) {
+        ::remove(to.c_str());
+        ok = rename(tmp.c_str(), to.c_str()) == 0;
+    }
+    if (!ok) ::remove(tmp.c_str());
+    return ok;
 }
 
 // Waits for the write, so progress is real and only one file is held in memory.
 bool copy(const std::string& from, const std::string& to)
 {
+    if (endsWith(from, ".wav")) return copyLarge(from, to);
     std::vector<unsigned char> bytes;
     if (!storage::readBytes(from, bytes) || !storage::writeBytesAtomic(to, bytes.data(), bytes.size())) return false;
     storage::flush();
@@ -49,6 +77,7 @@ std::string create(int* fileCount, const char* suffix, const Progress& progress)
     storage::makeDir(storage::path("backups"));
     if (!storage::makeDir(dir)) return "";
     storage::makeDir(dir + "/scribbles");
+    storage::makeDir(dir + "/memos");
 
     int n = 0;
     const std::vector<std::string> files = dataFiles(storage::path("").substr(0, storage::path("").size() - 1));
@@ -77,6 +106,7 @@ bool restore(const std::string& name, int* fileCount, const Progress& progress)
     // Progress: the safety backup is the first half, restoring the second.
     if (create(nullptr, "-before-restore", progress.part(0.0f, 0.5f)).empty()) return false;
     const Progress restoring = progress.part(0.5f, 1.0f);
+    storage::makeDir(storage::path("memos"));
 
     // Remove current data files so nothing newer lingers next to the old set.
     const std::string root = storage::path("").substr(0, storage::path("").size() - 1);
