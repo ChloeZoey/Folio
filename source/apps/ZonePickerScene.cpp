@@ -35,6 +35,7 @@ ZonePickerScene::ZonePickerScene(Mode mode) : mode_(mode)
     list_.setBounds(6, 38, 308, 196);
     list_.setRowHeight(34);
     list_.setCount(n);
+    list_.setSelectFirst(true);   // a tap previews the city on the top screen, a double tap (or A) picks it
     if (mode == HomeZone) dst_ = settings().homeDst;
 
     // Start on the current home zone if there is one.
@@ -90,7 +91,7 @@ void ZonePickerScene::drawTop(Gfx& g)
     const int offset = c.utcOffset + (dst_ ? 60 : 0);
 
     g.setDepth(depth::kContent);
-    g.text(c.name, 200, 40, 1.0f, kInk, Align::Center);
+    g.textFit(c.name, 200, 40, 380, 1.0f, kInk, Align::Center);
     char buf[48];
     formatOffset(buf, sizeof buf, offset);
     g.text(buf, 200, 78, 0.65f, kAccentClock, Align::Center);
@@ -109,7 +110,14 @@ void ZonePickerScene::drawTop(Gfx& g)
         g.text("Time there now", 200, 128, 0.5f, kInkSoft, Align::Center);
         g.text(buf, 200, 150, 0.9f, kInk, Align::Center);
     }
-    g.text(" Choose    Daylight saving    Back", 200, 218, 0.42f, kInkSoft, Align::Center);
+    // Button prompts, centered.
+    struct P { const char* key; const char* label; };
+    const P ps[] = {{"\uE000", "Choose"}, {"\uE003", "Summer time"}, {"\uE001", "Back"}};
+    constexpr float kScale = 0.42f, kGap = 14;
+    float total = kGap * 2;
+    for (const P& p : ps) total += g.textWidth(p.key, kScale * 1.3f) + 4 + g.textWidth(p.label, kScale);
+    float x = 200 - total * 0.5f;
+    for (const P& p : ps) x += drawPrompt(g, x, 218, p.key, p.label, kInkSoft, kScale) + kGap;
 }
 
 void ZonePickerScene::drawBottom(Gfx& g)

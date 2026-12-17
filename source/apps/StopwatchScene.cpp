@@ -37,7 +37,7 @@ void segTime(char* out, size_t n, s64 ms)
 
 StopwatchScene::StopwatchScene()
 {
-    laps_.setBounds(40, 140, 320, 96);
+    laps_.setBounds(40, 136, 320, 92);   // inside the top screen's panel (130..234)
     laps_.setRowHeight(22);
     laps_.setDpadOnly(true);   // the D-pad steps through laps, the Circle Pad scrolls
     laps_.setCount((int)services::stopwatch().laps.size());
@@ -117,7 +117,9 @@ void StopwatchScene::drawTop(Gfx& g)
     drawPanel(g, 30, 130, 340, 104);
     g.setDepth(depth::kContent);
     if (sw.laps.empty()) {
-        g.text(sw.running || elapsed ? "Press Lap to record a split" : "Ready", 200, 170, 0.5f, kInkSoft, Align::Center);
+        // The lap key's symbol (L; X works too), as in the prompts on the touch screen.
+        g.text(sw.running ? "Press \uE004 to record a split" : elapsed ? "Paused" : "Ready", 200, 170, 0.5f, kInkSoft,
+               Align::Center);
         return;
     }
 
@@ -152,8 +154,11 @@ void StopwatchScene::drawBottom(Gfx& g)
     const bool stopped = !sw.running;
     const bool fresh = stopped && sw.elapsed(0) == 0 && sw.accumulatedMs == 0;
 
+    // Lap / Reset is the secondary button: a slate grey (darker in dark mode),
+    // faded toward the background while there's nothing to reset.
+    const u32 neutral = g_dark ? hex(0x4A586A) : hex(0x5E6E86);
     drawButton(g, kLeftX, kBtnY, kBtnW, kBtnH, stopped ? "Reset" : "Lap", held_ == 0,
-               fresh ? hex(0xB0BAC4) : hex(0x5E6E86));
+               fresh ? lerp(neutral, kBgBottom0, 0.45f) : neutral);
     drawButton(g, kRightX, kBtnY, kBtnW, kBtnH, stopped ? "Start" : "Stop", held_ == 1,
                stopped ? kAccentSw : kDanger);
     g.text(stopped ? " Reset" : " Lap", kLeftX + kBtnW * 0.5f, 206, 0.45f, kInkSoft, Align::Center);

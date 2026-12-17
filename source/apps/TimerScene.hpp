@@ -29,6 +29,11 @@ private:
     void start(App& app, long long ms, const char* label);
     void updateNew(App& app, const Input& in);
     void updateTimers(App& app, const Input& in, float dt);
+    void switchTab(int tab);   // with the tab-switch sound, dropping any half-done dial or reset state
+    enum class TimerAction { Toggle, PlusMinute, Reset };
+    void timerAction(int id, TimerAction act);
+    void timerMenu(App& app, int index);      // Y, long press or double tap on the Timers tab
+    void confirmDelete(App& app, int id);
     void drawNew(Gfx& g);
     void drawTimers(Gfx& g);
     void updateDial(float dt);
