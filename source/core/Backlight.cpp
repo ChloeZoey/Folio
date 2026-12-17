@@ -29,19 +29,34 @@ u32 savedLevel()
 
 namespace backlight {
 
-void init() { g_ok = R_SUCCEEDED(gspLcdInit()); }
+// The gsp::Lcd session is opened only around each change, never held: the
+// HOME Menu uses the same service, and a session kept open while it runs is
+// a suspect for the console freezing on HOME.
+namespace {
+struct LcdSession {
+    bool ok = R_SUCCEEDED(gspLcdInit());
+    ~LcdSession() { if (ok) gspLcdExit(); }
+};
+}
+
+void init()
+{
+    LcdSession s;
+    g_ok = s.ok;
+}
 
 void fini()
 {
     setDim(false);
     setBottom(true);
-    if (g_ok) gspLcdExit();
     g_ok = false;
 }
 
 void setBottom(bool on)
 {
     if (!g_ok || on == g_bottomOn) return;
+    LcdSession lcd;
+    if (!lcd.ok) return;
     if (on) GSPLCD_PowerOnBacklight(GSPLCD_SCREEN_BOTTOM);
     else GSPLCD_PowerOffBacklight(GSPLCD_SCREEN_BOTTOM);
     g_bottomOn = on;
@@ -52,6 +67,8 @@ bool bottomOn() { return g_bottomOn; }
 void setDim(bool dim)
 {
     if (!g_ok || dim == g_dim) return;
+    LcdSession lcd;
+    if (!lcd.ok) return;
     if (dim) {
         g_haveRaw = R_SUCCEEDED(GSPLCD_GetBrightness(GSPLCD_SCREEN_TOP, &g_raw[0])) &&
                     R_SUCCEEDED(GSPLCD_GetBrightness(GSPLCD_SCREEN_BOTTOM, &g_raw[1])) &&

@@ -1,4 +1,5 @@
 #include "core/App.hpp"
+#include "core/HomeTrace.hpp"
 
 #include <3ds.h>
 #include <algorithm>
@@ -67,6 +68,7 @@ bool App::init()
 {
     gfxInitDefault();
     gfxSet3D(true);
+    hometrace::beforeGraphics();
     C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
     C2D_Init(kMaxDrawObjects);
     C2D_Prepare();
@@ -81,7 +83,9 @@ bool App::init()
     settings().load();
     hwstore::preload();   // dictionary for word suggestions/handwriting, in the background
     crypto::init();
+    hometrace::beforeSound();
     sound::init();
+    hometrace::afterSound();
     backlight::init();
     services::init();
     status_.init();
@@ -114,6 +118,7 @@ void App::fini()
     gfx_.fini();
     status_.fini();
     sound::fini();
+    hometrace::fini();
     backlight::fini();
     crypto::fini();
     storage::trace("closing: services stopped");
