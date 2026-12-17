@@ -1,0 +1,75 @@
+#pragma once
+// Data for the PDA apps: tasks, contacts and notes. Each collection is
+// loaded on first use and saved as one JSON file on the SD card.
+
+#include <string>
+#include <vector>
+
+// ---------------------------------------------------------------- To-Do
+struct Task {
+    int id = 0;
+    std::string title;
+    std::string notes;
+    int priority = 3;      // 1 (highest) .. 5
+    int due = 0;           // packed yyyymmdd, 0 = someday
+    bool done = false;
+    int doneOn = 0;        // packed date it was checked off
+};
+
+namespace todos {
+std::vector<Task>& all();
+void save();
+int newId();
+Task* find(int id);
+enum Group { Today, Upcoming, Someday, Done };
+Group groupOf(const Task& t);                       // overdue counts as Today
+std::vector<int> inGroup(Group g);                  // indices, sorted for display
+}
+
+// ---------------------------------------------------------------- Contacts
+struct Contact {
+    int id = 0;
+    std::string first, last, company;
+    std::string mobile, home, work;   // phone numbers
+    std::string email;
+    std::string address;              // may contain newlines
+    int birthday = 0;                 // packed; year 0 = unknown year
+    std::string notes;
+
+    std::string displayName() const;  // "First Last", or company, or "No name"
+    std::string sortKey() const;      // last name first, lowercase
+};
+
+namespace contacts {
+std::vector<Contact>& all();          // kept sorted by sortKey
+void save();
+void sort();
+int newId();
+Contact* find(int id);
+// vCard 3.0 interchange with sdmc:/3ds/PocketOS/contacts.vcf
+bool exportVcf(int* count);
+bool importVcf(int* count);           // adds contacts not already present
+std::string vcfPath();
+}
+
+// ---------------------------------------------------------------- Notes
+struct Note {
+    int id = 0;
+    std::string body;          // first line doubles as the title
+    int category = 0;          // index into notes::categories()
+    bool pinned = false;
+    long long modified = 0;    // console-clock ms
+    bool scribble = false;     // body unused; strokes live in scribbles/<id>.bin
+
+    std::string title() const;
+    std::string preview() const;   // text after the first line
+};
+
+namespace notes {
+std::vector<Note>& all();      // pinned first, then most recently modified
+void save();
+void sort();
+int newId();
+Note* find(int id);
+const std::vector<std::string>& categories();   // "Unfiled", "Personal", "Business", "Ideas"
+}

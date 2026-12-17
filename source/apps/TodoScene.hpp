@@ -1,0 +1,43 @@
+#pragma once
+// To-Do app: tasks grouped Today / Upcoming / Someday / Done.
+// Tap a checkbox to complete, tap a task to edit, "+ New task" quick-adds.
+
+#include "core/Scene.hpp"
+#include "ui/ListView.hpp"
+
+#include <vector>
+
+class TodoScene : public Scene {
+public:
+    TodoScene();
+    void update(App& app, const Input& in, float dt) override;
+    void drawTop(Gfx& g) override;
+    void drawBottom(Gfx& g) override;
+    const char* title() const override { return "To-Do"; }
+    void onResume(App& app) override { (void)app; refresh(); }
+
+private:
+    void refresh();
+    void quickAdd(App& app);
+    void toggle(int taskIndex);
+    int selectedTask() const;   // index into todos::all(), or -1
+
+    int tab_ = 0;
+    std::vector<int> rows_;     // indices of tasks in the current tab
+    ListView list_;
+    int held_ = -1;
+    float flash_ = 0;           // checkmark celebration
+};
+
+class TaskEditScene : public Scene {
+public:
+    explicit TaskEditScene(int taskId);
+    void update(App& app, const Input& in, float dt) override;
+    void drawTop(Gfx& g) override;
+    void drawBottom(Gfx& g) override;
+    const char* title() const override { return "Edit Task"; }
+
+private:
+    int id_;
+    int held_ = -1;
+};

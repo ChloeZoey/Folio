@@ -4,5 +4,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
-g++ -std=c++17 -Wall -Wextra -Isource tests/calc_test.cpp source/apps/CalcEngine.cpp -o "$out/calc_test"
+CXX="g++ -std=c++17 -Wall -Wextra"
+$CXX -Isource tests/calc_test.cpp source/apps/CalcEngine.cpp -o "$out/calc_test"
 "$out/calc_test"
+# tests/stubs comes first so core/Clock.hpp resolves to the host stub.
+$CXX -Itests/stubs -Isource tests/date_test.cpp source/core/Date.cpp -o "$out/date_test"
+"$out/date_test"

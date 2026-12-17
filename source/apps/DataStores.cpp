@@ -1,0 +1,437 @@
+#include "apps/DataStores.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <cstdio>
+
+#include "core/Date.hpp"
+#include "core/Json.hpp"
+#include "core/Storage.hpp"
+
+namespace {
+
+template <typename T>
+int nextId(const std::vector<T>& v)
+{
+    int id = 1;
+    for (const T& x : v) id = std::max(id, x.id + 1);
+    return id;
+}
+
+std::string lower(std::string s)
+{
+    for (char& c : s) c = (char)tolower((unsigned char)c);
+    return s;
+}
+
+// ------------------------------------------------------------------ tasks
+std::vector<Task> g_tasks;
+bool g_tasksLoaded = false;
+
+void loadTasks()
+{
+    g_tasksLoaded = true;
+    json::Ref root = json::load(storage::path("todos.json"));
+    if (!root || !json_is_array(root.get())) return;
+    size_t i;
+    json_t* v;
+    json_array_foreach(root.get(), i, v) {
+        Task t;
+        t.id = (int)json::integer(v, "id");
+        t.title = json::str(v, "title");
+        t.notes = json::str(v, "notes");
+        t.priority = (int)json::integer(v, "priority", 3);
+        t.due = (int)json::integer(v, "due");
+        t.done = json::boolean(v, "done");
+        t.doneOn = (int)json::integer(v, "doneOn");
+        g_tasks.push_back(t);
+    }
+}
+
+// --------------------------------------------------------------- contacts
+std::vector<Contact> g_contacts;
+bool g_contactsLoaded = false;
+
+void loadContacts()
+{
+    g_contactsLoaded = true;
+    json::Ref root = json::load(storage::path("contacts.json"));
+    if (!root || !json_is_array(root.get())) return;
+    size_t i;
+    json_t* v;
+    json_array_foreach(root.get(), i, v) {
+        Contact c;
+        c.id = (int)json::integer(v, "id");
+        c.first = json::str(v, "first");
+        c.last = json::str(v, "last");
+        c.company = json::str(v, "company");
+        c.mobile = json::str(v, "mobile");
+        c.home = json::str(v, "home");
+        c.work = json::str(v, "work");
+        c.email = json::str(v, "email");
+        c.address = json::str(v, "address");
+        c.birthday = (int)json::integer(v, "birthday");
+        c.notes = json::str(v, "notes");
+        g_contacts.push_back(c);
+    }
+    contacts::sort();
+}
+
+// ------------------------------------------------------------------ notes
+std::vector<Note> g_notes;
+bool g_notesLoaded = false;
+
+void loadNotes()
+{
+    g_notesLoaded = true;
+    json::Ref root = json::load(storage::path("notes.json"));
+    if (!root || !json_is_array(root.get())) return;
+    size_t i;
+    json_t* v;
+    json_array_foreach(root.get(), i, v) {
+        Note n;
+        n.id = (int)json::integer(v, "id");
+        n.body = json::str(v, "body");
+        n.category = (int)json::integer(v, "category");
+        n.pinned = json::boolean(v, "pinned");
+        n.modified = json::integer(v, "modified");
+        n.scribble = json::boolean(v, "scribble");
+        g_notes.push_back(n);
+    }
+    notes::sort();
+}
+
+} // namespace
+
+// ================================================================== todos
+namespace todos {
+
+std::vector<Task>& all()
+{
+    if (!g_tasksLoaded) loadTasks();
+    return g_tasks;
+}
+
+void save()
+{
+    json::Ref root(json_array());
+    for (const Task& t : all()) {
+        json_t* o = json_object();
+        json::set(o, "id", t.id);
+        json::set(o, "title", t.title);
+        json::set(o, "notes", t.notes);
+        json::set(o, "priority", t.priority);
+        json::set(o, "due", t.due);
+        json::set(o, "done", t.done);
+        json::set(o, "doneOn", t.doneOn);
+        json_array_append_new(root.get(), o);
+    }
+    json::save(storage::path("todos.json"), root.get());
+}
+
+int newId() { return nextId(all()); }
+
+Task* find(int id)
+{
+    for (Task& t : all()) if (t.id == id) return &t;
+    return nullptr;
+}
+
+Group groupOf(const Task& t)
+{
+    if (t.done) return Done;
+    if (!t.due) return Someday;
+    return t.due <= date::today() ? Today : Upcoming;
+}
+
+std::vector<int> inGroup(Group g)
+{
+    std::vector<int> out;
+    auto& v = all();
+    for (int i = 0; i < (int)v.size(); i++) if (groupOf(v[i]) == g) out.push_back(i);
+    std::stable_sort(out.begin(), out.end(), [&](int a, int b) {
+        const Task& x = v[a];
+        const Task& y = v[b];
+        if (g == Done) return x.doneOn > y.doneOn;
+        if (x.due != y.due && g != Someday) return x.due < y.due;
+        return x.priority < y.priority;
+    });
+    return out;
+}
+
+} // namespace todos
+
+// =============================================================== contacts
+std::string Contact::displayName() const
+{
+    std::string n = first;
+    if (!last.empty()) n += (n.empty() ? "" : " ") + last;
+    if (n.empty()) n = company;
+    if (n.empty()) n = "No name";
+    return n;
+}
+
+std::string Contact::sortKey() const
+{
+    std::string k = last.empty() ? (first.empty() ? company : first) : last + " " + first;
+    return lower(k);
+}
+
+namespace contacts {
+
+std::vector<Contact>& all()
+{
+    if (!g_contactsLoaded) loadContacts();
+    return g_contacts;
+}
+
+void sort()
+{
+    std::stable_sort(g_contacts.begin(), g_contacts.end(),
+                     [](const Contact& a, const Contact& b) { return a.sortKey() < b.sortKey(); });
+}
+
+void save()
+{
+    sort();
+    json::Ref root(json_array());
+    for (const Contact& c : all()) {
+        json_t* o = json_object();
+        json::set(o, "id", c.id);
+        json::set(o, "first", c.first);
+        json::set(o, "last", c.last);
+        json::set(o, "company", c.company);
+        json::set(o, "mobile", c.mobile);
+        json::set(o, "home", c.home);
+        json::set(o, "work", c.work);
+        json::set(o, "email", c.email);
+        json::set(o, "address", c.address);
+        json::set(o, "birthday", c.birthday);
+        json::set(o, "notes", c.notes);
+        json_array_append_new(root.get(), o);
+    }
+    json::save(storage::path("contacts.json"), root.get());
+}
+
+int newId() { return nextId(all()); }
+
+Contact* find(int id)
+{
+    for (Contact& c : all()) if (c.id == id) return &c;
+    return nullptr;
+}
+
+std::string vcfPath() { return storage::path("contacts.vcf"); }
+
+namespace {
+// vCard text escaping: backslash, comma, semicolon, newline.
+std::string vEscape(const std::string& s)
+{
+    std::string o;
+    for (char c : s) {
+        if (c == '\\' || c == ',' || c == ';') { o += '\\'; o += c; }
+        else if (c == '\n') o += "\\n";
+        else o += c;
+    }
+    return o;
+}
+
+std::string vUnescape(const std::string& s)
+{
+    std::string o;
+    for (size_t i = 0; i < s.size(); i++) {
+        if (s[i] == '\\' && i + 1 < s.size()) {
+            char n = s[++i];
+            o += (n == 'n' || n == 'N') ? '\n' : n;
+        } else {
+            o += s[i];
+        }
+    }
+    return o;
+}
+
+// Splits on unescaped ';'.
+std::vector<std::string> vSplit(const std::string& s)
+{
+    std::vector<std::string> parts(1);
+    for (size_t i = 0; i < s.size(); i++) {
+        if (s[i] == '\\' && i + 1 < s.size()) { parts.back() += s[i]; parts.back() += s[++i]; }
+        else if (s[i] == ';') parts.emplace_back();
+        else parts.back() += s[i];
+    }
+    for (auto& p : parts) p = vUnescape(p);
+    return parts;
+}
+} // namespace
+
+bool exportVcf(int* count)
+{
+    std::string out;
+    for (const Contact& c : all()) {
+        out += "BEGIN:VCARD\r\nVERSION:3.0\r\n";
+        out += "N:" + vEscape(c.last) + ";" + vEscape(c.first) + ";;;\r\n";
+        out += "FN:" + vEscape(c.displayName()) + "\r\n";
+        if (!c.company.empty()) out += "ORG:" + vEscape(c.company) + "\r\n";
+        if (!c.mobile.empty()) out += "TEL;TYPE=CELL:" + vEscape(c.mobile) + "\r\n";
+        if (!c.home.empty()) out += "TEL;TYPE=HOME:" + vEscape(c.home) + "\r\n";
+        if (!c.work.empty()) out += "TEL;TYPE=WORK:" + vEscape(c.work) + "\r\n";
+        if (!c.email.empty()) out += "EMAIL:" + vEscape(c.email) + "\r\n";
+        if (!c.address.empty()) out += "ADR;TYPE=HOME:;;" + vEscape(c.address) + ";;;;\r\n";
+        if (c.birthday) {
+            date::Ymd b = date::unpack(c.birthday);
+            char buf[24];
+            if (b.y) snprintf(buf, sizeof buf, "%04d-%02d-%02d", b.y, b.m, b.d);
+            else snprintf(buf, sizeof buf, "--%02d-%02d", b.m, b.d);
+            out += std::string("BDAY:") + buf + "\r\n";
+        }
+        if (!c.notes.empty()) out += "NOTE:" + vEscape(c.notes) + "\r\n";
+        out += "END:VCARD\r\n";
+    }
+    if (count) *count = (int)all().size();
+    return storage::writeTextAtomic(vcfPath(), out);
+}
+
+bool importVcf(int* count)
+{
+    std::string text;
+    if (!storage::readText(vcfPath(), text)) return false;
+
+    // Unfold continuation lines (a line starting with space/tab continues the previous one).
+    std::vector<std::string> lines;
+    size_t start = 0;
+    while (start <= text.size()) {
+        size_t end = text.find('\n', start);
+        if (end == std::string::npos) end = text.size();
+        std::string line = text.substr(start, end - start);
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (!line.empty() && (line[0] == ' ' || line[0] == '\t') && !lines.empty()) lines.back() += line.substr(1);
+        else lines.push_back(line);
+        start = end + 1;
+    }
+
+    int added = 0;
+    Contact c;
+    bool inCard = false;
+    for (const std::string& line : lines) {
+        size_t colon = line.find(':');
+        if (colon == std::string::npos) continue;
+        std::string key = line.substr(0, colon), value = line.substr(colon + 1);
+        std::string name = lower(key.substr(0, key.find(';')));
+        std::string params = lower(key);
+        if (name == "begin") { c = Contact{}; inCard = true; continue; }
+        if (!inCard) continue;
+        if (name == "end") {
+            inCard = false;
+            if (c.first.empty() && c.last.empty() && c.company.empty()) continue;
+            bool dup = false;
+            for (const Contact& e : all())
+                if (e.first == c.first && e.last == c.last && e.company == c.company) dup = true;
+            if (dup) continue;
+            c.id = newId();
+            g_contacts.push_back(c);
+            added++;
+        } else if (name == "n") {
+            auto p = vSplit(value);
+            c.last = p.size() > 0 ? p[0] : "";
+            c.first = p.size() > 1 ? p[1] : "";
+        } else if (name == "fn" && c.first.empty() && c.last.empty()) {
+            c.first = vUnescape(value);
+        } else if (name == "org") {
+            c.company = vSplit(value)[0];
+        } else if (name == "tel") {
+            std::string v = vUnescape(value);
+            if (params.find("cell") != std::string::npos || params.find("mobile") != std::string::npos) c.mobile = v;
+            else if (params.find("work") != std::string::npos) c.work = v;
+            else if (c.home.empty()) c.home = v;
+            else if (c.mobile.empty()) c.mobile = v;
+        } else if (name == "email" && c.email.empty()) {
+            c.email = vUnescape(value);
+        } else if (name == "adr" && c.address.empty()) {
+            auto p = vSplit(value);
+            std::string addr;
+            for (size_t i = 2; i < p.size(); i++)
+                if (!p[i].empty()) addr += (addr.empty() ? "" : "\n") + p[i];
+            c.address = addr;
+        } else if (name == "bday") {
+            int y = 0, m = 0, d = 0;
+            if (sscanf(value.c_str(), "--%2d-%2d", &m, &d) == 2 || sscanf(value.c_str(), "--%2d%2d", &m, &d) == 2) y = 0;
+            else if (sscanf(value.c_str(), "%4d-%2d-%2d", &y, &m, &d) != 3) sscanf(value.c_str(), "%4d%2d%2d", &y, &m, &d);
+            if (m >= 1 && m <= 12 && d >= 1 && d <= 31) c.birthday = date::pack(y, m, d);
+        } else if (name == "note") {
+            c.notes = vUnescape(value);
+        }
+    }
+    if (added) save();
+    if (count) *count = added;
+    return true;
+}
+
+} // namespace contacts
+
+// ================================================================== notes
+std::string Note::title() const
+{
+    if (scribble && body.empty()) return "Scribble";
+    size_t nl = body.find('\n');
+    std::string t = body.substr(0, nl);
+    while (!t.empty() && t.back() == ' ') t.pop_back();
+    return t.empty() ? "Untitled" : t;
+}
+
+std::string Note::preview() const
+{
+    size_t nl = body.find('\n');
+    if (nl == std::string::npos) return "";
+    std::string p = body.substr(nl + 1);
+    for (char& c : p) if (c == '\n') c = ' ';
+    return p;
+}
+
+namespace notes {
+
+std::vector<Note>& all()
+{
+    if (!g_notesLoaded) loadNotes();
+    return g_notes;
+}
+
+void sort()
+{
+    std::stable_sort(g_notes.begin(), g_notes.end(), [](const Note& a, const Note& b) {
+        if (a.pinned != b.pinned) return a.pinned;
+        return a.modified > b.modified;
+    });
+}
+
+void save()
+{
+    sort();
+    json::Ref root(json_array());
+    for (const Note& n : all()) {
+        json_t* o = json_object();
+        json::set(o, "id", n.id);
+        json::set(o, "body", n.body);
+        json::set(o, "category", n.category);
+        json::set(o, "pinned", n.pinned);
+        json::set(o, "modified", n.modified);
+        json::set(o, "scribble", n.scribble);
+        json_array_append_new(root.get(), o);
+    }
+    json::save(storage::path("notes.json"), root.get());
+}
+
+int newId() { return nextId(all()); }
+
+Note* find(int id)
+{
+    for (Note& n : all()) if (n.id == id) return &n;
+    return nullptr;
+}
+
+const std::vector<std::string>& categories()
+{
+    static const std::vector<std::string> k = {"Unfiled", "Personal", "Business", "Ideas"};
+    return k;
+}
+
+} // namespace notes

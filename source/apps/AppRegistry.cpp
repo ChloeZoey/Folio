@@ -4,8 +4,11 @@
 
 #include "apps/CalculatorScene.hpp"
 #include "apps/ClockScene.hpp"
+#include "apps/ContactsScene.hpp"
+#include "apps/NotesScene.hpp"
 #include "apps/StopwatchScene.hpp"
 #include "apps/TimerScene.hpp"
+#include "apps/TodoScene.hpp"
 #include "scenes/PlaceholderScene.hpp"
 #include "ui/Theme.hpp"
 
@@ -65,6 +68,9 @@ std::unique_ptr<Scene> create(int index)
     case IconId::Timer: return std::make_unique<TimerScene>();
     case IconId::Stopwatch: return std::make_unique<StopwatchScene>();
     case IconId::Calculator: return std::make_unique<CalculatorScene>();
+    case IconId::Todo: return std::make_unique<TodoScene>();
+    case IconId::Contacts: return std::make_unique<ContactsScene>();
+    case IconId::Notes: return std::make_unique<NotesScene>();
     default:
         return std::make_unique<PlaceholderScene>(info);
     }

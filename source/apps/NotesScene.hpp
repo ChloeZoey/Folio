@@ -1,0 +1,31 @@
+#pragma once
+// Notes: Palm-style categories, pinned notes first. Text notes open in the
+// keyboard editor; scribble notes open the drawing canvas.
+
+#include <vector>
+
+#include "core/Scene.hpp"
+#include "ui/ListView.hpp"
+
+class NotesScene : public Scene {
+public:
+    NotesScene();
+    void update(App& app, const Input& in, float dt) override;
+    void drawTop(Gfx& g) override;
+    void drawBottom(Gfx& g) override;
+    const char* title() const override { return "Notes"; }
+    void onResume(App& app) override { (void)app; refresh(); }
+
+private:
+    void refresh();
+    void open(App& app, int noteId);
+    void newTextNote(App& app);
+    void newScribble(App& app);
+    void options(App& app, int noteId);
+    int selectedNote() const;   // index into notes::all(), or -1
+
+    int category_ = -1;         // -1 = all
+    std::vector<int> rows_;
+    ListView list_;
+    int held_ = -1;
+};

@@ -1,0 +1,52 @@
+#pragma once
+// Contacts: searchable list with an A-Z rail on the touch screen, the full
+// contact card on top. Y opens import/export (vCard).
+
+#include <string>
+#include <vector>
+
+#include "core/Scene.hpp"
+#include "ui/ListView.hpp"
+
+class ContactsScene : public Scene {
+public:
+    ContactsScene();
+    void update(App& app, const Input& in, float dt) override;
+    void drawTop(Gfx& g) override;
+    void drawBottom(Gfx& g) override;
+    const char* title() const override { return "Contacts"; }
+    void onResume(App& app) override { (void)app; refresh(); }
+
+private:
+    void refresh();
+    int selectedIndex() const;     // into contacts::all(), or -1
+
+    std::string filter_;
+    std::vector<int> rows_;
+    ListView list_;
+    int held_ = -1;
+    int railLetter_ = -1;          // letter being touched on the rail
+};
+
+class ContactEditScene : public Scene {
+public:
+    ContactEditScene(int contactId, bool isNew);
+    void update(App& app, const Input& in, float dt) override;
+    void drawTop(Gfx& g) override;
+    void drawBottom(Gfx& g) override;
+    const char* title() const override { return isNew_ ? "New Contact" : "Edit Contact"; }
+
+private:
+    void editField(App& app, int field);
+    void close(App& app);
+
+    int id_;
+    bool isNew_;
+    ListView fields_;
+    int held_ = -1;
+};
+
+// Initials in a colored circle (shared with Calendar birthdays).
+class Gfx;
+struct Contact;
+void drawAvatar(Gfx& g, const Contact& c, float cx, float cy, float r);
