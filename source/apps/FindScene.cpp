@@ -9,6 +9,8 @@
 #include "apps/AppRegistry.hpp"
 #include "apps/CalendarScene.hpp"
 #include "apps/ContactsScene.hpp"
+#include "apps/CountdownsScene.hpp"
+#include "apps/HabitsScene.hpp"
 #include "apps/DataStores.hpp"
 #include "apps/ScribbleScene.hpp"
 #include "apps/TodoScene.hpp"
@@ -50,20 +52,21 @@ std::string snippetOf(const std::string& text, size_t at, size_t width = 48)
 
 IconId iconFor(int kind)
 {
-    static const IconId k[] = {IconId::Todo, IconId::Contacts, IconId::Notes, IconId::Calendar};
+    static const IconId k[] = {IconId::Todo, IconId::Contacts, IconId::Notes, IconId::Calendar,
+                               IconId::Countdowns, IconId::Habits};
     return k[kind];
 }
 
 u32 colorFor(int kind)
 {
-    static const char* const names[] = {"To-Do", "Contacts", "Notes", "Calendar"};
+    static const char* const names[] = {"To-Do", "Contacts", "Notes", "Calendar", "Countdowns", "Habits"};
     int i = apps::find(names[kind]);
     return i >= 0 ? apps::get(i).colorBottom : kAccentDeep;
 }
 
 const char* kindName(int kind)
 {
-    static const char* const k[] = {"Task", "Contact", "Note", "Event"};
+    static const char* const k[] = {"Task", "Contact", "Note", "Event", "Countdown", "Habit"};
     return k[kind];
 }
 } // namespace
@@ -114,6 +117,14 @@ void FindScene::search()
         if (e.repeat) sub += std::string(", repeats ") + events::repeatName(e.repeat);
         hits_.push_back({EventHit, e.id, e.title.empty() ? "Untitled" : e.title, sub});
     }
+    for (const Countdown& c : countdowns::all()) {
+        if (lowerStr(c.title).find(q) == std::string::npos) continue;
+        hits_.push_back({CountdownHit, c.id, c.title, date::formatLong(c.date) + (c.yearly ? ", every year" : "")});
+    }
+    for (const Habit& h : habits::all()) {
+        if (lowerStr(h.name).find(q) == std::string::npos) continue;
+        hits_.push_back({HabitHit, h.id, h.name, h.perWeek ? std::to_string(h.perWeek) + " times a week" : "Every day"});
+    }
     list_.setCount((int)hits_.size());
 }
 
@@ -138,6 +149,9 @@ void FindScene::open(App& app, const Hit& h)
     case TaskHit: app.push(std::make_unique<TaskEditScene>(h.id)); break;
     case ContactHit: app.push(std::make_unique<ContactEditScene>(h.id, false)); break;
     case EventHit: app.push(std::make_unique<EventEditScene>(h.id, false)); break;
+    case CountdownHit: app.push(std::make_unique<CountdownEditScene>(h.id, false)); break;
+    case HabitHit: app.push(std::make_unique<HabitEditScene>(h.id, false)); break;
+    case kKinds: break;
     case NoteHit: {
         Note* n = notes::find(h.id);
         if (!n) return;
@@ -198,13 +212,16 @@ void FindScene::drawTop(Gfx& g)
         return;
     }
     // Counts per kind, then the selected result in full.
-    int counts[4] = {};
+    int counts[kKinds] = {};
     for (const Hit& h : hits_) counts[h.kind]++;
     float x = 30;
-    for (int k = 0; k < 4; k++) {
+    for (int k = 0; k < kKinds; k++) {
+        // Countdowns and habits only when they match; then, to fit, no empty kinds at all.
+        if (!counts[k] && (k >= 4 || counts[4] || counts[5])) continue;
         char buf[24];
         snprintf(buf, sizeof buf, "%d %s%s", counts[k], kindName(k), counts[k] == 1 ? "" : "s");
         const float w = g.textWidth(buf, 0.42f) + 16;
+        if (x + w > 372) break;
         g.roundRect(x, 40, w, 20, 10, fade(colorFor(k), counts[k] ? 0.22f : 0.08f));
         g.text(buf, x + 8, 42, 0.42f, counts[k] ? kInk : kInkSoft);
         x += w + 6;

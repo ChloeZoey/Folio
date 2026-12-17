@@ -6,6 +6,8 @@
 #include "apps/CalendarScene.hpp"
 #include "apps/ClockScene.hpp"
 #include "apps/ContactsScene.hpp"
+#include "apps/CountdownsScene.hpp"
+#include "apps/HabitsScene.hpp"
 #include "apps/NotesScene.hpp"
 #include "apps/SettingsScene.hpp"
 #include "apps/StopwatchScene.hpp"
@@ -46,6 +48,12 @@ const AppInfo kApps[] = {
     {"Settings", "Themes, clock format, and the password lock.",
      IconId::Settings, hex(0xB9C4CF), hex(0x7F8C99), 6,
      {"PIN or pattern lock", "Light / dark themes", "12 / 24-hour clock", nullptr}},
+    {"Countdowns", "Days until the next big thing, or since the last one.",
+     IconId::Countdowns, hex(0xF68DC4), hex(0xD1418F), 7,
+     {"Days until / days since", "Yearly birthdays, anniversaries", "Big 3D countdown on top", nullptr}},
+    {"Habits", "A daily habit tracker with streaks and a month heat map.",
+     IconId::Habits, hex(0x9AA8FF), hex(0x4A5BD8), 7,
+     {"Daily or N times a week", "Streaks and best streaks", "Month heat map", "Log yesterday too"}},
 };
 
 } // namespace
@@ -75,6 +83,8 @@ std::unique_ptr<Scene> create(int index)
     case IconId::Notes: return std::make_unique<NotesScene>();
     case IconId::Calendar: return std::make_unique<CalendarScene>();
     case IconId::Settings: return std::make_unique<SettingsScene>();
+    case IconId::Countdowns: return std::make_unique<CountdownsScene>();
+    case IconId::Habits: return std::make_unique<HabitsScene>();
     default:
         return std::make_unique<PlaceholderScene>(info);
     }

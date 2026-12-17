@@ -10,5 +10,7 @@ $CXX -Isource tests/calc_test.cpp source/apps/CalcEngine.cpp -o "$out/calc_test"
 # tests/stubs comes first so core/Clock.hpp resolves to the host stub.
 $CXX -Itests/stubs -Isource tests/date_test.cpp source/core/Date.cpp -o "$out/date_test"
 "$out/date_test"
+$CXX -Itests/stubs -Isource tests/tracker_test.cpp source/apps/TrackerMath.cpp source/core/Date.cpp -o "$out/tracker_test"
+"$out/tracker_test"
 $CXX -O2 -Isource tests/handwriting_test.cpp source/hw/Handwriting.cpp -o "$out/handwriting_test"
 "$out/handwriting_test"

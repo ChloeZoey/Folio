@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 
+#include "apps/TrackerMath.hpp"
 #include "core/Date.hpp"
 #include "core/Json.hpp"
 #include "core/PrivateStore.hpp"
@@ -558,6 +559,126 @@ const char* repeatName(int r)
 
 } // namespace events
 
+// ============================================================= countdowns
+namespace {
+std::vector<Countdown> g_countdowns;
+bool g_countdownsLoaded = false;
+bool g_countdownsBlocked = false;
+
+void loadCountdowns()
+{
+    g_countdownsLoaded = true;
+    json::Ref root = loadArray("countdowns.json", g_countdownsBlocked);
+    if (!root) return;
+    size_t i;
+    json_t* v;
+    json_array_foreach(root.get(), i, v) {
+        Countdown c;
+        c.id = (int)json::integer(v, "id");
+        c.title = json::str(v, "title");
+        c.date = (int)json::integer(v, "date");
+        c.hasTime = json::boolean(v, "hasTime");
+        c.time = std::clamp((int)json::integer(v, "time", 9 * 60), 0, 24 * 60 - 1);
+        c.yearly = json::boolean(v, "yearly");
+        c.color = (int)json::integer(v, "color");
+        if (c.date) g_countdowns.push_back(c);
+    }
+}
+
+// ----------------------------------------------------------------- habits
+std::vector<Habit> g_habits;
+bool g_habitsLoaded = false;
+bool g_habitsBlocked = false;
+
+void loadHabits()
+{
+    g_habitsLoaded = true;
+    json::Ref root = loadArray("habits.json", g_habitsBlocked);
+    if (!root) return;
+    size_t i;
+    json_t* v;
+    json_array_foreach(root.get(), i, v) {
+        Habit h;
+        h.id = (int)json::integer(v, "id");
+        h.name = json::str(v, "name");
+        h.color = (int)json::integer(v, "color");
+        h.perWeek = std::clamp((int)json::integer(v, "perWeek"), 0, 6);
+        h.created = (int)json::integer(v, "created");
+        h.days = tracker::unpackDays(json::str(v, "days"));
+        g_habits.push_back(std::move(h));
+    }
+}
+} // namespace
+
+namespace countdowns {
+
+std::vector<Countdown>& all()
+{
+    if (!g_countdownsLoaded) loadCountdowns();
+    return g_countdowns;
+}
+
+void save()
+{
+    json::Ref root(json_array());
+    for (const Countdown& c : all()) {
+        json_t* o = json_object();
+        json::set(o, "id", c.id);
+        json::set(o, "title", c.title);
+        json::set(o, "date", c.date);
+        json::set(o, "hasTime", c.hasTime);
+        json::set(o, "time", c.time);
+        json::set(o, "yearly", c.yearly);
+        json::set(o, "color", c.color);
+        json_array_append_new(root.get(), o);
+    }
+    saveArray("countdowns.json", root.get(), g_countdownsBlocked);
+}
+
+int newId() { return nextId(all()); }
+
+Countdown* find(int id)
+{
+    for (Countdown& c : all()) if (c.id == id) return &c;
+    return nullptr;
+}
+
+} // namespace countdowns
+
+namespace habits {
+
+std::vector<Habit>& all()
+{
+    if (!g_habitsLoaded) loadHabits();
+    return g_habits;
+}
+
+void save()
+{
+    json::Ref root(json_array());
+    for (const Habit& h : all()) {
+        json_t* o = json_object();
+        json::set(o, "id", h.id);
+        json::set(o, "name", h.name);
+        json::set(o, "color", h.color);
+        json::set(o, "perWeek", h.perWeek);
+        json::set(o, "created", h.created);
+        json::set(o, "days", tracker::packDays(h.days));
+        json_array_append_new(root.get(), o);
+    }
+    saveArray("habits.json", root.get(), g_habitsBlocked);
+}
+
+int newId() { return nextId(all()); }
+
+Habit* find(int id)
+{
+    for (Habit& h : all()) if (h.id == id) return &h;
+    return nullptr;
+}
+
+} // namespace habits
+
 // ============================================================ datastores
 namespace datastores {
 
@@ -569,7 +690,7 @@ bool rekey(void (*switchKeys)(void* ctx, const Progress& progress), void* ctx, c
     const Progress reading = progress.part(0.0f, 0.3f), writing = progress.part(0.7f, 1.0f);
     int scribbles = 0;
     for (const Note& n : notes::all()) scribbles += n.scribble ? 1 : 0;
-    const int files = 4 + scribbles + 1;
+    const int files = 6 + scribbles + 1;
     int done = 1;
     reading.step(done, files);
     todos::all();
@@ -578,7 +699,13 @@ bool rekey(void (*switchKeys)(void* ctx, const Progress& progress), void* ctx, c
     reading.step(++done, files);
     events::all();
     reading.step(++done, files);
-    if (g_tasksBlocked || g_contactsBlocked || g_notesBlocked || g_eventsBlocked) return false;
+    countdowns::all();
+    reading.step(++done, files);
+    habits::all();
+    reading.step(++done, files);
+    if (g_tasksBlocked || g_contactsBlocked || g_notesBlocked || g_eventsBlocked || g_countdownsBlocked ||
+        g_habitsBlocked)
+        return false;
 
     std::vector<std::pair<std::string, std::string>> blobs;
     for (const Note& n : notes::all()) {
@@ -600,7 +727,7 @@ bool rekey(void (*switchKeys)(void* ctx, const Progress& progress), void* ctx, c
 
     switchKeys(ctx, progress.part(0.3f, 0.7f));
 
-    const int writes = 4 + (int)blobs.size();
+    const int writes = 6 + (int)blobs.size();
     todos::save();
     writing.step(1, writes);
     contacts::save();
@@ -609,10 +736,14 @@ bool rekey(void (*switchKeys)(void* ctx, const Progress& progress), void* ctx, c
     writing.step(3, writes);
     events::save();
     writing.step(4, writes);
+    countdowns::save();
+    writing.step(5, writes);
+    habits::save();
+    writing.step(6, writes);
     bool ok = true;
     for (size_t i = 0; i < blobs.size(); i++) {
         ok = secure::write(blobs[i].first, blobs[i].second) && ok;
-        writing.step(5 + (int)i, writes);
+        writing.step(7 + (int)i, writes);
     }
     return ok;
 }

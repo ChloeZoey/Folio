@@ -18,7 +18,7 @@ public:
     void onResume(App& app) override { (void)app; search(); }
 
 private:
-    enum Kind { TaskHit, ContactHit, NoteHit, EventHit };
+    enum Kind { TaskHit, ContactHit, NoteHit, EventHit, CountdownHit, HabitHit, kKinds };
     struct Hit { Kind kind; int id; std::string title; std::string snippet; };
 
     void ask(App& app);
