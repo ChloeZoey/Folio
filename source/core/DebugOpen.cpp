@@ -8,9 +8,11 @@
 #include "apps/AppRegistry.hpp"
 #include "apps/DataStores.hpp"
 #include "apps/SettingsScene.hpp"
+#include "apps/FindScene.hpp"
 #include "apps/ScribbleScene.hpp"
 #include "scenes/LockScene.hpp"
 #include "core/Crypto.hpp"
+#include "core/Backup.hpp"
 #include "core/PrivateStore.hpp"
 #include "core/Settings.hpp"
 #include "core/Storage.hpp"
@@ -164,6 +166,25 @@ void debugAutoOpen(App& app)
     }
     if (strcmp(base, "selftest") == 0) {
         app.push(std::make_unique<DialogScene>("Crypto self-test", cryptoSelfTest(), "OK", "Close", nullptr, false));
+        return;
+    }
+    if (strcmp(base, "backuptest") == 0) {
+        std::string before;
+        storage::readText(storage::path("todos.json"), before);
+        int made = 0, restored = 0;
+        const std::string name = backup::create(&made);
+        const bool ok = !name.empty() && backup::restore(name, &restored);
+        std::string after;
+        storage::readText(storage::path("todos.json"), after);
+        char msg[200];
+        snprintf(msg, sizeof msg, "made %s (%d files)\nrestore %s (%d files)\nbackups listed: %d\ntodos.json identical: %s",
+                 name.c_str(), made, ok ? "ok" : "FAILED", restored, (int)backup::list().size(),
+                 before == after ? "yes" : "NO");
+        app.push(std::make_unique<DialogScene>("Backup test", msg, "OK", "Close", nullptr, false));
+        return;
+    }
+    if (strcmp(base, "find") == 0) {
+        app.push(std::make_unique<FindScene>());
         return;
     }
     if (strcmp(base, "scribble") == 0) {

@@ -6,6 +6,7 @@
 #include <memory>
 
 #include "apps/AppRegistry.hpp"
+#include "apps/FindScene.hpp"
 #include "core/App.hpp"
 #include "core/Clock.hpp"
 #include "core/Lock.hpp"
@@ -82,7 +83,7 @@ void LauncherScene::update(App& app, const Input& in, float dt)
 
     if (in.pressed(KEY_A)) open(app, selected_);
     if (in.pressed(KEY_START)) app.quit();
-    if (in.pressed(KEY_Y)) app.toast("Find arrives in Phase 7");
+    if (in.pressed(KEY_Y)) { sound::play(Sfx::Open); app.push(std::make_unique<FindScene>()); }
     if (in.pressed(KEY_SELECT)) lockOrExplain(app);
 
     // Touch: highlight on press, open on a clean tap.
@@ -93,7 +94,7 @@ void LauncherScene::update(App& app, const Input& in, float dt)
     if (in.tap) {
         int hit = cellAt(in.x, in.y);
         if (hit >= 0 && hit == cellAt(in.startX, in.startY)) open(app, hit);
-        if (in.tappedIn(kFindX, kDockY, kDockBtnW, kDockBtnH)) app.toast("Find arrives in Phase 7");
+        if (in.tappedIn(kFindX, kDockY, kDockBtnW, kDockBtnH)) { sound::play(Sfx::Open); app.push(std::make_unique<FindScene>()); }
         if (in.tappedIn(kLockX, kDockY, kDockBtnW, kDockBtnH)) lockOrExplain(app);
     }
 

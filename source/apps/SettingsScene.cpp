@@ -9,6 +9,7 @@
 #include "apps/DataStores.hpp"
 #include "apps/ZonePickerScene.hpp"
 #include "core/App.hpp"
+#include "core/Backup.hpp"
 #include "core/Lock.hpp"
 #include "core/Settings.hpp"
 #include "core/Sound.hpp"
@@ -25,7 +26,7 @@ using namespace theme;
 
 namespace {
 const u32 kAccentSet = hex(0x5E6E86);
-enum Row { Clock24, Sounds, Appearance, Zone, LockRow, LockAfter, AdvancedRow, About, kRows };
+enum Row { Clock24, Sounds, Appearance, Zone, LockRow, LockAfter, BackupRow, AdvancedRow, About, kRows };
 const int kLockAfterChoices[] = {0, 1, 5, 15, 60};
 
 const char* lockName()
@@ -85,6 +86,39 @@ SettingsScene::SettingsScene()
     list_.setCount(kRows);
 }
 
+void SettingsScene::backupMenu(App& app)
+{
+    app.push(std::make_unique<ActionSheetScene>("Backup & restore",
+        std::vector<std::string>{"Back up now", "Restore a backup..."}, [](App& a, int c) {
+            if (c == 0) {
+                int n = 0;
+                std::string name = backup::create(&n);
+                char msg[64];
+                snprintf(msg, sizeof msg, name.empty() ? "Backup failed" : "Backed up %d files", n);
+                if (!name.empty()) sound::play(Sfx::Success);
+                a.toast(msg);
+            } else if (c == 1) {
+                std::vector<std::string> names = backup::list();
+                if (names.empty()) { a.toast("No backups yet"); return; }
+                if (names.size() > 6) names.resize(6);
+                std::vector<std::string> labels;
+                for (const auto& n : names) labels.push_back(backup::describe(n));
+                a.push(std::make_unique<ActionSheetScene>("Restore which backup?", labels, [names](App& a2, int k) {
+                    if (k < 0) return;
+                    const std::string name = names[k];
+                    a2.push(std::make_unique<DialogScene>("Restore this backup?",
+                        "Your current data is replaced with the copy from " + backup::describe(name) +
+                        ". It's backed up first. PocketOS then closes; open it again to finish.",
+                        "Restore", "Cancel", [name](App& a3, bool ok) {
+                            if (!ok) return;
+                            if (backup::restore(name)) a3.quit();
+                            else a3.toast("Restore failed. Your data was backed up first.");
+                        }, true));
+                }));
+            }
+        }));
+}
+
 void SettingsScene::lockMenu(App& app)
 {
     if (!lock::enabled()) {
@@ -128,6 +162,7 @@ void SettingsScene::activate(App& app, int row)
         sound::play(Sfx::Toggle);
         break;
     }
+    case BackupRow: backupMenu(app); break;
     case AdvancedRow: sound::play(Sfx::Open); app.push(std::make_unique<AdvancedScene>()); break;
     default: break;
     }
@@ -153,6 +188,9 @@ void SettingsScene::drawTop(Gfx& g)
         {"Your time zone", "The console clock doesn't know its time zone. Set it so the World clock can show other cities correctly."},
         {"Password lock", "Ask for a PIN or pattern when PocketOS starts, when you press Lock (or SELECT on the home screen), and after sleep."},
         {"Lock after sleep", "How long the console can sleep (or sit in the HOME menu) before PocketOS locks again."},
+        {"Backup & restore", "Copies everything (settings, alarms, tasks, contacts, notes, scribbles, events) "
+                             "to a dated folder in sdmc:/3ds/PocketOS/backups. Restoring brings a copy back; "
+                             "your current data is backed up first, just in case."},
         {"Advanced", "Optional data encryption. Most people don't need it."},
         {"About PocketOS", ""},
     };
@@ -186,7 +224,7 @@ void SettingsScene::drawBottom(Gfx& g)
     const int pressed = list_.pressedRow();
     list_.draw(g, [&](Gfx& g, int i, float x, float y, float w, float h, bool sel) {
         static const char* const kLabels[kRows] = {"24-hour clock", "Sounds", "Appearance", "Your time zone", "Password lock",
-                                                   "Lock after sleep", "Advanced", "About PocketOS"};
+                                                   "Lock after sleep", "Backup & restore", "Advanced", "About PocketOS"};
         g.roundRect(x + 2, y + 2, w - 10, h - 4, 9,
                     sel ? ui(hex(0xFFFFFF, 0xF0)) : (i == pressed ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0x90))));
         g.text(kLabels[i], x + 14, y + (h - g.lineHeight(0.52f)) * 0.5f, 0.52f, kInk);
@@ -205,6 +243,12 @@ void SettingsScene::drawBottom(Gfx& g)
             g.text(lockAfterName(s.lockAfterMinutes).c_str(), x + w - 18, vy, 0.46f,
                    lock::enabled() ? kInkSoft : fade(kInkSoft, 0.5f), Align::Right);
             break;
+        case BackupRow: {
+            const auto all = backup::list();
+            g.text(all.empty() ? "None yet" : (std::to_string(all.size()) + " saved").c_str(), x + w - 18, vy, 0.46f,
+                   kInkSoft, Align::Right);
+            break;
+        }
         case AdvancedRow: g.text(">", x + w - 18, vy, 0.46f, kInkSoft, Align::Right); break;
         default: break;
         }

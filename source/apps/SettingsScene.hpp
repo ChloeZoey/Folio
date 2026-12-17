@@ -16,6 +16,7 @@ public:
 private:
     void activate(App& app, int row);
     void lockMenu(App& app);
+    void backupMenu(App& app);
     ListView list_;
 };
 
