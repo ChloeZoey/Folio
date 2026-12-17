@@ -12,8 +12,8 @@ if ! podman image exists "$IMAGE"; then
 fi
 
 if [[ "${1:-}" == "shell" ]]; then
-  exec podman run --rm -it -v "$PWD":/project:Z -w /project "$IMAGE" bash
+  exec podman run --rm -it -v "$PWD":/project:z -w /project "$IMAGE" bash
 fi
 
-exec podman run --rm -v "$PWD":/project:Z -w /project "$IMAGE" \
+exec podman run --rm -v "$PWD":/project:z -w /project "$IMAGE" \
   make -j"$(nproc)" "$@"

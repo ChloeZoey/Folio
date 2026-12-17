@@ -14,6 +14,9 @@ public:
 private:
     void open(App& app, int index);
     int cellAt(int x, int y) const;
+    int pageCount() const;
+    void goToPage(int page, bool keepSlot);
+
 
     int selected_ = 0;
     bool exitHeld_ = false;
@@ -21,4 +24,7 @@ private:
     bool findHeld_ = false;
     bool lockHeld_ = false;
     float t_ = 0.0f;
+    int page_ = 0;            // page the grid rests on
+    float scroll_ = 0.0f;     // drawn offset in pixels (animates toward page_ * width)
+    bool swiping_ = false;    // the current drag started on the grid and is paging
 };
