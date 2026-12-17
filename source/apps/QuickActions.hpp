@@ -23,6 +23,7 @@ enum class Id {
     NewCountdown, NewHabit, RecordMemo,            // Countdowns, Habits, Voice
     LevelSurface, LevelEdge, LevelAngle,           // Level
     Appearance, LockNow, Advanced,                 // Settings
+    NewList, RecentList,                           // Lists
 };
 
 struct Action {
