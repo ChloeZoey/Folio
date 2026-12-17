@@ -78,13 +78,13 @@ void TextEditScene::finish(App& app, bool save)
         if (onClose_) onClose_(app, false, text_);
         return;
     }
-    // Saving learns your words and handwriting and writes them out with the
-    // text itself; on a big learned set that takes a moment, so it runs
+    // Saving teaches the input method your words and writes its learned set
+    // (handwriting.json); with a big set that takes a moment, so it runs
     // behind the "Saving" popup (shown only if it's slow) instead of freezing.
-    app.runBusy("Saving", [&](const Progress&) {
-        im_->finished(text_, true);
-        if (onClose_) onClose_(app, true, text_);
-    });
+    // Only that runs on the worker: the popup keeps drawing the scenes, so
+    // the callback, which changes app data and the scene stack, runs here after.
+    app.runBusy("Saving", [this](const Progress&) { im_->finished(text_, true); });
+    if (onClose_) onClose_(app, true, text_);
 }
 
 void TextEditScene::moveVertical(const Gfx& g, int dir)
