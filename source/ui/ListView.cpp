@@ -49,6 +49,7 @@ int ListView::rowAt(float px, float py) const
 int ListView::update(const Input& in, float dt, int flags, bool aActivates)
 {
     int activated = -1;
+    longPressed_ = -1;
 
     if (flags & kDpad && count_ > 0) {
         if (in.repeated(KEY_UP) && selected_ > 0) setSelected(selected_ - 1);
@@ -74,10 +75,22 @@ int ListView::update(const Input& in, float dt, int flags, bool aActivates)
             }
             lastTouchY_ = in.y;
         }
+        if (in.longPress && in.startedIn(x_, y_, w_, h_)) {
+            const int row = rowAt(in.x, in.y);
+            if (row >= 0) { selected_ = row; longPressed_ = row; }
+            pressed_ = -1;
+            lastTapRow_ = -1;
+        }
         if (in.touchUp) {
             if (in.tap && in.startedIn(x_, y_, w_, h_)) {
                 int row = rowAt(in.x, in.y);
-                if (row >= 0) { selected_ = row; activated = row; }
+                if (row >= 0 && !selectFirst_) { selected_ = row; activated = row; }
+                else if (row >= 0) {
+                    const u64 now = osGetTime();
+                    if (row == lastTapRow_ && now - lastTapMs_ < 450) { activated = row; lastTapRow_ = -1; }
+                    else { lastTapRow_ = row; lastTapMs_ = now; }
+                    selected_ = row;
+                }
             }
             dragging_ = false;
             pressed_ = -1;

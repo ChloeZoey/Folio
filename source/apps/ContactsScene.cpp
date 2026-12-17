@@ -96,6 +96,7 @@ ContactsScene::ContactsScene()
 {
     list_.setBounds(kListX, kListY, kListW, kListH);
     list_.setRowHeight(38);
+    list_.setSelectFirst(true);
     refresh();
 }
 
@@ -119,6 +120,48 @@ int ContactsScene::selectedIndex() const
 {
     if (rows_.empty()) return -1;
     return rows_[std::min(list_.selected(), (int)rows_.size() - 1)];
+}
+
+void ContactsScene::menu(App& app)
+{
+    // The selected contact's actions, then sharing.
+    const int sel = selectedIndex();
+    const int id = sel >= 0 ? contacts::all()[sel].id : -1;
+    std::vector<std::string> opts;
+    if (id >= 0) { opts.push_back("Edit"); opts.push_back("!Delete"); }
+    opts.push_back("Export all to contacts.vcf");
+    opts.push_back("Import from contacts.vcf");
+    const int base = id >= 0 ? 2 : 0;
+    sound::play(Sfx::Open);
+    app.push(std::make_unique<ActionSheetScene>(id >= 0 ? contacts::all()[sel].displayName() : "Contacts", opts,
+        [this, id, base](App& a, int choice) {
+            if (choice < 0) return;
+            if (choice == 0 && base) { a.push(std::make_unique<ContactEditScene>(id, false)); return; }
+            if (choice == 1 && base) {
+                Contact* c = contacts::find(id);
+                if (!c) return;
+                a.push(std::make_unique<DialogScene>("Delete contact?", c->displayName() + " will be removed.",
+                    "Delete", "Cancel", [this, id](App&, bool ok) {
+                        if (!ok) return;
+                        auto& v = contacts::all();
+                        v.erase(std::remove_if(v.begin(), v.end(), [id](const Contact& x) { return x.id == id; }), v.end());
+                        contacts::save();
+                        refresh();
+                    }, true));
+                return;
+            }
+            int n = 0;
+            char msg[80];
+            if (choice - base == 0) {
+                bool ok = contacts::exportVcf(&n);
+                snprintf(msg, sizeof msg, ok ? "Exported %d contacts" : "Export failed", n);
+            } else {
+                bool ok = contacts::importVcf(&n);
+                snprintf(msg, sizeof msg, ok ? "Imported %d new contacts" : "No contacts.vcf found", n);
+                refresh();
+            }
+            a.toast(msg);
+        }));
 }
 
 void ContactsScene::update(App& app, const Input& in, float dt)
@@ -164,23 +207,8 @@ void ContactsScene::update(App& app, const Input& in, float dt)
         app.push(std::make_unique<ContactEditScene>(c.id, true));
         return;
     }
-    if (in.pressed(KEY_Y)) {
-        app.push(std::make_unique<ActionSheetScene>("Share contacts",
-            std::vector<std::string>{"Export all to contacts.vcf", "Import from contacts.vcf"},
-            [this](App& a, int choice) {
-                int n = 0;
-                char msg[80];
-                if (choice == 0) {
-                    bool ok = contacts::exportVcf(&n);
-                    snprintf(msg, sizeof msg, ok ? "Exported %d contacts" : "Export failed", n);
-                    a.toast(msg);
-                } else if (choice == 1) {
-                    bool ok = contacts::importVcf(&n);
-                    snprintf(msg, sizeof msg, ok ? "Imported %d new contacts" : "No contacts.vcf found", n);
-                    a.toast(msg);
-                    refresh();
-                }
-            }));
+    if (list_.longPressed() >= 0 || in.pressed(KEY_Y)) {
+        menu(app);
         return;
     }
     if (in.pressed(KEY_B)) {
@@ -206,7 +234,7 @@ void ContactsScene::drawTop(Gfx& g)
         return;
     }
     const Contact& c = contacts::all()[sel];
-    g.setDepth(depth::kHero * 0.6f);
+    g.setDepth((depth::kContent + depth::kHero) * 0.5f);
     drawAvatar(g, c, 62, 76, 32);
     g.setDepth(depth::kContent);
     g.text(c.displayName().c_str(), 108, 46, 0.85f, kInk);
@@ -358,7 +386,7 @@ void ContactEditScene::drawTop(Gfx& g)
 {
     const Contact* c = contacts::find(id_);
     if (!c) return;
-    g.setDepth(depth::kHero * 0.6f);
+    g.setDepth((depth::kContent + depth::kHero) * 0.5f);
     drawAvatar(g, *c, 200, 80, 40);
     g.setDepth(depth::kContent);
     g.text(c->displayName().c_str(), 200, 130, 0.85f, kInk, Align::Center);

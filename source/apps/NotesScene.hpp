@@ -4,6 +4,7 @@
 
 #include <vector>
 
+#include "apps/ScribbleScene.hpp"
 #include "core/Scene.hpp"
 #include "ui/ListView.hpp"
 
@@ -14,7 +15,7 @@ public:
     void drawTop(Gfx& g) override;
     void drawBottom(Gfx& g) override;
     const char* title() const override { return "Notes"; }
-    void onResume(App& app) override { (void)app; refresh(); }
+    void onResume(App& app) override { (void)app; previewId_ = -1; refresh(); }
 
 private:
     void refresh();
@@ -28,4 +29,7 @@ private:
     std::vector<int> rows_;
     ListView list_;
     int held_ = -1;
+    // Selected scribble, for the top-screen preview.
+    int previewId_ = -1;
+    std::vector<ScribbleScene::Stroke> preview_;
 };

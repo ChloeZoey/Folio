@@ -7,6 +7,7 @@
 
 #include "apps/DataStores.hpp"
 #include "apps/ScribbleScene.hpp"
+#include "core/PrivateStore.hpp"
 #include "core/Storage.hpp"
 #include "core/App.hpp"
 #include "core/Clock.hpp"
@@ -49,6 +50,7 @@ NotesScene::NotesScene()
 {
     list_.setBounds(6, kListY, 308, kListH);
     list_.setRowHeight(40);
+    list_.setSelectFirst(true);
     refresh();
 }
 
@@ -182,6 +184,10 @@ void NotesScene::update(App& app, const Input& in, float dt)
         open(app, notes::all()[rows_[picked]].id);
         return;
     }
+    if (list_.longPressed() >= 0 && list_.longPressed() < (int)rows_.size()) {
+        options(app, notes::all()[rows_[list_.longPressed()]].id);
+        return;
+    }
     held_ = in.holdingIn(kNewX, kBtnY, kNewW, kBtnH) ? 0 : in.holdingIn(kScribX, kBtnY, kScribW, kBtnH) ? 1 : -1;
     if (in.pressed(KEY_X) || in.tappedIn(kNewX, kBtnY, kNewW, kBtnH)) newTextNote(app);
     else if (in.tappedIn(kScribX, kBtnY, kScribW, kBtnH)) newScribble(app);
@@ -212,6 +218,40 @@ void NotesScene::drawTop(Gfx& g)
     std::string meta = notes::categories()[n.category] + "  ·  " + when(n.modified);
     if (n.pinned) meta = "Pinned  ·  " + meta;
     g.text(meta.c_str(), 62, 60, 0.4f, kInkSoft);
+    if (n.scribble) {
+        if (previewId_ != n.id) {
+            previewId_ = n.id;
+            preview_.clear();
+            std::string data;
+            if (secure::read(datastores::scribbleFile(n.id), data) == secure::Read::Ok) ScribbleScene::decode(data, preview_);
+        }
+        // The 320x200 canvas at 3/4 size, thinned out so a dense page stays
+        // within the per-frame draw budget.
+        constexpr float k = 0.75f, ox = 80, oy = 76;
+        size_t total = 0;
+        for (const auto& st : preview_) total += st.pts.size();
+        const size_t step = std::max<size_t>(1, total / 1200 + 1);
+        g.roundRect(ox - 1, oy - 1, 320 * k + 2, 200 * k + 2, 4, hex(0xE0B040, 0x40));
+        g.rect(ox, oy, 320 * k, 200 * k, ui(hex(0xFFFDF4)));
+        g.clip(ox, oy, 320 * k, 200 * k);
+        for (const auto& st : preview_) {
+            if (st.pts.empty()) continue;
+            const u32 c = st.color;
+            const float w = std::max(1.2f, st.width * k);
+            if (st.pts.size() == 1) { g.circle(ox + st.pts[0].x * k, oy + st.pts[0].y * k, w * 0.5f, c); continue; }
+            size_t prev = 0;
+            for (size_t i = step; ; i += step) {
+                if (i >= st.pts.size()) i = st.pts.size() - 1;
+                g.line(ox + st.pts[prev].x * k, oy + st.pts[prev].y * k, ox + st.pts[i].x * k, oy + st.pts[i].y * k, w, c);
+                if (w > 2) g.circle(ox + st.pts[i].x * k, oy + st.pts[i].y * k, w * 0.5f, c);
+                prev = i;
+                if (i == st.pts.size() - 1) break;
+            }
+        }
+        g.unclip();
+        if (preview_.empty()) g.text("Empty scribble", 200, 140, 0.45f, kInkSoft, Align::Center);
+        return;
+    }
     g.clip(56, 76, 320, 150);
     size_t nl = n.body.find('\n');
     if (nl != std::string::npos) g.textWrapped(n.body.substr(nl + 1).c_str(), 62, 78, 0.52f, kInk, 304);

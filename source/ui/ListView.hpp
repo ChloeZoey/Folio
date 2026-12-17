@@ -1,6 +1,8 @@
 #pragma once
 // Vertically scrolling list with fixed-height rows.
-//  - Touch: drag to scroll with momentum, tap to pick a row.
+//  - Touch: drag to scroll with momentum, tap to pick a row. With
+//    setSelectFirst(true), a tap only selects (the top screen shows details)
+//    and a double tap picks; a long press is reported by longPressed().
 //  - D-pad / Circle Pad: move the selection; the view follows smoothly.
 // Works on either screen (touch is ignored for lists on the top screen).
 
@@ -23,6 +25,8 @@ public:
     int selected() const { return selected_; }
     void setSelected(int index, bool scrollTo = true);
 
+    void setSelectFirst(bool on) { selectFirst_ = on; }
+
     // Returns the index of a row tapped this frame (or chosen with A), else -1.
     int update(const Input& in, float dt, int flags = kBoth, bool aActivates = true);
 
@@ -33,6 +37,8 @@ public:
     int rowAt(float px, float py) const;
     bool dragging() const { return dragging_; }
     int pressedRow() const { return pressed_; }
+    // Row long-pressed this frame (it is also selected), else -1.
+    int longPressed() const { return longPressed_; }
 
 private:
     float maxScroll() const;
@@ -47,4 +53,8 @@ private:
     bool dragging_ = false;
     int lastTouchY_ = 0;
     int pressed_ = -1;
+    bool selectFirst_ = false;
+    int longPressed_ = -1;
+    int lastTapRow_ = -1;
+    unsigned long long lastTapMs_ = 0;
 };

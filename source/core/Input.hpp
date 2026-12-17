@@ -12,11 +12,16 @@ struct Input {
     bool touching = false;
     bool touchDown = false;   // stylus touched this frame
     bool touchUp = false;     // stylus lifted this frame
-    bool tap = false;         // lifted this frame without having dragged
+    bool tap = false;         // lifted this frame without having dragged (or long-pressed)
+    bool longPress = false;   // held still for kLongPressMs: true for that one frame
+    bool longPressed = false; // the current/last touch was a long press
     bool dragged = false;     // moved past the tap threshold since touchDown
 
     int x = 0, y = 0;             // current touch point (last known after lift)
     int startX = 0, startY = 0;   // where the current/last touch began
+
+    static constexpr u64 kLongPressMs = 500;
+    u64 touchStartMs = 0;
 
     void scan();
 

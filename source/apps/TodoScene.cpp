@@ -9,6 +9,7 @@
 #include "core/App.hpp"
 #include "core/Date.hpp"
 #include "core/Sound.hpp"
+#include "scenes/ActionSheetScene.hpp"
 #include "scenes/DatePickerScene.hpp"
 #include "scenes/DialogScene.hpp"
 #include "scenes/TextEditScene.hpp"
@@ -64,6 +65,7 @@ TodoScene::TodoScene()
 {
     list_.setBounds(6, kListY, 308, kListH);
     list_.setRowHeight(kRowH);
+    list_.setSelectFirst(true);
     refresh();
 }
 
@@ -110,6 +112,33 @@ void TodoScene::quickAdd(App& app)
         }));
 }
 
+void TodoScene::taskMenu(App& app, int taskIndex)
+{
+    const Task& t = todos::all()[taskIndex];
+    const int id = t.id;
+    sound::play(Sfx::Open);
+    app.push(std::make_unique<ActionSheetScene>(t.title,
+        std::vector<std::string>{t.done ? "Mark not done" : "Mark done", "Edit", "!Delete"},
+        [this, id](App& a, int choice) {
+            int idx = -1;
+            auto& v = todos::all();
+            for (int i = 0; i < (int)v.size(); i++) if (v[i].id == id) idx = i;
+            if (idx < 0 || choice < 0) return;
+            if (choice == 0) toggle(idx);
+            else if (choice == 1) a.push(std::make_unique<TaskEditScene>(id));
+            else {
+                a.push(std::make_unique<DialogScene>("Delete task?", "\"" + v[idx].title + "\" will be removed.",
+                    "Delete", "Cancel", [this, id](App&, bool ok) {
+                        if (!ok) return;
+                        auto& w = todos::all();
+                        w.erase(std::remove_if(w.begin(), w.end(), [id](const Task& x) { return x.id == id; }), w.end());
+                        todos::save();
+                        refresh();
+                    }, true));
+            }
+        }));
+}
+
 void TodoScene::update(App& app, const Input& in, float dt)
 {
     if (flash_ > 0) flash_ -= dt;
@@ -132,8 +161,12 @@ void TodoScene::update(App& app, const Input& in, float dt)
         toggle(rows_[checkRow]);
         return;
     }
+    if (list_.longPressed() >= 0 && list_.longPressed() < (int)rows_.size()) {
+        taskMenu(app, rows_[list_.longPressed()]);
+        return;
+    }
     if (in.pressed(KEY_Y) && selectedTask() >= 0) {
-        toggle(selectedTask());
+        taskMenu(app, selectedTask());
         return;
     }
     if (picked >= 0 && picked < (int)rows_.size()) {

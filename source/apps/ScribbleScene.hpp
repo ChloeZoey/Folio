@@ -25,6 +25,7 @@ public:
     struct Stroke { uint32_t color; uint8_t width; std::vector<Pt> pts; };
 
     void debugSeed();   // sample strokes for screenshots
+    const std::vector<Stroke>& strokes() const { return strokes_; }
 
     static std::string encode(const std::vector<Stroke>& strokes);
     static bool decode(const std::string& data, std::vector<Stroke>& strokes);

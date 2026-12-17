@@ -19,6 +19,7 @@ public:
 private:
     void refresh();
     void quickAdd(App& app);
+    void taskMenu(App& app, int taskIndex);   // Y or long press
     void toggle(int taskIndex);
     int selectedTask() const;   // index into todos::all(), or -1
 

@@ -18,6 +18,7 @@ public:
 private:
     void refresh();
     void addItem(App& app);
+    void alarmMenu(App& app, int index);   // Y or long press
     void drawAlarms(Gfx& g);
     void drawWorld(Gfx& g);
 

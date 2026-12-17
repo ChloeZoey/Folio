@@ -110,12 +110,15 @@ inline void applyTheme(int which)
 constexpr float kStatusBarH = 20.0f;
 
 // Stereo depths in pixels of eye separation at full 3D slider.
-// Positive values float out of the screen, negative sink behind it.
+// Positive values float out of the screen, negative sink behind it. The
+// frontmost layer (big clocks, the status bar) sits at the screen itself and
+// everything else recedes behind it, which is easier on the eyes than
+// popping things out.
 namespace depth {
-constexpr float kBackground = -4.0f;
-constexpr float kPanel      =  1.5f;
-constexpr float kContent    =  3.0f;
-constexpr float kHero       =  6.0f;
+constexpr float kBackground = -8.0f;
+constexpr float kPanel      = -3.0f;
+constexpr float kContent    = -1.5f;
+constexpr float kHero       =  0.0f;
 }
 
 } // namespace theme

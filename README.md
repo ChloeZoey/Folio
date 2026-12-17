@@ -108,11 +108,11 @@ letter shapes (and a proof sheet); `tools/gen_words.py` regenerates the dictiona
 
 | Input | Action |
 |---|---|
-| Stylus | Tap to open, drag lists to scroll, draw in scribbles |
+| Stylus | In lists of tasks, contacts, notes, alarms, cities and agenda items: tap to select (details on the top screen), double-tap to open, hold for the item's menu. Elsewhere tap to open. Drag lists to scroll, draw in scribbles |
 | D-Pad / Circle Pad | Move the selection |
 | A / B | Open or confirm / back |
 | X | New item (task, contact, note, event, alarm) |
-| Y | Secondary action (Find on the launcher, complete a task, options) |
+| Y | Secondary action: the selected item's menu in lists (same as holding it), Find on the launcher |
 | L / R | Switch tabs or pages |
 | SELECT | Lock (on the launcher) |
 | START | Back to the launcher; exits from the launcher |

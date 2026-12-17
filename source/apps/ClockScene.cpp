@@ -14,6 +14,7 @@
 #include "core/Clock.hpp"
 #include "core/Settings.hpp"
 #include "core/Sound.hpp"
+#include "scenes/ActionSheetScene.hpp"
 #include "scenes/DialogScene.hpp"
 #include "ui/BigClock.hpp"
 #include "ui/Gfx.hpp"
@@ -58,8 +59,10 @@ ClockScene::ClockScene()
 {
     alarmList_.setBounds(6, kListY, 308, kListH);
     alarmList_.setRowHeight(46);
+    alarmList_.setSelectFirst(true);
     cityList_.setBounds(6, kListY, 308, kListH);
     cityList_.setRowHeight(42);
+    cityList_.setSelectFirst(true);
     refresh();
 }
 
@@ -130,7 +133,6 @@ void ClockScene::update(App& app, const Input& in, float dt)
         int toggleRow = -1;
         if (in.tap && in.x > 314 - kToggleZoneW) toggleRow = alarmList_.rowAt(in.x, in.y);
         int picked = alarmList_.update(in, dt);
-        if (in.pressed(KEY_Y) && !alarms.empty()) toggleRow = alarmList_.selected();
         if (toggleRow >= 0 && toggleRow < (int)alarms.size()) {
             Alarm& a = alarms[toggleRow];
             a.enabled = !a.enabled;
@@ -140,6 +142,8 @@ void ClockScene::update(App& app, const Input& in, float dt)
         } else if (picked >= 0 && picked < (int)alarms.size()) {
             sound::play(Sfx::Open);
             app.push(std::make_unique<AlarmEditScene>(alarms[picked], false));
+        } else if ((alarmList_.longPressed() >= 0 || in.pressed(KEY_Y)) && !alarms.empty()) {
+            alarmMenu(app, alarmList_.selected());
         }
     } else {
         int picked = cityList_.update(in, dt);
@@ -148,26 +152,61 @@ void ClockScene::update(App& app, const Input& in, float dt)
             return;
         }
         auto& cities = services::worldCities();
-        if (in.pressed(KEY_Y) && cityList_.selected() < (int)cities.size()) {
-            WorldCity& c = cities[cityList_.selected()];
-            c.dst = !c.dst;
-            services::saveWorldCities();
-            sound::play(Sfx::Toggle);
-            app.toast(c.dst ? "Summer time on" : "Summer time off");
-        }
-        if (picked >= 0 && picked < (int)cities.size()) {
-            const std::string name = cities[picked].name;
-            app.push(std::make_unique<DialogScene>(
-                "Remove " + name + "?", "It will be taken off your world clocks.",
-                "Remove", "Cancel",
-                [picked](App&, bool remove) {
+        const int sel = cityList_.selected();
+        if ((picked >= 0 || cityList_.longPressed() >= 0 || in.pressed(KEY_Y)) && sel < (int)cities.size()) {
+            const std::string name = cities[sel].name;
+            sound::play(Sfx::Open);
+            app.push(std::make_unique<ActionSheetScene>(name,
+                std::vector<std::string>{cities[sel].dst ? "Summer time off" : "Summer time on", "!Remove"},
+                [sel, name](App& a, int choice) {
                     auto& list = services::worldCities();
-                    if (!remove || picked >= (int)list.size()) return;
-                    list.erase(list.begin() + picked);
-                    services::saveWorldCities();
-                }, true));
+                    if (choice < 0 || sel >= (int)list.size()) return;
+                    if (choice == 0) {
+                        WorldCity& c = list[sel];
+                        c.dst = !c.dst;
+                        services::saveWorldCities();
+                        a.toast(c.dst ? "Summer time on" : "Summer time off");
+                        return;
+                    }
+                    a.push(std::make_unique<DialogScene>(
+                        "Remove " + name + "?", "It will be taken off your world clocks.", "Remove", "Cancel",
+                        [sel](App&, bool remove) {
+                            auto& l = services::worldCities();
+                            if (!remove || sel >= (int)l.size()) return;
+                            l.erase(l.begin() + sel);
+                            services::saveWorldCities();
+                        }, true));
+                }));
         }
     }
+}
+
+void ClockScene::alarmMenu(App& app, int index)
+{
+    auto& alarms = services::alarms();
+    if (index < 0 || index >= (int)alarms.size()) return;
+    const Alarm& a = alarms[index];
+    const int id = a.id;
+    char t[16];
+    rtc::formatHM(t, sizeof t, a.hour, a.minute, settings().use24h);
+    sound::play(Sfx::Open);
+    app.push(std::make_unique<ActionSheetScene>(a.label.empty() ? std::string("Alarm ") + t : a.label,
+        std::vector<std::string>{a.enabled ? "Turn off" : "Turn on", "Edit", "!Delete"},
+        [id](App& ap, int choice) {
+            auto& list = services::alarms();
+            auto it = std::find_if(list.begin(), list.end(), [id](const Alarm& x) { return x.id == id; });
+            if (choice < 0 || it == list.end()) return;
+            if (choice == 0) {
+                it->enabled = !it->enabled;
+                it->snoozeUntil = 0;
+                services::saveAlarms();
+            } else if (choice == 1) {
+                ap.push(std::make_unique<AlarmEditScene>(*it, false));
+            } else {
+                list.erase(it);
+                services::saveAlarms();
+            }
+        }));
 }
 
 void ClockScene::drawTop(Gfx& g)
@@ -196,9 +235,25 @@ void ClockScene::drawTop(Gfx& g)
         g.setDepth(depth::kContent);
         if (i == 0) {
             drawIcon(g, IconId::Clock, x + 16, cy + 16, 18, kAccentClock, kWhite);
-            g.text("Next alarm", x + 28, cy + 8, 0.42f, kInkSoft);
+            // The selected alarm on the Alarms tab, otherwise the next one.
             s64 when = 0;
-            const Alarm* a = services::nextAlarm(nowMs, &when);
+            const Alarm* a = nullptr;
+            const auto& alarms = services::alarms();
+            const bool showSel = tab_ == 0 && !alarms.empty();
+            if (showSel) {
+                a = &alarms[std::min(alarmList_.selected(), (int)alarms.size() - 1)];
+                when = services::nextRing(*a, nowMs);
+            } else {
+                a = services::nextAlarm(nowMs, &when);
+            }
+            g.text(showSel ? (a->label.empty() ? "Alarm" : a->label.c_str()) : "Next alarm", x + 28, cy + 8, 0.42f, kInkSoft);
+            if (showSel && !when) {
+                rtc::formatHM(buf, sizeof buf, a->hour, a->minute, settings().use24h);
+                g.text(buf, x + cw * 0.5f, cy + 30, 0.75f, kInkSoft, Align::Center);
+                g.text("Off", x + cw * 0.5f, cy + 60, 0.42f, kInkSoft, Align::Center);
+                a = nullptr;
+                when = -1;
+            }
             if (a) {
                 LocalTime t = rtc::fromMs(when);
                 rtc::formatTime(buf, sizeof buf, t, settings().use24h);
@@ -207,12 +262,13 @@ void ClockScene::drawTop(Gfx& g)
                 if (mins >= 60 * 24) snprintf(buf, sizeof buf, "in %lld d", (long long)(mins / 1440));
                 else snprintf(buf, sizeof buf, "in %lld h %lld min", (long long)(mins / 60), (long long)(mins % 60));
                 g.text(buf, x + cw * 0.5f, cy + 60, 0.42f, kInkSoft, Align::Center);
-            } else {
+            } else if (when != -1) {
                 g.text("None set", x + cw * 0.5f, cy + 38, 0.55f, kInkSoft, Align::Center);
             }
         } else {
             auto& cities = services::worldCities();
             int ci = i - 1;
+            if (tab_ == 1 && !cities.empty()) ci += std::min(cityList_.selected(), (int)cities.size() - 1);
             if (!settings().homeZoneSet) {
                 if (i == 1) {
                     g.textWrapped("Set your time zone in the World tab", x + 10, cy + 20, 0.42f, kInkSoft, cw - 20);

@@ -39,6 +39,7 @@ private:
     const std::vector<DayItem>& itemsOn(int date);
     void openDay(App& app);
     void openItem(App& app, const DayItem& item);
+    void itemMenu(App& app, const DayItem& item);   // long press in the agenda
     void newEvent(App& app);
 
     void drawMonth(Gfx& g);

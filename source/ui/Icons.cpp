@@ -1,5 +1,6 @@
 #include "ui/Icons.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 #include "ui/Gfx.hpp"
@@ -11,109 +12,111 @@ constexpr float kPi = 3.14159265f;
 
 void drawIcon(Gfx& g, IconId id, float cx, float cy, float size, u32 fg, u32 bg)
 {
-    const float u = size / 40.0f;   // one design unit
+    // Icons are designed on a 32x32 pixel grid; the launcher draws them at
+    // exactly 32 px. Rectangles snap to whole pixels (sizes rounded on their
+    // own, so equal parts stay equal), keeping bars and boxes crisp and
+    // consistent at any size.
+    const float u = size / 32.0f;
+    const float ox = std::round(cx - 16 * u), oy = std::round(cy - 16 * u);
+    auto X = [&](float v) { return ox + v * u; };
+    auto Y = [&](float v) { return oy + v * u; };
+    auto R = [&](float x, float y, float w, float h, u32 c) {
+        g.rect(std::round(X(x)), std::round(Y(y)), std::max(1.0f, std::round(w * u)), std::max(1.0f, std::round(h * u)), c);
+    };
 
     switch (id) {
     case IconId::Clock:
-        g.ring(cx, cy, 10.5f * u, 14.0f * u, fg);
-        g.line(cx, cy + 1 * u, cx, cy - 8.5f * u, 2.6f * u, fg);
-        g.line(cx - 1 * u, cy, cx + 6.5f * u, cy, 2.6f * u, fg);
-        g.circle(cx, cy, 2.0f * u, fg);
+        g.ring(X(16), Y(16), 9 * u, 11.5f * u, fg);
+        R(15, 9, 2, 8, fg);    // hour hand
+        R(15, 15, 7, 2, fg);   // minute hand
         break;
 
-    case IconId::Timer: {   // hourglass: sand mostly fallen
-        const float w = 9.5f * u, h = 12.0f * u;
-        g.rect(cx - 11 * u, cy - 15 * u, 22 * u, 3 * u, fg);
-        g.rect(cx - 11 * u, cy + 12 * u, 22 * u, 3 * u, fg);
-        g.tri(cx - w, cy - h, cx + w, cy - h, cx, cy, theme::fade(fg, 0.45f));
-        g.tri(cx - w * 0.45f, cy - h * 0.45f, cx + w * 0.45f, cy - h * 0.45f, cx, cy, fg);
-        g.tri(cx - w, cy + h, cx + w, cy + h, cx, cy, fg);
+    case IconId::Timer:   // hourglass, sand mostly fallen
+        R(7, 4, 18, 3, fg);
+        R(7, 25, 18, 3, fg);
+        g.tri(X(8.5f), Y(7), X(23.5f), Y(7), X(16), Y(16), theme::fade(fg, 0.45f));
+        g.tri(X(12.5f), Y(11), X(19.5f), Y(11), X(16), Y(16), fg);
+        g.tri(X(8.5f), Y(25), X(23.5f), Y(25), X(16), Y(16), fg);
         break;
-    }
 
     case IconId::Stopwatch:
-        g.rect(cx - 3 * u, cy - 17 * u, 6 * u, 4 * u, fg);
-        g.line(cx + 10 * u, cy - 9 * u, cx + 13 * u, cy - 12 * u, 3 * u, fg);
-        g.ring(cx, cy + 2 * u, 10 * u, 13.5f * u, fg);
-        g.line(cx, cy + 2 * u, cx + 5 * u, cy - 4 * u, 2.6f * u, fg);
-        g.circle(cx, cy + 2 * u, 2.0f * u, fg);
+        R(14, 2, 4, 4, fg);    // crown
+        g.line(X(24), Y(9), X(26.5f), Y(6.5f), 3 * u, fg);
+        g.ring(X(16), Y(18), 8.5f * u, 11.5f * u, fg);
+        g.line(X(16), Y(18), X(20), Y(13), 2.2f * u, fg);
+        g.circle(X(16), Y(18), 1.8f * u, fg);
         break;
 
-    case IconId::Calculator: {
-        g.roundRect(cx - 11 * u, cy - 15 * u, 22 * u, 30 * u, 3 * u, fg);
-        g.rect(cx - 8 * u, cy - 12 * u, 16 * u, 6 * u, bg);
-        const float k = 3.6f * u;
+    case IconId::Calculator:
+        g.roundRect(std::round(X(6)), std::round(Y(3)), std::round(20 * u), std::round(26 * u), 2.5f * u, fg);
+        R(9, 6, 14, 5, bg);   // display
         for (int row = 0; row < 3; row++)
-            for (int col = 0; col < 3; col++)
-                g.rect(cx - 7.8f * u + col * 6 * u, cy - 2.5f * u + row * 5.6f * u, k, k, bg);
+            for (int col = 0; col < 3; col++) R(9 + col * 5, 14 + row * 5, 4, 4, bg);
         break;
-    }
 
     case IconId::Contacts:
-        g.circle(cx, cy - 6 * u, 6.5f * u, fg);
-        g.pie(cx, cy + 14 * u, 11.5f * u, kPi, 2 * kPi, fg);
+        g.circle(X(16), Y(10), 5.5f * u, fg);
+        g.pie(X(16), Y(28), 10 * u, kPi, 2 * kPi, fg);
         break;
 
     case IconId::Notes:
-        g.roundRect(cx - 11 * u, cy - 14 * u, 22 * u, 28 * u, 2.5f * u, fg);
-        for (int i = 0; i < 4; i++) {
-            float w = (i == 3) ? 9 * u : 15 * u;
-            g.rect(cx - 7.5f * u, cy - 8 * u + i * 5 * u, w, 1.8f * u, bg);
-        }
+        g.roundRect(std::round(X(7)), std::round(Y(3)), std::round(18 * u), std::round(26 * u), 2 * u, fg);
+        for (int i = 0; i < 4; i++) R(10, 8 + i * 5, i == 3 ? 7 : 12, 2, bg);
         break;
 
     case IconId::Calendar:
-        g.roundRect(cx - 13 * u, cy - 11 * u, 26 * u, 25 * u, 3 * u, fg);
-        g.rect(cx - 13 * u, cy - 6 * u, 26 * u, 2 * u, bg);
-        g.rect(cx - 8 * u, cy - 15 * u, 3 * u, 7 * u, fg);
-        g.rect(cx + 5 * u, cy - 15 * u, 3 * u, 7 * u, fg);
+        g.roundRect(std::round(X(5)), std::round(Y(6)), std::round(22 * u), std::round(22 * u), 2.5f * u, fg);
+        R(5, 10, 22, 2, bg);   // under the header
+        R(9, 3, 3, 6, fg);     // binder rings
+        R(20, 3, 3, 6, fg);
         for (int row = 0; row < 2; row++)
-            for (int col = 0; col < 3; col++)
-                g.rect(cx - 8.5f * u + col * 6.5f * u, cy - 0.5f * u + row * 6 * u, 4 * u, 4 * u, bg);
+            for (int col = 0; col < 3; col++) R(8 + col * 6, 15 + row * 6, 4, 4, bg);
         break;
 
     case IconId::Todo:
         for (int i = 0; i < 3; i++) {
-            float y = cy - 10 * u + i * 10 * u;
-            float bx = cx - 14 * u;
-            g.roundRect(bx, y - 3.5f * u, 7 * u, 7 * u, 1.5f * u, fg);
+            const float y = 6 + i * 8;   // rows of 6 px: 6-12, 14-20, 22-28
             if (i == 0) {
-                g.line(bx + 1.5f * u, y, bx + 3 * u, y + 2 * u, 1.6f * u, bg);
-                g.line(bx + 3 * u, y + 2 * u, bx + 5.5f * u, y - 2 * u, 1.6f * u, bg);
+                R(4, y, 6, 6, fg);
+                g.line(X(5.2f), Y(y + 3), X(6.6f), Y(y + 4.6f), 1.4f * u, bg);
+                g.line(X(6.6f), Y(y + 4.6f), X(8.9f), Y(y + 1.3f), 1.4f * u, bg);
+                R(13, y + 2, 11, 2, theme::fade(fg, 0.55f));
             } else {
-                g.rect(bx + 1.6f * u, y - 1.9f * u, 3.8f * u, 3.8f * u, bg);
+                R(4, y, 6, 1, fg);   // box outline, 1 px all round
+                R(4, y + 5, 6, 1, fg);
+                R(4, y, 1, 6, fg);
+                R(9, y, 1, 6, fg);
+                R(13, y + 2, 15, 2, fg);
             }
-            g.rect(cx - 4 * u, y - 1.3f * u, (i == 0 ? 12 : 17) * u, 2.6f * u,
-                   i == 0 ? theme::fade(fg, 0.55f) : fg);
         }
         break;
 
     case IconId::Settings:
         for (int i = 0; i < 4; i++) {
-            float a = i * kPi / 4;
-            float dx = cosf(a) * 14 * u, dy = sinf(a) * 14 * u;
-            g.line(cx - dx, cy - dy, cx + dx, cy + dy, 5 * u, fg);
+            const float a = i * kPi / 4;
+            const float dx = cosf(a) * 11.5f * u, dy = sinf(a) * 11.5f * u;
+            g.line(X(16) - dx, Y(16) - dy, X(16) + dx, Y(16) + dy, 4 * u, fg);
         }
-        g.circle(cx, cy, 10.5f * u, fg);
-        g.circle(cx, cy, 4.5f * u, bg);
+        g.circle(X(16), Y(16), 8.5f * u, fg);
+        g.circle(X(16), Y(16), 3.5f * u, bg);
         break;
 
     case IconId::Find:
-        g.ring(cx - 3 * u, cy - 3 * u, 6.5f * u, 10 * u, fg);
-        g.line(cx + 4 * u, cy + 4 * u, cx + 12 * u, cy + 12 * u, 4.5f * u, fg);
+        g.ring(X(13.5f), Y(13.5f), 5.5f * u, 8.5f * u, fg);
+        g.line(X(19.5f), Y(19.5f), X(26), Y(26), 3.6f * u, fg);
         break;
 
     case IconId::Lock:
-        g.ring(cx, cy - 5 * u, 5.5f * u, 9 * u, fg);
-        g.roundRect(cx - 11 * u, cy - 3 * u, 22 * u, 17 * u, 2.5f * u, fg);
-        g.circle(cx, cy + 4 * u, 2.6f * u, bg);
-        g.rect(cx - 1.1f * u, cy + 4 * u, 2.2f * u, 5 * u, bg);
+        g.ring(X(16), Y(12), 4.5f * u, 7 * u, fg);
+        g.roundRect(std::round(X(7)), std::round(Y(14)), std::round(18 * u), std::round(14 * u), 2 * u, fg);
+        g.circle(X(16), Y(20), 2 * u, bg);
+        R(15, 20, 2, 4, bg);
         break;
 
     case IconId::Back:
-        g.line(cx - 10 * u, cy, cx + 11 * u, cy, 4 * u, fg);
-        g.line(cx - 11 * u, cy + 1.2f * u, cx - 1 * u, cy - 9 * u, 4 * u, fg);
-        g.line(cx - 11 * u, cy - 1.2f * u, cx - 1 * u, cy + 9 * u, 4 * u, fg);
+        g.line(X(8), Y(16), X(25), Y(16), 3.2f * u, fg);
+        g.line(X(7), Y(17), X(15), Y(8.8f), 3.2f * u, fg);
+        g.line(X(7), Y(15), X(15), Y(23.2f), 3.2f * u, fg);
         break;
     }
 }
@@ -126,6 +129,7 @@ void drawAppTile(Gfx& g, IconId id, float x, float y, float size, u32 colorTop, 
     // Gloss highlight across the top half, like the 3DS menu icons.
     g.roundRectV(x + 2, y + 2, size - 4, size * 0.48f, r - 2,
                  theme::hex(0xFFFFFF, 0x66), theme::hex(0xFFFFFF, 0x08));
-    drawIcon(g, id, x + size * 0.5f, y + size * 0.5f, size * 0.78f,
+    // 32 px on a 42 px launcher tile: one design unit per pixel.
+    drawIcon(g, id, x + size * 0.5f, y + size * 0.5f, std::round(size * 0.76f),
              theme::kWhite, theme::lerp(colorTop, colorBottom, 0.5f));
 }

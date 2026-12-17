@@ -1,6 +1,7 @@
 #pragma once
 // Contacts: searchable list with an A-Z rail on the touch screen, the full
-// contact card on top. Y opens import/export (vCard).
+// contact card on top. Y (or a long press) opens the contact's actions
+// and import/export (vCard).
 
 #include <string>
 #include <vector>
@@ -20,6 +21,7 @@ public:
 private:
     void refresh();
     int selectedIndex() const;     // into contacts::all(), or -1
+    void menu(App& app);
 
     std::string filter_;
     std::vector<int> rows_;

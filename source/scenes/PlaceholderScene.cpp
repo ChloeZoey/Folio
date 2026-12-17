@@ -28,7 +28,7 @@ void PlaceholderScene::drawTop(Gfx& g)
 {
     const u32 tint = info_.colorBottom;
 
-    g.setDepth(depth::kHero * 0.7f);
+    g.setDepth((depth::kContent + depth::kHero) * 0.5f);
     drawAppTile(g, info_.icon, 24, 34, 64, info_.colorTop, info_.colorBottom);
 
     g.setDepth(depth::kContent);

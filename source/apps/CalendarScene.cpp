@@ -69,6 +69,7 @@ CalendarScene::CalendarScene() : selected_(date::today())
 {
     list_.setBounds(6, 36, 308, 162);
     list_.setRowHeight(34);
+    list_.setSelectFirst(true);
     if (debugFlag("/week")) view_ = 1;
     if (debugFlag("/agenda")) view_ = 2;
     refresh();
@@ -133,6 +134,28 @@ void CalendarScene::openItem(App& app, const DayItem& item)
     if (item.kind == DayItem::EventItem) app.push(std::make_unique<EventEditScene>(item.id, false));
     else if (item.kind == DayItem::TaskItem) app.push(std::make_unique<TaskEditScene>(item.id));
     else app.push(std::make_unique<ContactEditScene>(item.id, false));
+}
+
+void CalendarScene::itemMenu(App& app, const DayItem& item)
+{
+    const bool event = item.kind == DayItem::EventItem;
+    std::vector<std::string> opts{"Open"};
+    if (event) opts.push_back("!Delete");
+    sound::play(Sfx::Open);
+    app.push(std::make_unique<ActionSheetScene>(item.title, opts, [this, item](App& a, int choice) {
+        if (choice == 0) openItem(a, item);
+        else if (choice == 1) {
+            const int id = item.id;
+            a.push(std::make_unique<DialogScene>("Delete event?", "\"" + item.title + "\" will be removed.",
+                "Delete", "Cancel", [this, id](App&, bool ok) {
+                    if (!ok) return;
+                    auto& v = events::all();
+                    v.erase(std::remove_if(v.begin(), v.end(), [id](const Event& x) { return x.id == id; }), v.end());
+                    events::save();
+                    refresh();
+                }, true));
+        }
+    }));
 }
 
 void CalendarScene::newEvent(App& app)
@@ -200,6 +223,12 @@ void CalendarScene::update(App& app, const Input& in, float dt)
             const AgendaRow r = agenda_[picked];
             const DayItem item = itemsOn(r.date)[r.index];
             openItem(app, item);
+            return;
+        }
+        const int lp = list_.longPressed();
+        if (lp >= 0 && lp < (int)agenda_.size()) {
+            const AgendaRow r = agenda_[lp];
+            itemMenu(app, itemsOn(r.date)[r.index]);
         }
         return;
     }
@@ -245,12 +274,19 @@ void CalendarScene::update(App& app, const Input& in, float dt)
 
 void CalendarScene::drawTop(Gfx& g)
 {
-    const date::Ymd s = date::unpack(selected_);
+    // In the agenda, show the day of the selected row and highlight its item.
+    int shown = selected_, highlight = -1;
+    if (view_ == 2 && !agenda_.empty()) {
+        const AgendaRow& r = agenda_[std::min(list_.selected(), (int)agenda_.size() - 1)];
+        shown = r.date;
+        highlight = r.index;
+    }
+    const date::Ymd s = date::unpack(shown);
     g.setDepth(depth::kPanel);
     drawPanel(g, 14, 28, 372, 204);
 
     // Date block on the left, like a tear-off desk calendar.
-    g.setDepth(depth::kHero * 0.5f);
+    g.setDepth((depth::kContent + depth::kHero) * 0.5f);
     g.roundRect(26, 40, 96, 104, 12, kShadow);
     g.roundRect(26, 38, 96, 104, 12, ui(kWhite));
     g.roundRect(26, 38, 96, 28, 12, kAccentCal);
@@ -262,13 +298,13 @@ void CalendarScene::drawTop(Gfx& g)
     g.text(rtc::weekdayName(date::weekday(s.y, s.m, s.d)), 74, 120, 0.45f, kInkSoft, Align::Center);
 
     g.setDepth(depth::kContent);
-    const std::string rel = date::relative(selected_);
+    const std::string rel = date::relative(shown);
     g.text(rel.c_str(), 74, 154, 0.5f, kAccentCal, Align::Center);
     char year[8];
     snprintf(year, sizeof year, "%d", s.y);
     g.text(year, 74, 174, 0.45f, kInkSoft, Align::Center);
 
-    const auto& items = itemsOn(selected_);
+    const auto& items = itemsOn(shown);
     if (items.empty()) {
         g.text("Nothing scheduled", 256, 104, 0.6f, kInkSoft, Align::Center);
         g.text("Press  to add an event", 256, 130, 0.45f, kInkSoft, Align::Center);
@@ -276,14 +312,16 @@ void CalendarScene::drawTop(Gfx& g)
     }
     float y = 40;
     const int maxRows = 7;
-    for (int i = 0; i < (int)items.size() && i < maxRows; i++) {
+    const int first = std::max(0, std::min(highlight - (maxRows - 2), (int)items.size() - maxRows));
+    for (int i = first; i < (int)items.size() && i < first + maxRows; i++) {
         const DayItem& it = items[i];
-        if (i == maxRows - 1 && (int)items.size() > maxRows) {
+        if (i == first + maxRows - 1 && (int)items.size() > first + maxRows) {
             char more[24];
             snprintf(more, sizeof more, "+ %d more", (int)items.size() - i);
             g.text(more, 146, y + 4, 0.45f, kInkSoft);
             break;
         }
+        if (i == highlight) g.roundRect(132, y, 246, 27, 6, fade(it.color, 0.16f));
         g.roundRect(136, y + 2, 4, 22, 2, it.color);
         g.clip(146, y, 232, 26);
         g.text(it.title.c_str(), 146, y, 0.5f, it.done ? kInkSoft : kInk);

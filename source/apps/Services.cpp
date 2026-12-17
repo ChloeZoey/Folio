@@ -249,21 +249,23 @@ int newAlarmId()
     return id;
 }
 
+s64 nextRing(const Alarm& a, s64 now)
+{
+    if (!a.enabled) return 0;
+    if (a.snoozeUntil) return a.snoozeUntil;
+    for (int d = 0; d <= 7; d++) {
+        s64 c = rtc::dayStart(now) + d * rtc::kDayMs + a.hour * rtc::kHourMs + a.minute * rtc::kMinuteMs;
+        if (c > now && dayMatches(a.days, rtc::weekdayOf(c))) return c;
+    }
+    return 0;
+}
+
 const Alarm* nextAlarm(s64 now, s64* whenOut)
 {
     const Alarm* best = nullptr;
     s64 bestT = 0;
     for (const Alarm& a : g_alarms) {
-        if (!a.enabled) continue;
-        s64 t = 0;
-        if (a.snoozeUntil) {
-            t = a.snoozeUntil;
-        } else {
-            for (int d = 0; d <= 7 && !t; d++) {
-                s64 c = rtc::dayStart(now) + d * rtc::kDayMs + a.hour * rtc::kHourMs + a.minute * rtc::kMinuteMs;
-                if (c > now && dayMatches(a.days, rtc::weekdayOf(c))) t = c;
-            }
-        }
+        const s64 t = nextRing(a, now);
         if (t && (!best || t < bestT)) { best = &a; bestT = t; }
     }
     if (whenOut) *whenOut = bestT;

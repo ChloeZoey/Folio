@@ -26,14 +26,19 @@ void Input::scan()
     }
     // On release hidTouchRead reports (0,0), so x/y keep the last real point.
 
+    const u64 now = osGetTime();
     if (touchDown) {
         startX = x;
         startY = y;
         dragged = false;
+        longPressed = false;
+        touchStartMs = now;
     }
     if (touching && !dragged) {
         int dx = x - startX, dy = y - startY;
         if (dx * dx + dy * dy > kTapSlop * kTapSlop) dragged = true;
     }
-    tap = touchUp && !dragged;
+    longPress = touching && !dragged && !longPressed && now - touchStartMs >= kLongPressMs;
+    if (longPress) longPressed = true;
+    tap = touchUp && !dragged && !longPressed;
 }

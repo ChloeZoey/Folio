@@ -201,6 +201,18 @@ void debugAutoOpen(App& app)
         app.push(std::make_unique<FindScene>());
         return;
     }
+    if (strcmp(base, "notes") == 0 && debugFlag("/scribble")) {   // a pinned scribble, for the top-screen preview
+        ScribbleScene seed(-1, true);
+        seed.debugSeed();
+        Note n;
+        n.id = 9999;
+        n.scribble = true;
+        n.pinned = true;
+        n.body = "Doodle";
+        n.modified = (long long)rtc::nowMs();
+        notes::all().insert(notes::all().begin(), n);
+        secure::write(datastores::scribbleFile(n.id), ScribbleScene::encode(seed.strokes()));
+    }
     if (strcmp(base, "scribble") == 0) {
         auto sc = std::make_unique<ScribbleScene>(-1, true);   // id -1: never saved
         sc->debugSeed();

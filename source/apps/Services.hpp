@@ -73,6 +73,7 @@ std::vector<Alarm>& alarms();
 void saveAlarms();
 int newAlarmId();
 const Alarm* nextAlarm(s64 now, s64* whenOut);   // soonest upcoming enabled alarm
+s64 nextRing(const Alarm& a, s64 now);           // when it rings next, 0 = off
 void snooze(int alarmId, int minutes);
 std::string describeDays(u8 days);   // "Weekdays", "Every day", "Mon Wed", "Once"
 

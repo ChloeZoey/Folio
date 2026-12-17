@@ -55,11 +55,14 @@ namespace {
 
 void drawWifi(Gfx& g, float x, float y, const SystemStatus& st)
 {
-    // Three bars of increasing height, bottom-aligned at y + 12.
+    // Three bars of increasing height, bottom-aligned at y + 12. Whole
+    // pixels only, so every bar is the same width on screen.
+    x = std::round(x);
+    y = std::round(y);
     for (int i = 0; i < 3; i++) {
-        float h = 4.0f + i * 3.5f;
-        bool lit = st.wifiConnected() && i < st.wifiBars();
-        g.rect(x + i * 4.5f, y + 12 - h, 3, h, lit ? kInk : inkA(0x30));
+        const float h = 4.0f + i * 3.0f;
+        const bool lit = st.wifiConnected() && i < st.wifiBars();
+        g.rect(x + i * 5.0f, y + 12 - h, 3, h, lit ? kInk : inkA(0x30));
     }
 }
 
