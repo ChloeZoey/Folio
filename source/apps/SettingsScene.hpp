@@ -13,13 +13,16 @@ public:
     void drawTop(Gfx& g) override;
     void drawBottom(Gfx& g) override;
     const char* title() const override { return "Settings"; }
+    void onResume(App&) override { countBackups(); }
 
 private:
     void activate(App& app, int row);
+    void countBackups();
     void lockMenu(App& app);
     void backupMenu(App& app);
     ListView list_;
     BackButton back_;   // touch twin of B
+    int backups_ = 0;   // shown on the Backup row
 };
 
 class AdvancedScene : public Scene {

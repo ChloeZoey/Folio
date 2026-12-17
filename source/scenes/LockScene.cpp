@@ -156,7 +156,10 @@ void LockScene::update(App& app, const Input& in, float dt)
     if (checking_ > 0 && --checking_ == 0) {
         const std::string secret = type_ == lock::Pin ? entry_ : patternString();
         if (mode_ == Setup) { finish(app, true, secret); return; }
-        if (lock::verify(secret)) {
+        bool right = false;
+        app.runBusy(mode_ == Unlock ? "Unlocking" : "Checking",
+                    [&](const Progress& p) { right = lock::verify(secret, p); });
+        if (right) {
             lock::noteSuccess();
             sound::play(Sfx::Success);
             finish(app, true, secret);

@@ -15,61 +15,63 @@ s64 g_blockedUntil = 0;
 int g_blockSeconds = 30;
 bool g_showing = false;
 
-std::vector<uint8_t> hashOf(const std::string& secret, const std::vector<uint8_t>& salt)
+std::vector<uint8_t> hashOf(const std::string& secret, const std::vector<uint8_t>& salt, const Progress& progress)
 {
-    return crypto::pbkdf2(secret, salt, settings().lockIterations, 32);
+    return crypto::pbkdf2(secret, salt, settings().lockIterations, 32, progress);
 }
 
-std::vector<uint8_t> dataKeyFor(const std::string& secret)
+std::vector<uint8_t> dataKeyFor(const std::string& secret, const Progress& progress)
 {
-    return crypto::pbkdf2(secret, crypto::fromHex(settings().encSalt), settings().lockIterations, 32);
+    return crypto::pbkdf2(secret, crypto::fromHex(settings().encSalt), settings().lockIterations, 32, progress);
 }
 } // namespace
 
 Type type() { return (Type)settings().lockType; }
 bool enabled() { return settings().lockType != None && !settings().lockHash.empty(); }
 
-bool verify(const std::string& secret)
+bool verify(const std::string& secret, const Progress& progress)
 {
     if (!enabled()) return true;
     const Settings& s = settings();
-    if (!crypto::equal(hashOf(secret, crypto::fromHex(s.lockSalt)), crypto::fromHex(s.lockHash))) return false;
-    if (s.encryptData && !crypto::hasDataKey()) crypto::setDataKey(dataKeyFor(secret));
+    const bool needKey = s.encryptData && !crypto::hasDataKey();
+    const Progress check = needKey ? progress.part(0.0f, 0.5f) : progress;
+    if (!crypto::equal(hashOf(secret, crypto::fromHex(s.lockSalt), check), crypto::fromHex(s.lockHash))) return false;
+    if (needKey) crypto::setDataKey(dataKeyFor(secret, progress.part(0.5f, 1.0f)));
     return true;
 }
 
 namespace {
 struct SetCtx { Type type; std::string secret; bool encrypt; };
 
-void applyLock(void* p)
+void applyLock(void* p, const Progress& progress)
 {
     SetCtx& c = *(SetCtx*)p;
     Settings& s = settings();
     std::vector<uint8_t> salt = crypto::randomBytes(16);
     s.lockType = c.type;
     s.lockSalt = crypto::toHex(salt);
-    s.lockHash = crypto::toHex(hashOf(c.secret, salt));
+    s.lockHash = crypto::toHex(hashOf(c.secret, salt, c.encrypt ? progress.part(0.0f, 0.5f) : progress));
     if (c.encrypt) {
         s.encSalt = crypto::toHex(crypto::randomBytes(16));
         s.encryptData = true;
-        crypto::setDataKey(dataKeyFor(c.secret));
+        crypto::setDataKey(dataKeyFor(c.secret, progress.part(0.5f, 1.0f)));
     }
 }
 
-void turnOffEncryption(void*)
+void turnOffEncryption(void*, const Progress&)
 {
     settings().encryptData = false;
 }
 } // namespace
 
-bool set(Type t, const std::string& secret)
+bool set(Type t, const std::string& secret, const Progress& progress)
 {
     SetCtx ctx{t, secret, settings().encryptData};
     if (settings().encryptData) {
         // New secret -> new data key: every file is rewritten under it.
-        if (!datastores::rekey(applyLock, &ctx)) return false;
+        if (!datastores::rekey(applyLock, &ctx, progress)) return false;
     } else {
-        applyLock(&ctx);
+        applyLock(&ctx, progress);
     }
     return settings().save();
 }
@@ -84,15 +86,15 @@ bool clear()
     return s.save();
 }
 
-bool setEncryption(bool on, const std::string& secret)
+bool setEncryption(bool on, const std::string& secret, const Progress& progress)
 {
     if (on == settings().encryptData) return true;
     if (on) {
         if (!enabled()) return false;
         SetCtx ctx{type(), secret, true};   // also refreshes the lock salt
-        if (!datastores::rekey(applyLock, &ctx)) return false;
+        if (!datastores::rekey(applyLock, &ctx, progress)) return false;
     } else {
-        if (!datastores::rekey(turnOffEncryption, nullptr)) return false;
+        if (!datastores::rekey(turnOffEncryption, nullptr, progress)) return false;
         settings().encSalt.clear();
         crypto::clearDataKey();
     }

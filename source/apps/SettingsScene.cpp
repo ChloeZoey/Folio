@@ -69,7 +69,11 @@ void setupNew(App& app, lock::Type type)
     app.push(std::make_unique<LockScene>(LockScene::Setup, type, type == lock::Pin ? "New PIN" : "New pattern",
         [type](App& a, bool ok, const std::string& secret) {
             if (!ok) return;
-            if (lock::set(type, secret)) {
+            // With encryption on, a new lock re-encrypts everything under a new key.
+            bool saved = false;
+            a.runBusy(settings().encryptData ? "Re-encrypting your data" : "Saving the new lock",
+                      [&](const Progress& p) { saved = lock::set(type, secret, p); });
+            if (saved) {
                 sound::play(Sfx::Success);
                 a.toast(type == lock::Pin ? "PIN lock is on" : "Pattern lock is on");
             } else {
@@ -86,6 +90,13 @@ SettingsScene::SettingsScene()
     list_.setBounds(6, 38, 308, 196);
     list_.setRowHeight(32);
     list_.setCount(kRows);
+    countBackups();
+}
+
+void SettingsScene::countBackups()
+{
+    // Listing reads the SD card (and waits for pending saves): not every frame.
+    backups_ = (int)backup::list().size();
 }
 
 void SettingsScene::backupMenu(App& app)
@@ -94,7 +105,8 @@ void SettingsScene::backupMenu(App& app)
         std::vector<std::string>{"Back up now", "Restore a backup..."}, [](App& a, int c) {
             if (c == 0) {
                 int n = 0;
-                std::string name = backup::create(&n);
+                std::string name;
+                a.runBusy("Backing up", [&](const Progress& p) { name = backup::create(&n, "", p); });
                 char msg[64];
                 snprintf(msg, sizeof msg, name.empty() ? "Backup failed" : "Backed up %d files", n);
                 if (!name.empty()) sound::play(Sfx::Success);
@@ -113,7 +125,10 @@ void SettingsScene::backupMenu(App& app)
                         ". It's backed up first. PocketOS then closes; open it again to finish.",
                         "Restore", "Cancel", [name](App& a3, bool ok) {
                             if (!ok) return;
-                            if (backup::restore(name)) a3.quit();
+                            bool restored = false;
+                            a3.runBusy("Restoring the backup",
+                                       [&](const Progress& p) { restored = backup::restore(name, nullptr, p); });
+                            if (restored) a3.quit();
                             else a3.toast("Restore failed. Your data was backed up first.");
                         }, true));
                 }));
@@ -252,12 +267,10 @@ void SettingsScene::drawBottom(Gfx& g)
             g.text(lockAfterName(s.lockAfterMinutes).c_str(), x + w - 18, vy, 0.46f,
                    lock::enabled() ? kInkSoft : fade(kInkSoft, 0.5f), Align::Right);
             break;
-        case BackupRow: {
-            const auto all = backup::list();
-            g.text(all.empty() ? "None yet" : (std::to_string(all.size()) + " saved").c_str(), x + w - 18, vy, 0.46f,
+        case BackupRow:
+            g.text(backups_ <= 0 ? "None yet" : (std::to_string(backups_) + " saved").c_str(), x + w - 18, vy, 0.46f,
                    kInkSoft, Align::Right);
             break;
-        }
         case AdvancedRow: g.text(">", x + w - 18, vy, 0.46f, kInkSoft, Align::Right); break;
         default: break;
         }
@@ -284,14 +297,19 @@ void AdvancedScene::toggleEncryption(App& app)
             "Encrypt", "Cancel", [](App& a, bool ok) {
                 if (!ok) return;
                 withVerify(a, "Encrypt my data", [](App& a2, const std::string& secret) {
-                    if (lock::setEncryption(true, secret)) { sound::play(Sfx::Success); a2.toast("Your data is now encrypted"); }
+                    bool done = false;
+                    a2.runBusy("Encrypting your data",
+                               [&](const Progress& p) { done = lock::setEncryption(true, secret, p); });
+                    if (done) { sound::play(Sfx::Success); a2.toast("Your data is now encrypted"); }
                     else a2.toast("Couldn't encrypt. Nothing was changed.");
                 });
             }, true));
         return;
     }
     withVerify(app, "Turn off encryption", [](App& a, const std::string& secret) {
-        if (lock::setEncryption(false, secret)) a.toast("Encryption is off");
+        bool done = false;
+        a.runBusy("Decrypting your data", [&](const Progress& p) { done = lock::setEncryption(false, secret, p); });
+        if (done) a.toast("Encryption is off");
         else a.toast("Couldn't decrypt. Nothing was changed.");
     });
 }

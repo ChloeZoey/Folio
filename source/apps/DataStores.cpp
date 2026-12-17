@@ -297,10 +297,12 @@ std::vector<std::string> vSplit(const std::string& s)
 }
 } // namespace
 
-bool exportVcf(int* count)
+bool exportVcf(int* count, const Progress& progress)
 {
     std::string out;
+    int done = 0;
     for (const Contact& c : all()) {
+        progress.step(done++, (int)all().size());
         out += "BEGIN:VCARD\r\nVERSION:3.0\r\n";
         out += "N:" + vEscape(c.last) + ";" + vEscape(c.first) + ";;;\r\n";
         out += "FN:" + vEscape(c.displayName()) + "\r\n";
@@ -324,7 +326,7 @@ bool exportVcf(int* count)
     return storage::writeTextAtomic(vcfPath(), out);
 }
 
-bool importVcf(int* count)
+bool importVcf(int* count, const Progress& progress)
 {
     std::string text;
     if (!storage::readText(vcfPath(), text)) return false;
@@ -345,7 +347,9 @@ bool importVcf(int* count)
     int added = 0;
     Contact c;
     bool inCard = false;
-    for (const std::string& line : lines) {
+    for (size_t li = 0; li < lines.size(); li++) {
+        const std::string& line = lines[li];
+        if (li % 64 == 0) progress.step((int)li, (int)lines.size());
         size_t colon = line.find(':');
         if (colon == std::string::npos) continue;
         std::string key = line.substr(0, colon), value = line.substr(colon + 1);
@@ -559,12 +563,21 @@ namespace datastores {
 
 std::string scribbleFile(int noteId) { return "scribbles/" + std::to_string(noteId) + ".bin"; }
 
-bool rekey(void (*switchKeys)(void* ctx), void* ctx)
+bool rekey(void (*switchKeys)(void* ctx, const Progress& progress), void* ctx, const Progress& progress)
 {
+    // Progress: reading 0-30%, switching keys 30-70%, writing 70-100%.
+    const Progress reading = progress.part(0.0f, 0.3f), writing = progress.part(0.7f, 1.0f);
+    int scribbles = 0;
+    for (const Note& n : notes::all()) scribbles += n.scribble ? 1 : 0;
+    const int files = 4 + scribbles + 1;
+    int done = 1;
+    reading.step(done, files);
     todos::all();
+    reading.step(++done, files);
     contacts::all();
-    notes::all();
+    reading.step(++done, files);
     events::all();
+    reading.step(++done, files);
     if (g_tasksBlocked || g_contactsBlocked || g_notesBlocked || g_eventsBlocked) return false;
 
     std::vector<std::pair<std::string, std::string>> blobs;
@@ -572,6 +585,7 @@ bool rekey(void (*switchKeys)(void* ctx), void* ctx)
         if (!n.scribble) continue;
         std::string data;
         secure::Read r = secure::read(scribbleFile(n.id), data);
+        reading.step(++done, files);
         if (r == secure::Read::Missing) continue;
         if (r != secure::Read::Ok) return false;
         blobs.emplace_back(scribbleFile(n.id), std::move(data));
@@ -582,15 +596,24 @@ bool rekey(void (*switchKeys)(void* ctx), void* ctx)
         if (r == secure::Read::Ok) blobs.emplace_back("handwriting.json", std::move(data));
         else if (r != secure::Read::Missing) return false;
     }
+    reading.set(1.0f);
 
-    switchKeys(ctx);
+    switchKeys(ctx, progress.part(0.3f, 0.7f));
 
+    const int writes = 4 + (int)blobs.size();
     todos::save();
+    writing.step(1, writes);
     contacts::save();
+    writing.step(2, writes);
     notes::save();
+    writing.step(3, writes);
     events::save();
+    writing.step(4, writes);
     bool ok = true;
-    for (auto& b : blobs) ok = secure::write(b.first, b.second) && ok;
+    for (size_t i = 0; i < blobs.size(); i++) {
+        ok = secure::write(blobs[i].first, blobs[i].second) && ok;
+        writing.step(5 + (int)i, writes);
+    }
     return ok;
 }
 

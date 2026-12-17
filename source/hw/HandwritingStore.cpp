@@ -5,6 +5,7 @@
 #include <memory>
 #include <string>
 
+#include "core/Busy.hpp"
 #include "core/Json.hpp"
 #include "core/PrivateStore.hpp"
 #include "hw/Handwriting.hpp"
@@ -38,6 +39,27 @@ hw::Recognizer* build()
 }
 
 void loaderMain(void*) { g_base = build(); }
+
+void load()
+{
+    finishPreload();
+    g_rec.reset(g_base ? g_base : build());
+    g_base = nullptr;
+
+    std::string text;
+    const secure::Read r = secure::read(kFile, text);
+    g_blocked = r == secure::Read::Locked || r == secure::Read::Corrupt;
+    if (r == secure::Read::Ok) {
+        json_error_t err;
+        json::Ref root(json_loadb(text.data(), text.size(), 0, &err));
+        if (root && json_is_object(root.get())) {
+            g_rec->lexicon().load(json::str(root.get(), "words"));
+            g_rec->loadSamples(json::str(root.get(), "samples"));
+        } else {
+            g_blocked = true;
+        }
+    }
+}
 } // namespace
 
 void preload()
@@ -58,24 +80,9 @@ void finishPreload()
 
 hw::Recognizer& recognizer()
 {
-    if (g_rec) return *g_rec;
-    finishPreload();
-    g_rec.reset(g_base ? g_base : build());
-    g_base = nullptr;
-
-    std::string text;
-    const secure::Read r = secure::read(kFile, text);
-    g_blocked = r == secure::Read::Locked || r == secure::Read::Corrupt;
-    if (r == secure::Read::Ok) {
-        json_error_t err;
-        json::Ref root(json_loadb(text.data(), text.size(), 0, &err));
-        if (root && json_is_object(root.get())) {
-            g_rec->lexicon().load(json::str(root.get(), "words"));
-            g_rec->loadSamples(json::str(root.get(), "samples"));
-        } else {
-            g_blocked = true;
-        }
-    }
+    // If the preload hasn't finished (or never ran), the first text box
+    // waits for it behind the busy popup.
+    if (!g_rec) busy::run("Loading the dictionary", [](const Progress&) { load(); });
     return *g_rec;
 }
 

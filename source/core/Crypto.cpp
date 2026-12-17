@@ -1,10 +1,10 @@
 #include "core/Crypto.hpp"
 
 #include <3ds.h>
+#include <algorithm>
 #include <cstring>
 #include <mbedtls/gcm.h>
 #include <mbedtls/md.h>
-#include <mbedtls/pkcs5.h>
 #include <mbedtls/platform_util.h>
 
 namespace crypto {
@@ -67,18 +67,41 @@ std::vector<uint8_t> fromHex(const std::string& hex)
     return out;
 }
 
-std::vector<uint8_t> pbkdf2(const std::string& secret, const std::vector<uint8_t>& salt, int iterations, size_t outLen)
+std::vector<uint8_t> pbkdf2(const std::string& secret, const std::vector<uint8_t>& salt, int iterations, size_t outLen,
+                            const Progress& progress)
 {
+    // RFC 8018 written out (as mbedtls_pkcs5_pbkdf2_hmac does it) so progress
+    // can be reported along the way.
+    constexpr size_t kHashLen = 32;
     std::vector<uint8_t> out(outLen);
     mbedtls_md_context_t ctx;
     mbedtls_md_init(&ctx);
     const mbedtls_md_info_t* info = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
-    if (!info || mbedtls_md_setup(&ctx, info, 1) != 0 ||
-        mbedtls_pkcs5_pbkdf2_hmac(&ctx, (const unsigned char*)secret.data(), secret.size(), salt.data(), salt.size(),
-                                  (unsigned)iterations, (uint32_t)outLen, out.data()) != 0) {
-        out.clear();
+    bool ok = info && iterations > 0 && mbedtls_md_setup(&ctx, info, 1) == 0 &&
+              mbedtls_md_hmac_starts(&ctx, (const unsigned char*)secret.data(), secret.size()) == 0;
+    const size_t blocks = (outLen + kHashLen - 1) / kHashLen;
+    unsigned char u[kHashLen], t[kHashLen];
+    for (size_t block = 0; ok && block < blocks; block++) {
+        const uint32_t n = (uint32_t)block + 1;
+        const unsigned char counter[4] = {(unsigned char)(n >> 24), (unsigned char)(n >> 16), (unsigned char)(n >> 8),
+                                          (unsigned char)n};
+        ok = mbedtls_md_hmac_reset(&ctx) == 0 && mbedtls_md_hmac_update(&ctx, salt.data(), salt.size()) == 0 &&
+             mbedtls_md_hmac_update(&ctx, counter, 4) == 0 && mbedtls_md_hmac_finish(&ctx, u) == 0;
+        memcpy(t, u, kHashLen);
+        for (int i = 1; ok && i < iterations; i++) {
+            ok = mbedtls_md_hmac_reset(&ctx) == 0 && mbedtls_md_hmac_update(&ctx, u, kHashLen) == 0 &&
+                 mbedtls_md_hmac_finish(&ctx, u) == 0;
+            for (size_t k = 0; k < kHashLen; k++) t[k] ^= u[k];
+            if ((i & 127) == 0) progress.set(((float)block + (float)i / iterations) / blocks);
+        }
+        const size_t take = std::min(kHashLen, outLen - block * kHashLen);
+        memcpy(out.data() + block * kHashLen, t, take);
     }
+    mbedtls_platform_zeroize(u, sizeof u);
+    mbedtls_platform_zeroize(t, sizeof t);
     mbedtls_md_free(&ctx);
+    if (!ok) out.clear();
+    progress.set(1.0f);
     return out;
 }
 

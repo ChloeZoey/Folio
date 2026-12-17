@@ -29,14 +29,17 @@ std::vector<std::string> dataFiles(const std::string& base)
     return out;
 }
 
+// Waits for the write, so progress is real and only one file is held in memory.
 bool copy(const std::string& from, const std::string& to)
 {
     std::vector<unsigned char> bytes;
-    return storage::readBytes(from, bytes) && storage::writeBytesAtomic(to, bytes.data(), bytes.size());
+    if (!storage::readBytes(from, bytes) || !storage::writeBytesAtomic(to, bytes.data(), bytes.size())) return false;
+    storage::flush();
+    return true;
 }
 } // namespace
 
-std::string create(int* fileCount, const char* suffix)
+std::string create(int* fileCount, const char* suffix, const Progress& progress)
 {
     const LocalTime t = rtc::now();
     char name[48];
@@ -48,9 +51,10 @@ std::string create(int* fileCount, const char* suffix)
     storage::makeDir(dir + "/scribbles");
 
     int n = 0;
-    for (const std::string& f : dataFiles(storage::path("").substr(0, storage::path("").size() - 1))) {
+    const std::vector<std::string> files = dataFiles(storage::path("").substr(0, storage::path("").size() - 1));
+    for (const std::string& f : files) {
         if (!copy(storage::path(f), dir + "/" + f)) return "";
-        n++;
+        progress.step(++n, (int)files.size());
     }
     if (fileCount) *fileCount = n;
     return name;
@@ -65,12 +69,14 @@ std::vector<std::string> list()
     return names;
 }
 
-bool restore(const std::string& name, int* fileCount)
+bool restore(const std::string& name, int* fileCount, const Progress& progress)
 {
     const std::string src = storage::path("backups/" + name);
     const std::vector<std::string> files = dataFiles(src);
     if (files.empty()) return false;
-    if (create(nullptr, "-before-restore").empty()) return false;
+    // Progress: the safety backup is the first half, restoring the second.
+    if (create(nullptr, "-before-restore", progress.part(0.0f, 0.5f)).empty()) return false;
+    const Progress restoring = progress.part(0.5f, 1.0f);
 
     // Remove current data files so nothing newer lingers next to the old set.
     const std::string root = storage::path("").substr(0, storage::path("").size() - 1);
@@ -78,9 +84,10 @@ bool restore(const std::string& name, int* fileCount)
 
     int n = 0;
     bool ok = true;
-    for (const std::string& f : files) {
-        if (copy(src + "/" + f, storage::path(f))) n++;
+    for (size_t i = 0; i < files.size(); i++) {
+        if (copy(src + "/" + files[i], storage::path(files[i]))) n++;
         else ok = false;
+        restoring.step((int)i + 1, (int)files.size());
     }
     if (fileCount) *fileCount = n;
     return ok;

@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+#include "core/Busy.hpp"
+
 namespace crypto {
 
 bool init();
@@ -14,8 +16,9 @@ std::vector<uint8_t> randomBytes(size_t n);
 std::string toHex(const std::vector<uint8_t>& bytes);
 std::vector<uint8_t> fromHex(const std::string& hex);
 
-// PBKDF2-HMAC-SHA256.
-std::vector<uint8_t> pbkdf2(const std::string& secret, const std::vector<uint8_t>& salt, int iterations, size_t outLen);
+// PBKDF2-HMAC-SHA256. Slow on purpose: reports how far along it is.
+std::vector<uint8_t> pbkdf2(const std::string& secret, const std::vector<uint8_t>& salt, int iterations, size_t outLen,
+                            const Progress& progress = Progress());
 
 // Constant-time comparison.
 bool equal(const std::vector<uint8_t>& a, const std::vector<uint8_t>& b);
