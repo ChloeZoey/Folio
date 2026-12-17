@@ -21,9 +21,13 @@ using namespace theme;
 namespace {
 const u32 kAccentClock = hex(0x2B72D2);
 constexpr float kWheelY = 6, kWheelH = 108;
-// Sound row: < name >. The name plays the sound; the arrows (or L/R) pick another.
-constexpr float kSoundY = 120, kSoundH = 28, kArrowW = 44;
-constexpr float kPrevX = 20, kNextX = 300 - kArrowW, kNameX = kPrevX + kArrowW + 6, kNameW = kNextX - 6 - kNameX;
+// Sound row: < name > [Label]. The name plays the sound; the arrows (or L/R)
+// pick another. The Label chip (or X) names the alarm.
+constexpr float kSoundY = 120, kSoundH = 28, kArrowW = 36;
+constexpr float kLabelW = 88, kLabelX = 312 - kLabelW;
+constexpr float kPrevX = 8, kNextX = kLabelX - 6 - kArrowW, kNameX = kPrevX + kArrowW + 4, kNameW = kNextX - 4 - kNameX;
+// The Circle Pad moves the highlight; the D-pad stays on the wheels.
+constexpr u32 kHighlightKeys = KEY_CPAD_UP | KEY_CPAD_DOWN | KEY_CPAD_LEFT | KEY_CPAD_RIGHT;
 constexpr float kDaysY = 154, kDayW = 36, kDaysX = (320 - 7 * 42 + 6) / 2.0f;
 constexpr float kBtnY = 198, kBtnH = 34;
 const char* const kDayLetters[] = {"S", "M", "T", "W", "T", "F", "S"};
@@ -95,8 +99,20 @@ void AlarmEditScene::save(App& app)
     app.pop();
 }
 
-void AlarmEditScene::update(App& app, const Input& in, float dt)
+void AlarmEditScene::editLabel(App& app)
 {
+    sound::play(Sfx::Open);
+    app.push(std::make_unique<TextEditScene>(
+        "Alarm label", alarm_.label, TextEditScene::SingleLine, 32,
+        [this](App&, bool saved, const std::string& text) { if (saved) alarm_.label = text; }));
+}
+
+void AlarmEditScene::update(App& app, const Input& raw, float dt)
+{
+    // The Circle Pad highlights the controls below the wheels; A then taps
+    // the highlighted one, so everything below sees it as a touch.
+    nav_.setRects(focus::recorded());
+    const Input in = nav_.filter(raw, true, kHighlightKeys);
     const bool h24 = settings().use24h;
     const int wheels = h24 ? 2 : 3;
     if (in.repeated(KEY_LEFT)) focus_ = std::max(0, focus_ - 1);
@@ -123,10 +139,8 @@ void AlarmEditScene::update(App& app, const Input& in, float dt)
     if (in.pressed(KEY_R) || in.tappedIn(kNextX, kSoundY, kArrowW, kSoundH)) stepSound(1);
     if (in.tappedIn(kNameX, kSoundY, kNameW, kSoundH)) sound::preview(alarm_.sound);
 
-    if (in.pressed(KEY_X)) {
-        app.push(std::make_unique<TextEditScene>(
-            "Alarm label", alarm_.label, TextEditScene::SingleLine, 32,
-            [this](App&, bool saved, const std::string& text) { if (saved) alarm_.label = text; }));
+    if (in.pressed(KEY_X) || in.tappedIn(kLabelX, kSoundY, kLabelW, kSoundH)) {
+        editLabel(app);
         return;
     }
 
@@ -137,7 +151,8 @@ void AlarmEditScene::update(App& app, const Input& in, float dt)
           : (del && in.holdingIn(kDeleteBtn.x, kBtnY, kDeleteBtn.w, kBtnH)) ? 2
           : in.holdingIn(kPrevX, kSoundY, kArrowW, kSoundH) ? 3
           : in.holdingIn(kNameX, kSoundY, kNameW, kSoundH) ? 4
-          : in.holdingIn(kNextX, kSoundY, kArrowW, kSoundH) ? 5 : -1;
+          : in.holdingIn(kNextX, kSoundY, kArrowW, kSoundH) ? 5
+          : in.holdingIn(kLabelX, kSoundY, kLabelW, kSoundH) ? 6 : -1;
 
     if (in.pressed(KEY_A) || in.tappedIn(s.x, kBtnY, s.w, kBtnH)) {
         save(app);
@@ -146,6 +161,7 @@ void AlarmEditScene::update(App& app, const Input& in, float dt)
         app.pop();
     } else if (del && (in.pressed(KEY_Y) || in.tappedIn(kDeleteBtn.x, kBtnY, kDeleteBtn.w, kBtnH))) {
         const int id = alarm_.id;
+        sound::play(Sfx::Open);
         app.push(std::make_unique<DialogScene>(
             "Delete alarm?", "This alarm will be removed.", "Delete", "Cancel",
             [id](App& a, bool ok) {
@@ -177,11 +193,11 @@ void AlarmEditScene::drawTop(Gfx& g)
     if (!h24) g.text(h < 12 ? "AM" : "PM", x + w - 22, 90, 0.75f, kAccentClock, Align::Center);
 
     g.setDepth(depth::kPanel);
-    drawPanel(g, 40, 136, 320, 82);
+    drawPanel(g, 20, 132, 360, 102);
     g.setDepth(depth::kContent);
     std::string days = services::describeDays(alarm_.days);
     if (!alarm_.label.empty()) days = alarm_.label + "  ·  " + days;
-    g.text(days.c_str(), 200, 146, 0.62f, kInk, Align::Center);
+    g.textFit(days.c_str(), 200, 140, 336, 0.62f, kInk, Align::Center);
 
     // "Rings in 8 hours 12 minutes"
     const s64 now = (s64)rtc::nowMs();
@@ -198,8 +214,22 @@ void AlarmEditScene::drawTop(Gfx& g)
         else if (hh > 0) snprintf(in, sizeof in, "Rings in %d h %d min", hh, mm);
         else snprintf(in, sizeof in, "Rings in %d min", mm);
     }
-    g.text(in, 200, 174, 0.5f, kInkSoft, Align::Center);
-    g.text(" Choose    Sound    Label    Save    Cancel", 200, 196, 0.42f, kInkSoft, Align::Center);
+    g.text(in, 200, 166, 0.5f, kInkSoft, Align::Center);
+
+    // Button prompts in two centered rows. With the highlight showing, A presses it.
+    struct P { const char* key; const char* label; };
+    const P row1[] = {{"\uE006", "Time"}, {"\uE077", "Days and more"}, {"\uE004\uE005", "Sound"}, {"\uE002", "Label"}};
+    const P row2[] = {{"\uE000", nav_.visible() ? "Press" : "Save"}, {"\uE001", "Cancel"}, {"\uE003", "Delete"}};
+    auto row = [&g](const P* ps, int n, float y) {
+        constexpr float kScale = 0.42f, kGap = 14;
+        float total = kGap * (n - 1);
+        for (int i = 0; i < n; i++)
+            total += g.textWidth(ps[i].key, kScale * 1.3f) + 4 + g.textWidth(ps[i].label, kScale);
+        float x = 200 - total * 0.5f;
+        for (int i = 0; i < n; i++) x += drawPrompt(g, x, y, ps[i].key, ps[i].label, kInkSoft, kScale) + kGap;
+    };
+    row(row1, 4, 192);
+    row(row2, isNew_ ? 2 : 3, 212);
 }
 
 void AlarmEditScene::drawBottom(Gfx& g)
@@ -215,12 +245,17 @@ void AlarmEditScene::drawBottom(Gfx& g)
 
     char name[40];
     snprintf(name, sizeof name, "Sound: %s", sound::toneName(alarm_.sound));
+    if (g.textWidth(name, 0.45f) > kNameW - 12) snprintf(name, sizeof name, "%s", sound::toneName(alarm_.sound));
     drawChip(g, kPrevX, kSoundY, kArrowW, kSoundH, "<", false, held_ == 3, kAccentClock);
     drawChip(g, kNameX, kSoundY, kNameW, kSoundH, name, false, held_ == 4, kAccentClock);
     drawChip(g, kNextX, kSoundY, kArrowW, kSoundH, ">", false, held_ == 5, kAccentClock);
+    // Lit once the alarm has a label (the label itself shows on the top screen).
+    drawChip(g, kLabelX, kSoundY, kLabelW, kSoundH, alarm_.label.empty() ? "+ Label" : "Label",
+             !alarm_.label.empty(), held_ == 6, kAccentClock);
 
     for (int d = 0; d < 7; d++) {
         const bool on = alarm_.days & (1 << d);
+        focus::add(kDaysX + d * 42, kDaysY, kDayW, kDayW);   // for the Circle Pad highlight
         const float cx = kDaysX + d * 42 + kDayW * 0.5f, cy = kDaysY + kDayW * 0.5f;
         g.circle(cx, cy + 1, kDayW * 0.5f, kShadow);
         g.circle(cx, cy, kDayW * 0.5f, on ? kAccentClock : ui(hex(0xFFFFFF, 0xE0)));
@@ -232,4 +267,5 @@ void AlarmEditScene::drawBottom(Gfx& g)
     const Btn c = cancelBtn(del), s = saveBtn(del);
     drawIconButton(g, c.x, kBtnY, c.w, kBtnH, IconId::Back, "Cancel", held_ == 0, kInkSoft);
     drawButton(g, s.x, kBtnY, s.w, kBtnH, "Save", held_ == 1, kAccentClock);
+    nav_.draw(g);
 }

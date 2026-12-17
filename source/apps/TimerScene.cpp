@@ -13,6 +13,8 @@
 #include "core/DebugOpen.hpp"
 #include "core/Settings.hpp"
 #include "core/Sound.hpp"
+#include "scenes/ActionSheetScene.hpp"
+#include "scenes/DialogScene.hpp"
 #include "ui/Focus.hpp"
 #include "ui/Gfx.hpp"
 #include "ui/Segment.hpp"
@@ -149,6 +151,7 @@ TimerScene::TimerScene()
     list_.setBounds(6, kListY, 308, kListH);
     if (debugFlag("/stick")) stick_.setOn(true);   // screenshots
     list_.setRowHeight(36);
+    list_.setSelectFirst(true);   // tap selects (top screen shows it), double tap / hold / Y: its menu
     list_.setCount((int)services::timers().size());
     // Open where something is happening: a focus phase under way, else running timers.
     if (services::pomodoro().running || debugFlag("/focus")) tab_ = 2;
@@ -256,13 +259,7 @@ void TimerScene::update(App& app, const Input& input, float dt)
     int hit = segmentedHit(in, kTabX, kTabY, kTabW, kTabH, kTabCount);
     if (in.pressed(KEY_L)) hit = (tab_ + kTabCount - 1) % kTabCount;
     if (in.pressed(KEY_R)) hit = (tab_ + 1) % kTabCount;
-    if (hit >= 0 && hit != tab_) {
-        tab_ = hit;
-        resetArm_ = 0;
-        dialEngaged_ = false;
-        dialWaitCenter_ = true;   // a pad still held from the other tab doesn't set anything
-        sound::play(Sfx::Toggle);
-    }
+    if (hit >= 0 && hit != tab_) switchTab(hit);
     if ((in.pressed(KEY_B) || backTap)) {
         sound::play(Sfx::Close);
         app.pop();
@@ -449,26 +446,24 @@ void TimerScene::updateDial(float dt)
     dialSwitch_ = std::max(0.0f, dialSwitch_ - dt * 3);
 }
 
-void TimerScene::updateTimers(App& app, const Input& in, float dt)
+void TimerScene::switchTab(int tab)
+{
+    tab_ = tab;
+    resetArm_ = 0;
+    dialEngaged_ = false;
+    dialWaitCenter_ = true;   // a pad still held from the other tab doesn't set anything
+    sound::play(Sfx::Toggle);
+}
+
+// Pause / resume / restart, +1 min or reset on one timer; saves.
+void TimerScene::timerAction(int id, TimerAction act)
 {
     auto& timers = services::timers();
-    list_.update(in, dt, ListView::kBoth, false);
-    if (in.pressed(KEY_X)) {
-        tab_ = 0;
-        return;
-    }
-    if (timers.empty()) return;
-    const int sel = std::min(list_.selected(), (int)timers.size() - 1);
-    CountdownTimer& t = timers[sel];
+    auto it = std::find_if(timers.begin(), timers.end(), [id](const CountdownTimer& x) { return x.id == id; });
+    if (it == timers.end()) return;
+    CountdownTimer& t = *it;
     const s64 now = (s64)rtc::nowMs();
-
-    held_ = in.holdingIn(kPauseX, kCtlY, kPauseW, kCtlH) ? Pause
-          : in.holdingIn(kPlusX, kCtlY, kPlusW, kCtlH) ? Plus
-          : in.holdingIn(kResetX, kCtlY, kResetW, kCtlH) ? Reset
-          : in.holdingIn(kDelX, kDelY, kDelW, kDelH) ? Delete : None;
-
-    bool changed = false;
-    if (in.pressed(KEY_A) || in.tappedIn(kPauseX, kCtlY, kPauseW, kCtlH)) {
+    if (act == TimerAction::Toggle) {
         if (t.finished) {                      // restart a finished timer
             t.finished = false;
             t.running = true;
@@ -481,8 +476,7 @@ void TimerScene::updateTimers(App& app, const Input& in, float dt)
             t.running = true;
         }
         sound::play(Sfx::Toggle);
-        changed = true;
-    } else if (in.tappedIn(kPlusX, kCtlY, kPlusW, kCtlH)) {
+    } else if (act == TimerAction::PlusMinute) {
         const s64 minute = rtc::kMinuteMs;
         if (t.finished) {
             t.finished = false;
@@ -497,20 +491,73 @@ void TimerScene::updateTimers(App& app, const Input& in, float dt)
             t.durationMs += minute;
         }
         sound::play(Sfx::Tap);
-        changed = true;
-    } else if (in.tappedIn(kResetX, kCtlY, kResetW, kCtlH)) {
+    } else {
         t.running = false;
         t.finished = false;
         t.remainingMs = t.durationMs;
         sound::play(Sfx::Tap);
-        changed = true;
-    } else if (in.pressed(KEY_Y) || in.tappedIn(kDelX, kDelY, kDelW, kDelH)) {
-        timers.erase(timers.begin() + sel);
-        list_.setCount((int)timers.size());
-        sound::play(Sfx::Close);
-        changed = true;
     }
-    if (changed) services::saveTimers();
+    services::saveTimers();
+}
+
+void TimerScene::confirmDelete(App& app, int id)
+{
+    const auto& timers = services::timers();
+    auto it = std::find_if(timers.begin(), timers.end(), [id](const CountdownTimer& x) { return x.id == id; });
+    if (it == timers.end()) return;
+    sound::play(Sfx::Open);
+    app.push(std::make_unique<DialogScene>("Delete timer?", "\"" + it->label + "\" will be removed.",
+        "Delete", "Cancel", [this, id](App&, bool ok) {
+            if (!ok) return;
+            auto& v = services::timers();
+            v.erase(std::remove_if(v.begin(), v.end(), [id](const CountdownTimer& x) { return x.id == id; }), v.end());
+            services::saveTimers();
+            list_.setCount((int)v.size());
+        }, true));
+}
+
+// The selected timer's menu (Y, long press or double tap): everything the
+// buttons below the list do, for the buttons.
+void TimerScene::timerMenu(App& app, int index)
+{
+    const auto& timers = services::timers();
+    if (index < 0 || index >= (int)timers.size()) return;
+    const CountdownTimer& t = timers[index];
+    const int id = t.id;
+    sound::play(Sfx::Open);
+    app.push(std::make_unique<ActionSheetScene>(t.label,
+        std::vector<std::string>{t.finished ? "Restart" : t.running ? "Pause" : "Resume", "+1 min", "Reset",
+                                 "!Delete"},
+        [this, id](App& a, int choice) {
+            if (choice == 0) timerAction(id, TimerAction::Toggle);
+            else if (choice == 1) timerAction(id, TimerAction::PlusMinute);
+            else if (choice == 2) timerAction(id, TimerAction::Reset);
+            else if (choice == 3) confirmDelete(a, id);
+        }));
+}
+
+void TimerScene::updateTimers(App& app, const Input& in, float dt)
+{
+    auto& timers = services::timers();
+    const int picked = list_.update(in, dt, ListView::kBoth, false);
+    if (in.pressed(KEY_X)) {
+        switchTab(0);
+        return;
+    }
+    if (timers.empty()) return;
+    const int sel = std::min(list_.selected(), (int)timers.size() - 1);
+    const int id = timers[sel].id;
+
+    held_ = in.holdingIn(kPauseX, kCtlY, kPauseW, kCtlH) ? Pause
+          : in.holdingIn(kPlusX, kCtlY, kPlusW, kCtlH) ? Plus
+          : in.holdingIn(kResetX, kCtlY, kResetW, kCtlH) ? Reset
+          : in.holdingIn(kDelX, kDelY, kDelW, kDelH) ? Delete : None;
+
+    if (picked >= 0 || list_.longPressed() >= 0 || in.pressed(KEY_Y)) timerMenu(app, sel);
+    else if (in.pressed(KEY_A) || in.tappedIn(kPauseX, kCtlY, kPauseW, kCtlH)) timerAction(id, TimerAction::Toggle);
+    else if (in.tappedIn(kPlusX, kCtlY, kPlusW, kCtlH)) timerAction(id, TimerAction::PlusMinute);
+    else if (in.tappedIn(kResetX, kCtlY, kResetW, kCtlH)) timerAction(id, TimerAction::Reset);
+    else if (in.tappedIn(kDelX, kDelY, kDelW, kDelH)) confirmDelete(app, id);
 }
 
 void TimerScene::drawDial(Gfx& g)
@@ -595,7 +642,9 @@ void TimerScene::drawDial(Gfx& g)
     // Button prompts (system-font button symbols), two columns.
     const float c1 = pcx - 70, c2 = pcx + 6;
     if (stick_.on()) {
-        g.text("Typing with the Circle Pad", pcx, 134, 0.4f, kAccentTimer, Align::Center);
+        const char* kTyping = "Typing digits";   // led by the Circle Pad symbol
+        const float tw = g.textWidth("\uE077", 0.4f * 1.3f) + 4 + g.textWidth(kTyping, 0.4f);
+        drawPrompt(g, pcx - tw * 0.5f, 134, "\uE077", kTyping, kAccentTimer, 0.4f);
         drawPrompt(g, c1, 152, "\uE077", "Point", kInkSoft);
         drawPrompt(g, c2, 152, "\uE000", "Type", kInkSoft);
         drawPrompt(g, c1, 170, "\uE002", "0", kInkSoft);
@@ -607,7 +656,11 @@ void TimerScene::drawDial(Gfx& g)
         drawPrompt(g, c1, 144, "\uE077", "Set", kInkSoft);
         drawPrompt(g, c2, 144, "\uE003", "Next unit", kInkSoft);
         drawPrompt(g, c1, 163, "\uE000", "Start", kInkSoft);
-        g.text("SELECT  Type", c2, 163, 0.46f, kInkSoft);
+        // SELECT has no symbol: a small key cap in its place, then the label as drawPrompt lays it out.
+        const float s = 0.46f, ks = s * 0.72f, kw = g.textWidth("SELECT", ks) + 8, h = g.lineHeight(s);
+        g.roundRect(c2, 163 + 1, kw, h - 2, 4, fade(kInkSoft, 0.18f));
+        g.text("SELECT", c2 + 4, 163 + (h - g.lineHeight(ks)) * 0.5f, ks, kInkSoft);
+        g.text("Type", c2 + kw + 4, 163, s, kInkSoft);
     }
     const int running = (int)services::timers().size();
     if (running > 0) {
@@ -671,6 +724,22 @@ void TimerScene::drawTop(Gfx& g)
         }
     }
 
+    // Button prompts, bottom right.
+    {
+        struct P { const char* key; const char* label; };
+        P ps[3];
+        int n = 0;
+        if (t) ps[n++] = {"", t->finished ? "Restart" : t->running ? "Pause" : "Resume"};
+        if (t) ps[n++] = {"", "Menu"};
+        ps[n++] = {"", "New"};
+        constexpr float kScale = 0.4f, kGap = 12;
+        float total = kGap * (n - 1);
+        for (int i = 0; i < n; i++)
+            total += g.textWidth(ps[i].key, kScale * 1.3f) + 4 + g.textWidth(ps[i].label, kScale);
+        float x = 392 - total;
+        for (int i = 0; i < n; i++) x += drawPrompt(g, x, 218, ps[i].key, ps[i].label, kInkSoft, kScale) + kGap;
+    }
+
     // The focus cycle, if one is under way (it lives on the Focus tab).
     if (services::pomodoroActive()) {
         const pomo::State& p = services::pomodoro();
@@ -716,7 +785,7 @@ void TimerScene::drawTimers(Gfx& g)
         const CountdownTimer& t = timers[i];
         g.roundRect(x + 2, y + 2, w - 10, h - 4, 9, sel ? ui(hex(0xFFFFFF, 0xF0)) : ui(hex(0xFFFFFF, 0x90)));
         if (sel) g.roundRect(x + 2, y + 2, 4, h - 4, 2, kAccentTimer);
-        g.text(t.label.c_str(), x + 14, y + (h - g.lineHeight(0.5f)) * 0.5f, 0.5f, kInk);
+        g.textFit(t.label.c_str(), x + 14, y + (h - g.lineHeight(0.5f)) * 0.5f, w - 110, 0.5f, kInk);
         char buf[16];
         rtc::formatDuration(buf, sizeof buf, t.remaining(now) + 999);
         g.text(t.finished ? "Done" : buf, x + w - 18, y + (h - g.lineHeight(0.6f)) * 0.5f, 0.6f,
