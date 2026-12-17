@@ -117,9 +117,7 @@ void drawHero(Gfx& g, const Countdown& c)
     drawPanel(g, 14, 28, 372, 204);
     g.setDepth(depth::kContent);
     g.rect(14, 40, 4, 180, color);
-    g.clip(24, 36, 352, 30);
-    g.text(c.title.empty() ? "Untitled" : c.title.c_str(), 200, 40, 0.72f, c.title.empty() ? kInkSoft : kInk, Align::Center);
-    g.unclip();
+    g.textFit(c.title.empty() ? "Untitled" : c.title.c_str(), 200, 40, 348, 0.72f, c.title.empty() ? kInkSoft : kInk, Align::Center);
 
     // The number floats in front of the card.
     const Readout r = readout(c, w);
@@ -276,7 +274,7 @@ void CountdownsScene::drawTop(Gfx& g)
         g.setDepth(depth::kPanel);
         drawPanel(g, 14, 28, 372, 204);
         g.setDepth(depth::kContent);
-        drawIcon(g, IconId::Countdowns, 200, 100, 44, kAccentCd, kWhite);
+        drawIcon(g, IconId::Countdowns, 200, 100, 44, kAccentCd, ui(kWhite));   // the panel's surface
         g.text("Count the days to anything", 200, 140, 0.55f, kInk, Align::Center);
         g.text("Vacations, birthdays, or days since you quit", 200, 164, 0.45f, kInkSoft, Align::Center);
         g.text("Press  or tap + New countdown", 200, 196, 0.45f, kInkSoft, Align::Center);
@@ -321,11 +319,11 @@ void CountdownsScene::drawBottom(Gfx& g)
             }
 
             g.clip(x + 12, y, w - 90, h);
-            g.text(c->title.empty() ? "Untitled" : c->title.c_str(), x + 14, y + 3, 0.52f, wh.upcoming ? kInk : kInkSoft);
+            g.textFit(c->title.empty() ? "Untitled" : c->title.c_str(), x + 14, y + 3, w - 94, 0.52f, wh.upcoming ? kInk : kInkSoft);
             std::string sub = date::formatShort(wh.target);
             if (c->hasTime) sub += ", " + timeText(c->time);
             if (c->yearly) sub += "  ·  yearly";
-            g.text(sub.c_str(), x + 14, y + 21, 0.4f, kInkSoft);
+            g.textFit(sub.c_str(), x + 14, y + 21, w - 94, 0.4f, kInkSoft);
             g.unclip();
         });
     }
@@ -351,6 +349,7 @@ void CountdownEditScene::editTitle(App& app)
     if (!c) return;
     const int id = id_;
     const bool firstAsk = isNew_ && !asked_;
+    if (!firstAsk) sound::play(Sfx::Open);   // the first ask follows the list's Open
     asked_ = true;
     app.push(std::make_unique<TextEditScene>("Countdown", c->title, TextEditScene::SingleLine, 60,
         [this, id, firstAsk](App&, bool saved, const std::string& text) {
@@ -394,6 +393,7 @@ void CountdownEditScene::update(App& app, const Input& in, float)
         return;
     }
     if (in.tappedIn(kFX, kDateY, 200, kFieldH)) {
+        sound::play(Sfx::Open);
         app.push(std::make_unique<DatePickerScene>("Countdown date", c->date, false, [id](App&, int d) {
             if (Countdown* x = countdowns::find(id); x && d > 0) x->date = d;
         }));
@@ -416,6 +416,7 @@ void CountdownEditScene::update(App& app, const Input& in, float)
         if (in.tappedIn(kColX + k * kColStep, kColY, kColStep - 2, kColH)) { c->color = k; sound::play(Sfx::Tap); }
 
     if (!isNew_ && (in.pressed(KEY_Y) || in.tappedIn(8, kEBtnY, 96, kEBtnH))) {
+        sound::play(Sfx::Open);
         app.push(std::make_unique<DialogScene>("Delete countdown?", "\"" + c->title + "\" will be removed.",
             "Delete", "Cancel", [id](App& a, bool ok) {
                 if (!ok) return;
@@ -444,10 +445,8 @@ void CountdownEditScene::drawBottom(Gfx& g)
     focus::add(kFX, kTitleY, kFW, kTitleH);
     g.roundRect(kFX, kTitleY, kFW, kTitleH, 10, held_ == 0 ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0xE8)));
     g.text("COUNTDOWN", kFX + 10, kTitleY + 2, 0.38f, kInkSoft);
-    g.clip(kFX + 8, kTitleY, kFW - 16, kTitleH);
-    g.text(c->title.empty() ? "Tap to name it" : c->title.c_str(), kFX + 10, kTitleY + 15, 0.52f,
-           c->title.empty() ? fade(kInkSoft, 0.7f) : kInk);
-    g.unclip();
+    g.textFit(c->title.empty() ? "Tap to name it" : c->title.c_str(), kFX + 10, kTitleY + 15, kFW - 20, 0.52f,
+              c->title.empty() ? fade(kInkSoft, 0.7f) : kInk);
 
     g.text("DATE", kFX + 2, kDateY - 13, 0.35f, kInkSoft);
     focus::add(kFX, kDateY, 200, kFieldH);
@@ -478,6 +477,10 @@ void CountdownEditScene::drawBottom(Gfx& g)
         if (k == c->color) g.circle(cx, cy, 12, fade(countdownColor(k), 0.35f));
         g.circle(cx, cy, 8, countdownColor(k));
     }
+    const char* hint = c->hasTime ? (isNew_ ? "\uE001 Done   \uE002 Title   \uE004\uE005 \u00B115 min"
+                                            : "\uE001 Done   \uE002 Title   \uE003 Delete   \uE004\uE005 \u00B115 min")
+                                  : (isNew_ ? "\uE001 Done   \uE002 Title" : "\uE001 Done   \uE002 Title   \uE003 Delete");
+    g.text(hint, 160, kColY + kColH + 3, 0.38f, kInkSoft, Align::Center);
 
     if (!isNew_) drawButton(g, 8, kEBtnY, 96, kEBtnH, "Delete", held_ == 2, kDanger);
     drawButton(g, 216, kEBtnY, 96, kEBtnH, "Done", held_ == 3, accent);

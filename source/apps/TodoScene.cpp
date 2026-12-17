@@ -98,6 +98,7 @@ void TodoScene::toggle(int taskIndex)
 void TodoScene::quickAdd(App& app)
 {
     const int group = tab_;
+    sound::play(Sfx::Open);
     app.push(std::make_unique<TextEditScene>(
         "New task", "", TextEditScene::SingleLine, 80,
         [this, group](App&, bool saved, const std::string& text) {
@@ -266,10 +267,12 @@ void TodoScene::drawBottom(Gfx& g)
             drawCheckbox(g, x + 12, y + (h - 22) * 0.5f, 22, t.done, kAccentTodo);
             const std::string due = dueLabel(t);
             const float ty = due.empty() ? y + (h - g.lineHeight(0.52f)) * 0.5f : y + 3;
-            g.text(t.title.c_str(), x + kCheckW, ty, 0.52f, t.done ? kInkSoft : kInk);
-            if (t.done) g.rect(x + kCheckW, ty + g.lineHeight(0.52f) * 0.5f, g.textWidth(t.title.c_str(), 0.52f), 1.2f, kInkSoft);
+            // Text stays inside the row card (which ends at x + w - 8).
+            const float textW = w - 8 - kCheckW - 8;
+            const float tw = g.textFit(t.title.c_str(), x + kCheckW, ty, textW, 0.52f, t.done ? kInkSoft : kInk);
+            if (t.done) g.rect(x + kCheckW, ty + g.lineHeight(0.52f) * 0.5f, tw, 1.2f, kInkSoft);
             if (!due.empty())
-                g.text(due.c_str(), x + kCheckW, y + 21, 0.4f, (!t.done && t.due < date::today()) ? kDanger : kInkSoft);
+                g.textFit(due.c_str(), x + kCheckW, y + 21, textW, 0.4f, (!t.done && t.due < date::today()) ? kDanger : kInkSoft);
         });
     }
     drawButton(g, kAddX, kAddY, kAddW, kAddH, "+  New task", held_ == 0, kAccentTodo);
@@ -303,6 +306,7 @@ void TaskEditScene::update(App& app, const Input& in, float dt)
 
     if (in.tappedIn(kFieldX, kTitleY, kFieldW, kTitleH)) {
         const int id = id_;
+        sound::play(Sfx::Open);
         app.push(std::make_unique<TextEditScene>("Task", t->title, TextEditScene::SingleLine, 80,
             [id](App&, bool saved, const std::string& text) {
                 if (Task* x = todos::find(id); x && saved && !text.empty()) { x->title = text; todos::save(); }
@@ -311,6 +315,7 @@ void TaskEditScene::update(App& app, const Input& in, float dt)
     }
     if (in.pressed(KEY_X) || in.tappedIn(kFieldX, kNotesY, kFieldW, kNotesH)) {
         const int id = id_;
+        sound::play(Sfx::Open);
         app.push(std::make_unique<TextEditScene>("Notes", t->notes, TextEditScene::MultiLine, 1000,
             [id](App&, bool saved, const std::string& text) {
                 if (Task* x = todos::find(id); x && saved) { x->notes = text; todos::save(); }
@@ -325,8 +330,10 @@ void TaskEditScene::update(App& app, const Input& in, float dt)
             sound::play(Sfx::Toggle);
         }
     }
-    if (in.pressed(KEY_L)) { t->priority = std::max(1, t->priority - 1); todos::save(); }
-    if (in.pressed(KEY_R)) { t->priority = std::min(5, t->priority + 1); todos::save(); }
+    const int prio = t->priority;
+    if (in.pressed(KEY_L)) t->priority = std::max(1, t->priority - 1);
+    if (in.pressed(KEY_R)) t->priority = std::min(5, t->priority + 1);
+    if (t->priority != prio) { todos::save(); sound::play(Sfx::Toggle); }
 
     for (int c = 0; c < 4; c++) {
         float x = kFieldX + c * (kFieldW / 4);
@@ -347,6 +354,7 @@ void TaskEditScene::update(App& app, const Input& in, float dt)
 
     if (in.tappedIn(8, kBtnY, 96, kBtnH) || in.pressed(KEY_Y)) {
         const int id = id_;
+        sound::play(Sfx::Open);
         app.push(std::make_unique<DialogScene>("Delete task?", "\"" + t->title + "\" will be removed.",
             "Delete", "Cancel", [id](App& a, bool ok) {
                 if (!ok) return;
@@ -371,14 +379,18 @@ void TaskEditScene::drawTop(Gfx& g)
     drawPanel(g, 20, 30, 360, 196);
     g.setDepth(depth::kContent);
     g.rect(20, 40, 4, 176, priorityColor(t->priority));
-    g.textWrapped(t->title.c_str(), 38, 40, 0.75f, kInk, 330);
+    // A long title gets smaller rather than running into the line below.
+    const float titleScale = g.textWidth(t->title.c_str(), 0.75f) <= 2 * 320 ? 0.75f : 0.55f;
+    g.clip(30, 36, 350, 62);
+    g.textWrapped(t->title.c_str(), 38, 40, titleScale, kInk, 330);
+    g.unclip();
     std::string meta = std::string(priorityName(t->priority)) + " priority";
     if (t->due) meta += "  ·  due " + date::formatShort(t->due);
     g.text(meta.c_str(), 38, 100, 0.5f, kInkSoft);
     const float y = notes_.begin(g, 30, 122, 346, 80) + 4;
     notes_.end(g, notes_.text(g, t->notes.empty() ? std::string("No notes") : t->notes, 38, y, 330, 0.48f,
                               t->notes.empty() ? fade(kInkSoft, 0.6f) : kInk) + 4);
-    g.text("Changes save automatically", 200, 206, 0.4f, kInkSoft, Align::Center);
+    g.text("\uE001 Done   \uE002 Notes   \uE003 Delete   \uE004\uE005 Priority", 200, 206, 0.4f, kInkSoft, Align::Center);
 }
 
 void TaskEditScene::drawBottom(Gfx& g)

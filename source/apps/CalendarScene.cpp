@@ -185,6 +185,7 @@ void CalendarScene::openDay(App& app)
     std::vector<std::string> opts;
     for (const DayItem& it : items) opts.push_back(it.title);
     opts.push_back("+ New event");
+    sound::play(Sfx::Open);
     app.push(std::make_unique<ActionSheetScene>(date::formatShort(selected_), opts, [this, items](App& a, int choice) {
         if (choice < 0) return;
         if (choice == (int)items.size()) newEvent(a);
@@ -208,7 +209,11 @@ void CalendarScene::update(App& app, const Input& in, float dt)
 
     held_ = in.holdingIn(8, kBtnY, 200, kBtnH) ? 0 : in.holdingIn(212, kBtnY, 100, kBtnH) ? 1 : -1;
     if (in.pressed(KEY_X) || in.tappedIn(8, kBtnY, 200, kBtnH)) { newEvent(app); return; }
-    if (in.pressed(KEY_Y) || in.tappedIn(212, kBtnY, 100, kBtnH)) {
+    // Today: Y in month and week; in the agenda Y is the item menu (as in
+    // other lists), so D-pad left goes to today there.
+    const bool agendaMenu = view_ == 2 && !agenda_.empty();
+    const bool todayKey = agendaMenu ? in.pressed(KEY_DLEFT) : in.pressed(KEY_Y);
+    if (todayKey || in.tappedIn(212, kBtnY, 100, kBtnH)) {
         select(date::today());
         if (view_ == 2) list_.setSelected(0);
         sound::play(Sfx::Tap);
@@ -220,8 +225,8 @@ void CalendarScene::update(App& app, const Input& in, float dt)
     }
 
     if (view_ == 2) {
-        if (in.pressed(KEY_L)) { select(date::addDays(selected_, -7)); list_.setSelected(0); }
-        if (in.pressed(KEY_R)) { select(date::addDays(selected_, 7)); list_.setSelected(0); }
+        if (in.pressed(KEY_L)) { select(date::addDays(selected_, -7)); list_.setSelected(0); sound::play(Sfx::Tap); }
+        if (in.pressed(KEY_R)) { select(date::addDays(selected_, 7)); list_.setSelected(0); sound::play(Sfx::Tap); }
         int picked = list_.update(in, dt);
         if (picked >= 0 && picked < (int)agenda_.size()) {
             const AgendaRow r = agenda_[picked];
@@ -232,6 +237,11 @@ void CalendarScene::update(App& app, const Input& in, float dt)
         const int lp = list_.longPressed();
         if (lp >= 0 && lp < (int)agenda_.size()) {
             const AgendaRow r = agenda_[lp];
+            itemMenu(app, itemsOn(r.date)[r.index]);
+            return;
+        }
+        if (agendaMenu && in.pressed(KEY_Y)) {
+            const AgendaRow r = agenda_[std::min(list_.selected(), (int)agenda_.size() - 1)];
             itemMenu(app, itemsOn(r.date)[r.index]);
         }
         return;
@@ -330,8 +340,8 @@ void CalendarScene::drawTop(Gfx& g)
         if (i == highlight) g.roundRect(132, y, 246, kRowH, 6, fade(it.color, 0.16f));
         g.roundRect(136, y + 2, 4, 22, 2, it.color);
         day_.clip(g, 146, y, 232, 26);
-        g.text(it.title.c_str(), 146, y, 0.5f, it.done ? kInkSoft : kInk);
-        g.text(it.sub.c_str(), 146, y + 15, 0.38f, kInkSoft);
+        g.textFit(it.title.c_str(), 146, y, 228, 0.5f, it.done ? kInkSoft : kInk);
+        g.textFit(it.sub.c_str(), 146, y + 15, 228, 0.38f, kInkSoft);
         day_.unclip(g);
     }
     day_.end(g, y + 2);
@@ -390,28 +400,29 @@ void CalendarScene::drawWeek(Gfx& g)
         const float y = kWeekY + 26 + i * kWeekRowH;
         const bool sel = d == selected_;
         g.roundRect(6, y + 1, 308, kWeekRowH - 2, 8,
-                    sel ? ui(hex(0xFFFFFF, 0xF4)) : hex(0xFFFFFF, d == today ? 0xB0 : 0x70));
+                    sel ? ui(hex(0xFFFFFF, 0xF4)) : ui(hex(0xFFFFFF, d == today ? 0xB0 : 0x70)));
         if (sel) g.roundRect(6, y + 1, 4, kWeekRowH - 2, 2, kAccentCal);
         char label[16];
         snprintf(label, sizeof label, "%s %d", date::weekdayShort(i), dd.d);
         g.text(label, 16, y + 2, 0.45f, d == today ? kAccentCal : kInk);
         const auto& items = itemsOn(d);
+        // Up to two titles, then "+N" for the rest (kept clear of the titles).
+        const int shown = std::min(2, (int)items.size());
+        char more[16] = "";
+        if ((int)items.size() > shown) snprintf(more, sizeof more, "+%d", (int)items.size() - shown);
+        const float right = more[0] ? 306 - g.textWidth(more, 0.42f) - 6 : 310;
         float x = 70;
-        int shown = 0;
-        g.clip(70, y, 240, kWeekRowH);
-        for (const DayItem& it : items) {
-            if (shown == 2) break;
+        g.clip(70, y, right - 70, kWeekRowH);
+        for (int k = 0; k < shown; k++) {
+            const DayItem& it = items[k];
             g.roundRect(x, y + 4, 3, 12, 1.5f, it.color);
             x += 7;
-            x += g.text(it.title.c_str(), x, y + 3, 0.42f, it.done ? kInkSoft : kInk) + 12;
-            shown++;
+            // The first title leaves room for the second when there is one.
+            const float maxW = (k == 0 && shown == 2) ? std::max(40.0f, (right - x) * 0.55f) : right - x;
+            x += g.textFit(it.title.c_str(), x, y + 3, maxW, 0.42f, it.done ? kInkSoft : kInk) + 12;
         }
         g.unclip();
-        if ((int)items.size() > shown) {
-            char more[16];
-            snprintf(more, sizeof more, "+%d", (int)items.size() - shown);
-            g.text(more, 306, y + 3, 0.42f, kInkSoft, Align::Right);
-        }
+        if (more[0]) g.text(more, 306, y + 3, 0.42f, kInkSoft, Align::Right);
     }
 }
 
@@ -438,8 +449,8 @@ void CalendarScene::drawAgenda(Gfx& g)
                     sel ? ui(hex(0xFFFFFF, 0xF0)) : (i == pressed ? ui(hex(0xFFFFFF, 0xC0)) : ui(hex(0xFFFFFF, 0x88))));
         g.roundRect(x + 50, y + 7, 3, h - 14, 1.5f, it.color);
         g.clip(x + 58, y, w - 70, h);
-        g.text(it.title.c_str(), x + 58, y + 3, 0.48f, it.done ? kInkSoft : kInk);
-        g.text(it.sub.c_str(), x + 58, y + 18, 0.38f, kInkSoft);
+        g.textFit(it.title.c_str(), x + 58, y + 3, w - 72, 0.48f, it.done ? kInkSoft : kInk);
+        g.textFit(it.sub.c_str(), x + 58, y + 18, w - 72, 0.38f, kInkSoft);
         g.unclip();
     });
 }
@@ -452,7 +463,9 @@ void CalendarScene::drawBottom(Gfx& g)
     else if (view_ == 1) drawWeek(g);
     else drawAgenda(g);
     drawButton(g, 8, kBtnY, 200, kBtnH, "+  New event", held_ == 0, kAccentCal);
-    drawChip(g, 212, kBtnY, 100, kBtnH, "Today", false, held_ == 1, kAccentCal);
+    // The chip names its key: Y, or D-pad left in the agenda (Y is the item menu there).
+    drawChip(g, 212, kBtnY, 100, kBtnH, view_ == 2 && !agenda_.empty() ? "\uE07B Today" : "\uE003 Today",
+             false, held_ == 1, kAccentCal);
 }
 
 // =========================================================== EventEditScene
@@ -505,6 +518,7 @@ void EventEditScene::update(App& app, const Input& in, float)
     if (in.holdingIn(216, kEBtnY, 96, kEBtnH)) held_ = 3;
 
     if (in.tappedIn(kFX, kTitleY, kFW, kTitleH) || (isNew_ && e->title.empty() && in.pressed(KEY_X))) {
+        sound::play(Sfx::Open);
         app.push(std::make_unique<TextEditScene>("Event", e->title, TextEditScene::SingleLine, 60,
             [id](App&, bool saved, const std::string& text) {
                 if (Event* x = events::find(id); x && saved) x->title = text;
@@ -512,6 +526,7 @@ void EventEditScene::update(App& app, const Input& in, float)
         return;
     }
     if (in.pressed(KEY_X)) {
+        sound::play(Sfx::Open);
         app.push(std::make_unique<TextEditScene>("Event notes", e->notes, TextEditScene::MultiLine, 1000,
             [id](App&, bool saved, const std::string& text) {
                 if (Event* x = events::find(id); x && saved) x->notes = text;
@@ -519,6 +534,7 @@ void EventEditScene::update(App& app, const Input& in, float)
         return;
     }
     if (in.tappedIn(kFX, kDateY, 200, kRowH)) {
+        sound::play(Sfx::Open);
         app.push(std::make_unique<DatePickerScene>("Event date", e->date, false, [id](App&, int d) {
             if (Event* x = events::find(id); x && d > 0) x->date = d;
         }));
@@ -534,25 +550,27 @@ void EventEditScene::update(App& app, const Input& in, float)
             if (in.tappedIn(x, kTimeY, 32, kRowH)) { bump(*e, w, -15); sound::play(Sfx::Tap); }
             if (in.tappedIn(x + half - 36, kTimeY, 32, kRowH)) { bump(*e, w, 15); sound::play(Sfx::Tap); }
         }
-        if (in.repeated(KEY_LEFT)) bump(*e, 0, -15);
-        if (in.repeated(KEY_RIGHT)) bump(*e, 0, 15);
-        if (in.repeated(KEY_DOWN)) bump(*e, 1, -15);
-        if (in.repeated(KEY_UP)) bump(*e, 1, 15);
+        // Circle Pad (the D-pad moves the focus highlight here).
+        if (in.repeated(KEY_LEFT)) { bump(*e, 0, -15); sound::play(Sfx::Tap); }
+        if (in.repeated(KEY_RIGHT)) { bump(*e, 0, 15); sound::play(Sfx::Tap); }
+        if (in.repeated(KEY_DOWN)) { bump(*e, 1, -15); sound::play(Sfx::Tap); }
+        if (in.repeated(KEY_UP)) { bump(*e, 1, 15); sound::play(Sfx::Tap); }
     }
 
     for (int r = 0; r < events::kRepeatCount; r++) {
         const float w = kFW / events::kRepeatCount;
         if (in.tappedIn(kFX + r * w, kRepY, w - 4, 26)) { e->repeat = r; sound::play(Sfx::Toggle); }
     }
-    if (in.pressed(KEY_R)) e->repeat = (e->repeat + 1) % events::kRepeatCount;
+    if (in.pressed(KEY_R)) { e->repeat = (e->repeat + 1) % events::kRepeatCount; sound::play(Sfx::Toggle); }
     for (int c = 0; c < kEventColorCount; c++) {
         if (in.tappedIn(kFX + 70 + c * 38, kColY, 34, 24)) { e->color = c; sound::play(Sfx::Tap); }
     }
-    if (in.pressed(KEY_L)) e->color = (e->color + 1) % kEventColorCount;
+    if (in.pressed(KEY_L)) { e->color = (e->color + 1) % kEventColorCount; sound::play(Sfx::Toggle); }
 
     if (!isNew_ && (in.pressed(KEY_Y) || in.tappedIn(8, kEBtnY, 96, kEBtnH))) {
         std::string msg = "\"" + (e->title.empty() ? std::string("Untitled") : e->title) + "\" will be removed";
         msg += e->repeat ? ", including every repeat." : ".";
+        sound::play(Sfx::Open);
         app.push(std::make_unique<DialogScene>("Delete event?", msg, "Delete", "Cancel", [id](App& a, bool ok) {
             if (!ok) return;
             auto& v = events::all();
@@ -573,7 +591,7 @@ void EventEditScene::drawTop(Gfx& g)
     drawPanel(g, 20, 30, 360, 196);
     g.setDepth(depth::kContent);
     g.rect(20, 40, 4, 176, eventColor(e->color));
-    g.text(e->title.empty() ? "Untitled event" : e->title.c_str(), 38, 40, 0.8f, e->title.empty() ? kInkSoft : kInk);
+    g.textFit(e->title.empty() ? "Untitled event" : e->title.c_str(), 38, 40, 334, 0.8f, e->title.empty() ? kInkSoft : kInk);
     g.text(date::formatLong(e->date).c_str(), 38, 76, 0.55f, kInk);
     g.text(timeRange(*e).c_str(), 38, 98, 0.55f, kInkSoft);
     std::string rep = e->repeat ? std::string("Repeats ") + events::repeatName(e->repeat) : "Does not repeat";
@@ -581,7 +599,8 @@ void EventEditScene::drawTop(Gfx& g)
     g.text(rep.c_str(), 38, 120, 0.5f, kInkSoft);
     g.textWrapped(e->notes.empty() ? "Press  to add notes" : e->notes.c_str(), 38, 146, 0.45f,
                   e->notes.empty() ? fade(kInkSoft, 0.7f) : kInk, 330);
-    g.text(" Done    Color    Repeat    Time", 200, 206, 0.4f, kInkSoft, Align::Center);
+    g.text(e->notes.empty() ? "\uE001 Done   \uE004 Color   \uE005 Repeat   \uE077 Time"
+                            : "\uE001 Done   \uE002 Notes   \uE004 Color   \uE005 Repeat   \uE077 Time", 200, 206, 0.4f, kInkSoft, Align::Center);
 }
 
 void EventEditScene::drawBottom(Gfx& g)
@@ -594,8 +613,8 @@ void EventEditScene::drawBottom(Gfx& g)
     focus::add(kFX, kDateY, 200, kRowH);
     g.roundRect(kFX, kTitleY, kFW, kTitleH, 10, held_ == 0 ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0xE8)));
     g.text("EVENT", kFX + 10, kTitleY + 2, 0.38f, kInkSoft);
-    g.text(e->title.empty() ? "Tap to name it" : e->title.c_str(), kFX + 10, kTitleY + 15, 0.52f,
-           e->title.empty() ? fade(kInkSoft, 0.7f) : kInk);
+    g.textFit(e->title.empty() ? "Tap to name it" : e->title.c_str(), kFX + 10, kTitleY + 15, kFW - 20, 0.52f,
+              e->title.empty() ? fade(kInkSoft, 0.7f) : kInk);
 
     g.roundRect(kFX, kDateY, 200, kRowH, 10, held_ == 1 ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0xE8)));
     g.text(date::formatShort(e->date).c_str(), kFX + 10, kDateY + 6, 0.5f, kInk);
