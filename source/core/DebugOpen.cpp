@@ -8,6 +8,9 @@
 
 #include "apps/AppRegistry.hpp"
 #include "apps/DataStores.hpp"
+#include "apps/ExpenseStore.hpp"
+#include "apps/JournalScene.hpp"
+#include "apps/ListsScene.hpp"
 #include "apps/SettingsScene.hpp"
 #include "apps/InkRecorderScene.hpp"
 #include "apps/FindScene.hpp"
@@ -329,6 +332,11 @@ void debugAutoOpen(App& app)
         app.push(std::make_unique<DialogScene>("Delete this note?", "It will be removed from your SD card. This can't be undone.",
                                                "Delete", "Cancel", nullptr, true));
         return;
+    }
+    if (strcmp(base, "transfer") == 0 && debugDemo()) {   // sample lists, journal and expenses for the web pages
+        { ListsScene seedLists; }
+        { JournalScene seedJournal; }
+        expenses::seedDemo(date::today());
     }
     int i = apps::find(base);
     if (i >= 0) app.push(apps::create(i));

@@ -32,3 +32,5 @@ $CXX -Itests/stubs -Isource tests/expense_test.cpp source/apps/ExpenseMath.cpp s
 "$out/expense_test"
 $CXX -Itests/stubs -Isource tests/calcmodes_test.cpp source/apps/CalcModes.cpp source/apps/TrackerMath.cpp source/core/Date.cpp -o "$out/calcmodes_test"
 "$out/calcmodes_test"
+$CXX -Itests/stubs -Isource tests/transfer_test.cpp source/apps/TransferMath.cpp source/core/Date.cpp -o "$out/transfer_test"
+"$out/transfer_test"

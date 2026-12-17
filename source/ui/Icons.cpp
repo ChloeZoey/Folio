@@ -234,6 +234,24 @@ void drawIcon(Gfx& g, IconId id, float cx, float cy, float size, u32 fg, u32 bg)
         g.roundRect(std::round(X(19)), std::round(Y(18)), std::round(11 * u), std::round(7 * u), 2 * u, fg);   // clasp tab
         g.circle(X(24), Y(21.5f), 1.7f * u, bg);
         break;
+
+    case IconId::Transfer: {   // Wi-Fi: a dot and two arcs fanning up from it (no cut-outs)
+        auto arc = [&](float r) {
+            const int n = 10;
+            const float a0 = -kPi * 0.76f, a1 = -kPi * 0.24f;
+            for (int i = 0; i < n; i++) {
+                const float t0 = a0 + (a1 - a0) * i / n, t1 = a0 + (a1 - a0) * (i + 1) / n;
+                g.line(X(16 + r * std::cos(t0)), Y(25 + r * std::sin(t0)), X(16 + r * std::cos(t1)),
+                       Y(25 + r * std::sin(t1)), 3.4f * u, fg);
+                g.circle(X(16 + r * std::cos(t1)), Y(25 + r * std::sin(t1)), 1.7f * u, fg);   // round joins and end
+            }
+            g.circle(X(16 + r * std::cos(a0)), Y(25 + r * std::sin(a0)), 1.7f * u, fg);
+        };
+        arc(8.5f);
+        arc(15.5f);
+        g.circle(X(16), Y(25), 3 * u, fg);
+        break;
+    }
     }
 }
 

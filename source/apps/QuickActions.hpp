@@ -27,6 +27,7 @@ enum class Id {
     WriteJournal,                                  // Journal
     NewList, RecentList,                           // Lists
     NewExpense, ExpensesThisMonth,                 // Expenses
+    StartSharing,                                  // Transfer
 };
 
 struct Action {

@@ -52,6 +52,7 @@ Contact* find(int id);
 bool exportVcf(int* count, const Progress& progress = Progress());
 bool importVcf(int* count, const Progress& progress = Progress());   // adds contacts not already present
 std::string vcfPath();
+std::string vcfText(const Progress& progress = Progress());   // all contacts as vCard 3.0 (what exportVcf writes)
 }
 
 // ---------------------------------------------------------------- Notes

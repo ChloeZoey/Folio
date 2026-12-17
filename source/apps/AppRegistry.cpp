@@ -18,6 +18,7 @@
 #include "apps/StopwatchScene.hpp"
 #include "apps/TimerScene.hpp"
 #include "apps/TodoScene.hpp"
+#include "apps/TransferScene.hpp"
 #include "scenes/PlaceholderScene.hpp"
 #include "ui/Theme.hpp"
 
@@ -74,6 +75,9 @@ const AppInfo kApps[] = {
     {"Expenses", "Track spending against a monthly budget, by category.",
      IconId::Expenses, hex(0xE48FA0), hex(0xA03A55), 7,
      {"Quick add with a keypad", "Monthly budget, left per day", "Categories and 6-month chart", "CSV export"}},
+    {"Transfer", "Read, download and add to your Folio from a browser on the same Wi-Fi.",
+     IconId::Transfer, hex(0xD58BF0), hex(0x9A43C9), 7,
+     {"Pairing code each time", "Notes, journal, lists and more", ".vcf, .ics, .csv and backups", "Type notes on a keyboard"}},
 };
 
 } // namespace
@@ -110,6 +114,7 @@ std::unique_ptr<Scene> create(int index)
     case IconId::Journal: return std::make_unique<JournalScene>();
     case IconId::Lists: return std::make_unique<ListsScene>();
     case IconId::Expenses: return std::make_unique<ExpensesScene>();
+    case IconId::Transfer: return std::make_unique<TransferScene>();
     default:
         return std::make_unique<PlaceholderScene>(info);
     }

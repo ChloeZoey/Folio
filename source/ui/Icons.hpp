@@ -16,6 +16,7 @@ enum class IconId {
     Journal,
     Lists,                         // a clipboard checklist
     Expenses,
+    Transfer,                      // Wi-Fi waves: share with a browser
 };
 
 // Glyph centered on (cx, cy), designed on a 32-unit grid scaled to `size`.

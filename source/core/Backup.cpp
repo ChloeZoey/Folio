@@ -89,6 +89,11 @@ std::string create(int* fileCount, const char* suffix, const Progress& progress)
     return name;
 }
 
+std::vector<std::string> files()
+{
+    return dataFiles(storage::path("").substr(0, storage::path("").size() - 1));
+}
+
 std::vector<std::string> list()
 {
     std::vector<std::string> names;

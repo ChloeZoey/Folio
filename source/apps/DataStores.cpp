@@ -301,7 +301,7 @@ std::vector<std::string> vSplit(const std::string& s)
 }
 } // namespace
 
-bool exportVcf(int* count, const Progress& progress)
+std::string vcfText(const Progress& progress)
 {
     std::string out;
     int done = 0;
@@ -326,6 +326,12 @@ bool exportVcf(int* count, const Progress& progress)
         if (!c.notes.empty()) out += "NOTE:" + vEscape(c.notes) + "\r\n";
         out += "END:VCARD\r\n";
     }
+    return out;
+}
+
+bool exportVcf(int* count, const Progress& progress)
+{
+    const std::string out = vcfText(progress);
     if (count) *count = (int)all().size();
     return storage::writeTextAtomic(vcfPath(), out);
 }
