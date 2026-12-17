@@ -2,6 +2,7 @@
 
 #include <3ds.h>
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 
 #include "apps/CalcEngine.hpp"
@@ -23,9 +24,15 @@ namespace {
 const u32 kAccentCalc = hex(0x46536A);
 const u32 kOpColor = hex(0xF0A030);
 constexpr int kCols = 5, kRows = 6;
-constexpr float kPadX = 4, kPadY = 36, kGap = 3;   // back button above the keys
+// Whole-pixel keys (60 x 31) so edges and symbols stay sharp.
+constexpr float kPadX = 4, kPadY = 36, kGap = 3;   // back button and mode chips above the keys
 constexpr float kKeyW = (320 - 2 * kPadX - (kCols - 1) * kGap) / kCols;
-constexpr float kKeyH = (240 - kPadY - 4 - (kRows - 1) * kGap) / kRows;
+constexpr float kKeyH = 31;
+static_assert(kKeyW == 60, "keys should be whole pixels");
+// Mode chips beside the back button: touch twins of L (2nd) and R (DEG/RAD).
+constexpr float kChipY = 6, kChipH = 26;
+constexpr float kSecondX = 44, kSecondW = 64;
+constexpr float kAngleX = 114, kAngleW = 64;
 constexpr size_t kMaxTape = 50;
 const char* const kFile = "calculator.json";
 
@@ -54,28 +61,70 @@ const Key kKeys[kRows * kCols] = {
 
 constexpr int kDelKey = 28;
 
-// Crisp + - × ÷ = symbols for the operator keys (the font's are tiny).
+// Crisp symbols for keys whose font glyphs are tiny or missing. Everything
+// is laid out on whole pixels around the pixel at (px, py), which is the
+// key's center rounded, so strokes are 3 px wide and perfectly symmetric.
 bool drawOpSymbol(Gfx& g, const char* label, float cx, float cy, u32 color)
 {
-    const float r = 7, t = 2.6f;
+    const float px = std::floor(cx), py = std::floor(cy);
+    const float mx = px + 0.5f, my = py + 0.5f;   // the center pixel's middle
+    const float r = 7, t = 3;                      // arms reach 7 px from the center pixel
+    auto hbar = [&](float y) { g.rect(px - r, y - 1, 2 * r + 1, t, color); };
     if (!strcmp(label, "+")) {
-        g.rect(cx - r, cy - t / 2, 2 * r, t, color);
-        g.rect(cx - t / 2, cy - r, t, 2 * r, color);
+        hbar(py);
+        g.rect(px - 1, py - r, t, 2 * r + 1, color);
     } else if (!strcmp(label, "-")) {
-        g.rect(cx - r, cy - t / 2, 2 * r, t, color);
+        hbar(py);
     } else if (!strcmp(label, "×")) {
-        g.line(cx - r * 0.75f, cy - r * 0.75f, cx + r * 0.75f, cy + r * 0.75f, t, color);
-        g.line(cx - r * 0.75f, cy + r * 0.75f, cx + r * 0.75f, cy - r * 0.75f, t, color);
+        const float d = 5.2f;
+        g.line(mx - d, my - d, mx + d, my + d, t, color);
+        g.line(mx - d, my + d, mx + d, my - d, t, color);
     } else if (!strcmp(label, "÷")) {
-        g.rect(cx - r, cy - t / 2, 2 * r, t, color);
-        g.circle(cx, cy - 5, 1.8f, color);
-        g.circle(cx, cy + 5, 1.8f, color);
+        hbar(py);
+        g.circle(mx, my - 5.5f, 2.0f, color);
+        g.circle(mx, my + 5.5f, 2.0f, color);
     } else if (!strcmp(label, "=")) {
-        g.rect(cx - r, cy - 4, 2 * r, t, color);
-        g.rect(cx - r, cy + 2, 2 * r, t, color);
+        hbar(py - 3);
+        hbar(py + 3);
+    } else if (!strcmp(label, "sqrt")) {
+        // Radical sign over an x: tick, down stroke, up stroke, overbar.
+        const float x0 = px - 11, base = py + 6, top = py - 7;
+        g.line(x0, py + 1, x0 + 3, py - 0.5f, 2, color);
+        g.line(x0 + 3, py - 0.5f, x0 + 7, base, 2, color);
+        g.line(x0 + 7, base, x0 + 12, top + 1, 2, color);
+        g.rect(x0 + 11, top, 13, 2, color);
+        g.text("x", x0 + 18, top + 2, 0.5f, color, Align::Center);
+    } else if (!strcmp(label, "Del")) {
+        // Backspace key: an arrow-shaped tag with an x cut through it.
+        const float l = px - 11, rgt = px + 10, h = 7;
+        g.rect(l + 6, py - h, rgt - l - 6, 2, color);
+        g.rect(l + 6, py + h - 1, rgt - l - 6, 2, color);
+        g.rect(rgt - 1, py - h, 2, 2 * h + 1, color);
+        g.line(l + 7, py - h + 1, l, my, 2, color);
+        g.line(l, my, l + 7, py + h, 2, color);
+        const float xc = px + 3, k = 3.2f;
+        g.line(xc - k, my - k, xc + k, my + k, 2, color);
+        g.line(xc - k, my + k, xc + k, my - k, 2, color);
     } else {
         return false;
     }
+    return true;
+}
+
+// "x^y", "x²" and "10^x" as a base with a raised exponent.
+bool drawPowerLabel(Gfx& g, const char* label, float cx, float cy, u32 color)
+{
+    const char* base; const char* exp;
+    if (!strcmp(label, "x^y")) { base = "x"; exp = "y"; }
+    else if (!strcmp(label, "x²")) { base = "x"; exp = "2"; }
+    else if (!strcmp(label, "10^x")) { base = "10"; exp = "x"; }
+    else return false;
+    const float bs = 0.6f, es = 0.42f;
+    const float bw = g.textWidth(base, bs), ew = g.textWidth(exp, es);
+    const float x = std::round(cx - (bw + ew + 1) * 0.5f);
+    const float y = std::round(cy - g.lineHeight(bs) * 0.5f);
+    g.text(base, x, y, bs, color);
+    g.text(exp, x + bw + 1, y - 3, es, color);
     return true;
 }
 
@@ -218,7 +267,7 @@ void CalculatorScene::press(int i, bool second)
 void CalculatorScene::update(App& app, const Input& in, float dt)
 {
     const bool backTap = back_.update(in);
-    second_ = (in.held & KEY_L) != 0;
+    second_ = (in.held & KEY_L) != 0 || secondLatch_;
     tapeList_.update(in, dt, ListView::kDpad, false);
     tapeList_.scrollBy(TopScroll::stickSpeed() * dt);
 
@@ -227,11 +276,21 @@ void CalculatorScene::update(App& app, const Input& in, float dt)
         float x, y;
         keyRect(i, x, y);
         if (in.holdingIn(x, y, kKeyW, kKeyH)) held_ = i;
-        if (in.tappedIn(x, y, kKeyW, kKeyH)) press(i, second_);
+        if (in.tappedIn(x, y, kKeyW, kKeyH)) {
+            press(i, second_);
+            secondLatch_ = false;   // like a real calculator's 2nd key: one use
+        }
     }
+    secondHeld_ = in.holdingIn(kSecondX, kChipY, kSecondW, kChipH);
+    angleHeld_ = in.holdingIn(kAngleX, kChipY, kAngleW, kChipH);
+    if (in.tappedIn(kSecondX, kChipY, kSecondW, kChipH)) {
+        secondLatch_ = !secondLatch_;
+        sound::play(Sfx::Toggle);
+    }
+    const bool angleTap = in.tappedIn(kAngleX, kChipY, kAngleW, kChipH);
 
     if (in.pressed(KEY_A)) evaluateNow();
-    if (in.pressed(KEY_R)) {
+    if (in.pressed(KEY_R) || angleTap) {
         degrees_ = !degrees_;
         sound::play(Sfx::Toggle);
         app.toast(degrees_ ? "Degrees" : "Radians");
@@ -306,6 +365,9 @@ void CalculatorScene::drawTop(Gfx& g)
 void CalculatorScene::drawBottom(Gfx& g)
 {
     back_.draw(g);
+    drawChip(g, kSecondX, kChipY, kSecondW, kChipH, "2nd", second_, secondHeld_, kOpColor);
+    drawChip(g, kAngleX, kChipY, kAngleW, kChipH, degrees_ ? "DEG" : "RAD", false, angleHeld_, kAccentCalc);
+    g.text(second_ ? "2nd functions" : "L: 2nd   R: DEG/RAD", 312, 12, 0.4f, kInkSoft, Align::Right);
     for (int i = 0; i < kRows * kCols; i++) {
         const Key& k = kKeys[i];
         float x, y;
@@ -324,10 +386,16 @@ void CalculatorScene::drawBottom(Gfx& g)
         if (held) { top = lerp(top, kInk, 0.12f); bot = lerp(bot, kInk, 0.12f); }
         g.roundRect(x, y + 1.5f, kKeyW, kKeyH, 8, kShadow);
         g.roundRectV(x, y + dy, kKeyW, kKeyH, 8, top, bot);
-        const char* label = (second_ && k.label2) ? k.label2 : k.label;
-        if (drawOpSymbol(g, label, x + kKeyW * 0.5f, y + dy + kKeyH * 0.5f, ink)) continue;
-        const float scale = strlen(label) > 2 ? 0.5f : 0.66f;
-        g.text(label, x + kKeyW * 0.5f, y + dy + (kKeyH - g.lineHeight(scale)) * 0.5f, scale,
-               (second_ && k.label2) ? kOpColor : ink, Align::Center);
+        const bool alt = second_ && k.label2;
+        const char* label = alt ? k.label2 : k.label;
+        // Second functions show in orange, except on the orange keys themselves.
+        const u32 labelInk = (alt && k.kind != Op) ? kOpColor : ink;
+        const float cx = x + kKeyW * 0.5f, cy = y + dy + kKeyH * 0.5f;
+        if (drawOpSymbol(g, label, cx, cy, labelInk)) continue;
+        if (drawPowerLabel(g, label, cx, cy, labelInk)) continue;
+        // One size per kind of key: words (sin, ln, Ans) smaller than digits.
+        const bool word = strlen(label) > 1 && strcmp(label, "π") != 0;
+        const float scale = word ? 0.52f : 0.66f;
+        g.text(label, std::round(cx), std::round(cy - g.lineHeight(scale) * 0.5f), scale, labelInk, Align::Center);
     }
 }

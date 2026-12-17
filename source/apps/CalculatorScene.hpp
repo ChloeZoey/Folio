@@ -43,6 +43,9 @@ private:
     bool justEvaluated_ = false;
     std::string error_;
     int held_ = -1;
-    bool second_ = false;
+    bool second_ = false;       // second functions showing (L held or 2nd latched)
+    bool secondLatch_ = false;  // the 2nd chip: one key press, then off
+    bool secondHeld_ = false;
+    bool angleHeld_ = false;
     BackButton back_;   // touch twin of B
 };
