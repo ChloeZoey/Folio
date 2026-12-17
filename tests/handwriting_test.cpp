@@ -5,6 +5,7 @@
 // tests segmentation, scale adaptation and word decoding more than real-world
 // accuracy; real handwriting needs testing on the console.
 #include "hw/Handwriting.hpp"
+#include "hw/Pad.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -26,12 +27,43 @@ static float gauss(float s) { return std::normal_distribution<float>(0, s)(rng);
 struct Writer {
     const Recognizer& rec;
     float messiness = 1.0f;
+    // "Console" mode: like the real pad. Any size and position (not on the
+    // guide lines), 60 Hz touch samples (sparse on fast strokes), whole
+    // pixels, and clipped to the pad. Pad pixels: x-height guide = 32 px,
+    // baseline 98 px below the pad top, 44 px above its bottom.
+    bool console = false;
+
+    // What the touch screen reports for a pen moving along `s` (line units).
+    Stroke touchSample(const Stroke& s) {
+        const float px = 1.0f / 32;                       // one pixel
+        const float step = uni(2.5f, 7.0f) * px;          // pen speed / 60 Hz
+        Stroke out;
+        auto emit = [&](P p) {
+            p.x = std::round(p.x / px + gauss(0.4f)) * px;
+            p.y = std::round(p.y / px + gauss(0.4f)) * px;
+            p.y = std::min(std::max(p.y, -98 * px), 44 * px);
+            if (out.empty() || std::fabs(out.back().x - p.x) + std::fabs(out.back().y - p.y) >= px) out.push_back(p);
+        };
+        emit(s[0]);
+        float carry = 0;
+        for (size_t i = 1; i < s.size(); i++) {
+            const float dx = s[i].x - s[i - 1].x, dy = s[i].y - s[i - 1].y, d = std::hypot(dx, dy);
+            float t = step - carry;
+            while (t <= d) { emit({s[i - 1].x + dx * t / d, s[i - 1].y + dy * t / d}); t += step; }
+            carry = d - (t - step);
+        }
+        emit(s.back());
+        if (out.size() == 1) out.push_back({out[0].x + 0.6f * px, out[0].y + 0.6f * px});
+        return out;
+    }
 
     std::vector<Stroke> write(const std::string& text) {
         std::vector<Stroke> out;
-        const float scale = uni(0.85f, 1.2f);
+        // On the console the ink has to fit the pad: 98 px above the guide
+        // baseline and 44 px below it (x-height guide 32 px), i.e. -3.06..1.37.
+        const float scale = console ? uni(0.7f, 2.1f) : uni(0.85f, 1.2f);
         const float shear = uni(-0.15f, 0.25f) * messiness;
-        float drift = uni(-0.15f, 0.15f);
+        float drift = console ? uni(-3.0f + 1.5f * scale, 1.3f - 0.55f * scale) / scale : uni(-0.15f, 0.15f);
         float x = uni(0, 0.5f);
         for (char ch : text) {
             if (ch == ' ') { x += uni(0.9f, 1.3f); continue; }
@@ -63,6 +95,7 @@ struct Writer {
                     st.push_back({(x + px) * scale, (py + drift) * scale});
                 }
                 if (rng() % 2) std::reverse(st.begin(), st.end());
+                if (console) st = touchSample(st);
                 out.push_back(st);
             }
             // Strokes of one letter come out in a random order.
@@ -73,6 +106,37 @@ struct Writer {
         return out;
     }
 };
+
+// Scores the recognizer on samples recorded on the console (Settings >
+// Advanced > Record handwriting samples): HWSAMPLES=path/to/hw-samples.txt.
+static void scoreSamples(const Recognizer& rec, const char* path)
+{
+    FILE* f = fopen(path, "rb");
+    if (!f) { printf("can't open %s\n", path); return; }
+    char line[65536];
+    int ok = 0, total = 0;
+    while (fgets(line, sizeof line, f)) {
+        char* tab = strchr(line, '\t');
+        if (!tab) continue;
+        *tab = 0;
+        const std::string want = line;
+        std::vector<Stroke> ink(1);
+        for (char* p = tab + 1; *p && *p != '\n';) {
+            if (*p == '|') { ink.emplace_back(); p++; continue; }
+            if (*p == ' ') { p++; continue; }
+            int x, y, n;
+            if (sscanf(p, "%d,%d%n", &x, &y, &n) != 2) break;
+            ink.back().push_back(hwpad::toLine((float)x, (float)y));
+            p += n;
+        }
+        const Result r = rec.recognize(ink, false);
+        ok += r.text == want;
+        total++;
+        if (r.text != want) printf("  %-14s -> %s\n", want.c_str(), r.text.c_str());
+    }
+    fclose(f);
+    printf("recorded samples: %d/%d right\n", ok, total);
+}
 
 int main()
 {
@@ -88,6 +152,7 @@ int main()
         rec.lexicon().setDictionary(std::move(data));
     }
     printf("dictionary: %zu words\n", rec.lexicon().dictionarySize());
+    if (const char* sp = getenv("HWSAMPLES")) { scoreSamples(rec, sp); return 0; }
     check(rec.lexicon().rank("zebra") == 1 && rec.lexicon().rank("the") == 2 && rec.lexicon().rank("zxqv") == 0 &&
           rec.lexicon().rank("a") >= 1 && rec.lexicon().rank("zzzzzzzzzzzz") == 0, "lexicon lookups");
 
@@ -168,42 +233,36 @@ int main()
                            "pocket", "meeting", "Call mom", "buy milk", "12:30", "2026", "May 5", "I am", "Okay!",
                            "why?", "e-mail", "don't", "end.", "a, b", "ZOO", "PDA", "x+y=z", "Sam & Max", "zebra",
                            "quartz", "jinx", "vexed", "glyph", "Wyoming", "8675309", "3.14", "Sunday", "pick up kids"};
-    Writer w{rec};
-    int ok = 0, total = 0;
-    std::map<std::string, int> wrong;
-    for (const char* word : words) {
-        int good = 0;
-        for (int trial = 0; trial < 12; trial++) {
-            lastInk = w.write(word);
-            Result r = rec.recognize(lastInk, false);
-            bool hit = r.text == word;
-            if (!hit) for (auto& a : r.alternatives) hit |= a == word && false;
-            good += hit;
-            if (!hit && wrong[word]++ < 2) printf("  %-12s -> %-12s alts:", word, r.text.c_str());
-            if (!hit && wrong[word] <= 2) {
-                for (auto& a : r.alternatives) printf(" [%s]", a.c_str());
-                printf("\n     ");
-                if (getenv("HWDEBUG") && std::string(word) == getenv("HWDEBUG")) {
-                    for (auto& s : lastInk) {
-                        float x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
-                        for (auto& p : s) { x0=std::min(x0,p.x); x1=std::max(x1,p.x); y0=std::min(y0,p.y); y1=std::max(y1,p.y); }
-                        printf("\n        stroke x %.2f..%.2f y %.2f..%.2f", x0, x1, y0, y1);
+    for (int mode = 0; mode < 2; mode++) {
+        Writer w{rec};
+        w.console = mode == 1;
+        printf(mode ? "-- console-like writing (any size/position, 60 Hz pixels) --\n" : "-- neat writing on the guide lines --\n");
+        int ok = 0, total = 0;
+        std::map<std::string, int> wrong;
+        for (const char* word : words) {
+            for (int trial = 0; trial < 12; trial++) {
+                lastInk = w.write(word);
+                Result r = rec.recognize(lastInk, false);
+                const bool hit = r.text == word;
+                ok += hit;
+                total++;
+                if (!hit && wrong[word]++ < 1 && getenv("HWVERBOSE")) {
+                    printf("  %-12s -> %-12s alts:", word, r.text.c_str());
+                    for (auto& a : r.alternatives) printf(" [%s]", a.c_str());
+                    printf("\n     ");
+                    for (auto& g : r.groups) {
+                        printf(" %s{", g.spaceBefore ? "| " : "");
+                        for (size_t k = 0; k < g.cands.size() && k < 3; k++) printf("%s%s:%.2f", k ? " " : "", g.cands[k].ch.c_str(), g.cands[k].cost);
+                        printf(" h%.2f}", g.bottom - g.top);
                     }
+                    printf("\n");
                 }
-                for (auto& g : r.groups) {
-                    printf(" %s{", g.spaceBefore ? "| " : "");
-                    for (size_t k = 0; k < g.cands.size() && k < 3; k++) printf("%s%s:%.2f", k ? " " : "", g.cands[k].ch.c_str(), g.cands[k].cost);
-                    printf(" h%.2f}", g.bottom - g.top);
-                }
-                printf("\n");
             }
         }
-        ok += good;
-        total += 12;
+        const float acc = 100.0f * ok / total;
+        printf("words exact: %d/%d (%.1f%%)\n", ok, total, acc);
+        check(acc >= 85.0f, mode ? "console-like word accuracy >= 85%" : "neat word accuracy >= 85%");
     }
-    const float acc = 100.0f * ok / total;
-    printf("words exact: %d/%d (%.1f%%)\n", ok, total, acc);
-    check(acc >= 85.0f, "word accuracy on synthetic writing >= 85%");
     printf(fails ? "handwriting: %d FAILED\n" : "handwriting: all passed\n", fails);
     return fails != 0;
 }

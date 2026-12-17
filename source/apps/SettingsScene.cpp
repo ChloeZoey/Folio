@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "apps/DataStores.hpp"
+#include "apps/InkRecorderScene.hpp"
 #include "apps/ZonePickerScene.hpp"
 #include "core/App.hpp"
 #include "core/Backup.hpp"
@@ -263,6 +264,7 @@ void SettingsScene::drawBottom(Gfx& g)
 
 namespace {
 constexpr float kRowX = 8, kRowY = 10, kRowW = 304, kRowH = 44;
+constexpr float kRow2Y = 156;   // handwriting samples
 }
 
 void AdvancedScene::toggleEncryption(App& app)
@@ -292,9 +294,14 @@ void AdvancedScene::toggleEncryption(App& app)
 
 void AdvancedScene::update(App& app, const Input& in, float)
 {
-    held_ = in.holdingIn(kRowX, kRowY, kRowW, kRowH) ? 0 : -1;
+    held_ = in.holdingIn(kRowX, kRowY, kRowW, kRowH) ? 0 : in.holdingIn(kRowX, kRow2Y, kRowW, kRowH) ? 1 : -1;
     if (in.pressed(KEY_A) || in.tappedIn(kRowX, kRowY, kRowW, kRowH)) {
         toggleEncryption(app);
+        return;
+    }
+    if (in.tappedIn(kRowX, kRow2Y, kRowW, kRowH)) {
+        sound::play(Sfx::Open);
+        app.push(std::make_unique<InkRecorderScene>());
         return;
     }
     if (in.pressed(KEY_B)) {
@@ -330,5 +337,9 @@ void AdvancedScene::drawBottom(Gfx& g)
     g.textWrapped("Read the warning on the top screen before turning this on.", 20, 70, 0.45f, kInkSoft, 280);
     g.textWrapped("Not encrypted: settings, alarms, timers, world clocks and exported contacts.vcf files.",
                   20, 112, 0.42f, kInkSoft, 280);
+    g.roundRect(kRowX, kRow2Y, kRowW, kRowH, 10, held_ == 1 ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0xE8)));
+    g.text("Record handwriting samples", kRowX + 14, kRow2Y + 6, 0.55f, kInk);
+    g.text("Write prompted words, saved to the SD card", kRowX + 14, kRow2Y + 24, 0.42f, kInkSoft);
+    g.text(">", kRowX + kRowW - 18, kRow2Y + 13, 0.46f, kInkSoft, Align::Right);
     drawHints(g, " Toggle    Back");
 }

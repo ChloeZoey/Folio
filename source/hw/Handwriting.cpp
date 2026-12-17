@@ -31,6 +31,7 @@ constexpr float kDictBonus = 0.12f;       // any dictionary word
 constexpr float kDictBonusPerChar = 0.05f;
 constexpr float kRarePunct = 0.15f;      // prior against less common symbols
 constexpr float kCharCost = 0.12f;
+constexpr float kScaleWordWeight = 0.0f;  // how much known words count when choosing the writing size
 constexpr int kBeam = 40;
 constexpr int kTopK = 5;
 constexpr size_t kMaxSamplesPerChar = 6;
@@ -765,7 +766,7 @@ float Recognizer::read(const std::vector<Stroke>& strokes, bool capitalizeFirst,
         size_t j = i + 1;
         while (j < atoms.size() && !atoms[j].spaceBefore) j++;
         words.push_back(decodeWord(strokes, atoms, i, j, capitalizeFirst && words.empty()));
-        total += words.back().empty() ? kInf : words.back()[0].shapeCost;
+        total += words.back().empty() ? kInf : words.back()[0].shapeCost - kScaleWordWeight * (words.back()[0].shapeCost - words.back()[0].cost);
         i = j;
     }
     auto join = [&](size_t replaceWord, size_t option) {
@@ -826,36 +827,69 @@ Result Recognizer::recognize(const std::vector<Stroke>& raw, bool capitalizeFirs
     for (Stroke& st : input)
         for (P& p : st) p.x -= slant * p.y;
 
-    // People don't write exactly on the guide lines: try a few writing sizes
-    // (the guides', what a first reading suggests, and a smaller and a bigger
-    // one) and keep the most consistent reading.
-    float bestCost = read(input, capitalizeFirst, best);
-    std::vector<float> small, tall, bottoms;
-    for (size_t i = 0; i < best.groups.size() && i < best.chars.size(); i++) {
-        const Group& g = best.groups[i];
-        const std::string& c = best.chars[i];
-        if (isXHeightLetter(c)) small.push_back(g.bottom - g.top);
-        else if (clsOf(c) == Upper || clsOf(c) == Digit || (c.size() == 1 && strchr("bdfhklt", c[0])))
-            tall.push_back((g.bottom - g.top) / 1.45f);
-        if (c.size() == 1 && !strchr("gjpqy,;()", c[0]) && clsOf(c) != Punct) bottoms.push_back(g.bottom);
+    // People don't write on the guide lines, so find the writing size from
+    // the ink: most strokes span the x-height (or a bit more, for ascenders
+    // and descenders) and most end on the baseline. Try sizes around that
+    // estimate and the guides' own, refine from the best reading's letters,
+    // and keep the most consistent reading.
+    std::vector<float> heights, bottoms;
+    float tallest = 0;
+    for (const Stroke& st : input) {
+        Box b;
+        b.add(st);
+        tallest = std::max(tallest, b.h());
     }
-    const float base = bottoms.empty() ? 0.0f : std::min(0.5f, std::max(-0.5f, median(bottoms)));
-    std::vector<float> scales{0.8f, 1.25f};
-    if (!small.empty()) scales.push_back(median(small));
-    if (!tall.empty()) scales.push_back(median(tall));
-    std::vector<float> tried{1.0f};
-    for (float xh : scales) {
-        xh = std::min(1.6f, std::max(0.6f, xh));
-        bool dup = false;
-        for (float t : tried) dup |= std::fabs(t - xh) < 0.07f;
-        if (dup && std::fabs(base) < 0.08f) continue;
-        tried.push_back(xh);
+    for (const Stroke& st : input) {
+        Box b;
+        b.add(st);
+        if (b.h() >= 0.35f * tallest) { heights.push_back(b.h()); bottoms.push_back(b.y1); }
+    }
+    const float hMed = heights.empty() ? 1.0f : median(heights);
+    const float inkBase = bottoms.empty() ? 0.0f : median(bottoms);
+
+    float bestCost = kInf;
+    std::vector<std::pair<float, float>> tried;
+    auto attempt = [&](float xh, float base) {
+        xh = std::min(4.0f, std::max(0.4f, xh));
+        for (const auto& t : tried)
+            if (std::fabs(t.first / xh - 1) < 0.06f && std::fabs(t.second - base) < 0.08f * xh) return;
+        tried.push_back({xh, base});
         std::vector<Stroke> strokes = input;
         for (Stroke& st : strokes)
             for (P& p : st) { p.x /= xh; p.y = (p.y - base) / xh; }
         Result r;
-        const float cost = read(strokes, capitalizeFirst, r) + 0.15f * std::fabs(std::log(xh));
-        if (cost < bestCost) { bestCost = cost; best = std::move(r); }
+        const float cost = read(strokes, capitalizeFirst, r);
+#ifdef HW_TRACE
+        fprintf(stderr, "   try xh %.2f base %.2f -> %-12s %.3f\n", xh, base, r.text.c_str(), cost);
+#endif
+        if (cost < bestCost) {
+            bestCost = cost;
+            best = std::move(r);
+            best.ink = std::move(strokes);
+            best.xHeight = xh;
+            best.baseline = base;
+        }
+    };
+    attempt(1.0f, 0.0f);   // on the guides
+    for (float k : {1.0f, 0.82f, 0.68f}) attempt(hMed * k, inkBase);
+
+    // Refine from the letters of the best reading.
+    for (int pass = 0; pass < 2; pass++) {
+        std::vector<float> small, tall, base;
+        for (size_t i = 0; i < best.groups.size() && i < best.chars.size(); i++) {
+            const Group& g = best.groups[i];
+            const std::string& c = best.chars[i];
+            if (isXHeightLetter(c)) small.push_back(g.bottom - g.top);
+            else if (clsOf(c) == Upper || clsOf(c) == Digit || (c.size() == 1 && strchr("bdfhklt", c[0])))
+                tall.push_back((g.bottom - g.top) / 1.45f);
+            if (c.size() == 1 && !strchr("gjpqy,;()", c[0]) && clsOf(c) != Punct) base.push_back(g.bottom);
+        }
+        if (small.empty() && tall.empty()) break;
+        // best's ink is already normalized by (xh0, base0): measure in those units.
+        const auto cur = tried.empty() ? std::make_pair(1.0f, 0.0f) : std::make_pair(best.xHeight, best.baseline);
+        const float rel = !small.empty() ? median(small) : median(tall);
+        const float shift = base.empty() ? 0.0f : median(base);
+        attempt(cur.first * rel, cur.second + shift * cur.first);
     }
     return best;
 }

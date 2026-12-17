@@ -45,6 +45,8 @@ struct Result {
     std::vector<std::string> alternatives;   // other readings, best first (excludes text)
     std::vector<Group> groups;               // segmentation, left to right
     std::vector<std::string> chars;          // chosen character per group
+    std::vector<Stroke> ink;                 // the input, deslanted and in line units (as groups index it)
+    float xHeight = 1, baseline = 0;         // writing size and baseline found, in input units
 };
 
 // Known words: a built-in list of common English words, an optional full

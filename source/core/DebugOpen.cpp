@@ -8,6 +8,7 @@
 #include "apps/AppRegistry.hpp"
 #include "apps/DataStores.hpp"
 #include "apps/SettingsScene.hpp"
+#include "apps/InkRecorderScene.hpp"
 #include "apps/FindScene.hpp"
 #include "apps/ScribbleScene.hpp"
 #include "scenes/LockScene.hpp"
@@ -154,6 +155,8 @@ void debugAutoOpen(App& app)
     base[sizeof base - 1] = 0;
     if (char* slash = strchr(base, '/')) *slash = 0;
 
+    if (strcmp(base, "advanced") == 0) { app.push(std::make_unique<AdvancedScene>()); return; }
+    if (strcmp(base, "samples") == 0) { app.push(std::make_unique<InkRecorderScene>()); return; }
     if (strcmp(base, "hand") == 0) {   // handwriting pad; "/ink" seeds writing, "/hold" keeps it unread
         settings().inputMethod = 1;      // not saved
         app.push(std::make_unique<TextEditScene>("New note", "Groceries:\n", TextEditScene::MultiLine, 2000, nullptr));

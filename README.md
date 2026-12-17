@@ -36,7 +36,13 @@ stroke order, dotting i's and crossing t's whenever you like.
 Recognition runs on the console: letter shapes are matched as point clouds, then whole
 words are read with an English dictionary (SCOWL, see `romfs/words-LICENSE.txt`) plus
 the words you use. What it learns is kept in `handwriting.json`, encrypted along with the
-rest of your data when encryption is on.
+rest of your data when encryption is on. Words can be any size and needn't sit on the
+guide lines: the writing size and baseline are found from the ink.
+
+**Handwriting samples** (Settings > Advanced) shows words to write and saves your ink with
+each word to `hw-samples.txt` in the PocketOS folder (not encrypted). Score the recognizer
+on them on a PC with `HWSAMPLES=hw-samples.txt` and the handwriting test binary built by
+`tools/test.sh`.
 
 ## Privacy and security
 

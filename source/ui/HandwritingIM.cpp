@@ -24,6 +24,7 @@
 #include "core/Utf8.hpp"
 #include "hw/Handwriting.hpp"
 #include "hw/HandwritingStore.hpp"
+#include "hw/Pad.hpp"
 #include "ui/Gfx.hpp"
 #include "ui/InputMethod.hpp"
 #include "ui/Theme.hpp"
@@ -35,15 +36,18 @@ namespace {
 
 // Layout (bottom screen; the editor's toolbar uses y < 34).
 constexpr float kCandX = 4, kCandY = 37, kCandH = 24;
-constexpr float kPadX = 4, kPadY = 64, kPadW = 312, kPadH = 142;
-constexpr float kBaseline = 162;   // guide lines
-constexpr float kXHeight = 32;     // pixels per line unit
+using hwpad::kPadX;
+using hwpad::kPadY;
+using hwpad::kPadW;
+using hwpad::kPadH;
+using hwpad::kBaseline;
+using hwpad::kXHeight;
 constexpr float kBtnY = 210, kBtnH = 27;
 constexpr float kSpaceX = 4, kSpaceW = 150;
 constexpr float kDelX = 158, kDelW = 76;
 constexpr float kEnterX = 238, kEnterW = 78;
 
-constexpr float kCommitDelay = 0.85f;   // pause (s) that ends a word
+constexpr float kCommitDelay = 1.3f;    // pause (s) that ends a word (long enough for slow letters)
 constexpr float kPanEdge = 250;         // ink past this x slides left...
 constexpr float kPanTo = 150;           // ...to end here
 
@@ -75,7 +79,7 @@ private:
         std::vector<std::string> alternatives;
         std::vector<std::string> chars;         // per group
         std::vector<hw::Group> groups;
-        std::vector<hw::Stroke> strokes;        // line units
+        std::vector<hw::Stroke> strokes;        // line units, normalized to the writing size
     };
 
     void commit(std::vector<TextEvent>& out);
@@ -132,7 +136,7 @@ void HandwritingIM::commit(std::vector<TextEvent>& out)
     std::vector<hw::Stroke> strokes;
     for (const auto& s : ink_) {
         hw::Stroke st;
-        for (const hw::P& p : s) st.push_back({(p.x - kPadX) / kXHeight, (p.y - kBaseline) / kXHeight});
+        for (const hw::P& p : s) st.push_back(hwpad::toLine(p.x, p.y));
         strokes.push_back(std::move(st));
     }
     ink_.clear();
@@ -163,7 +167,7 @@ void HandwritingIM::commit(std::vector<TextEvent>& out)
     last_.alternatives = r.alternatives;
     last_.chars = r.chars;
     last_.groups = r.groups;
-    last_.strokes = std::move(strokes);
+    last_.strokes = r.ink;   // normalized to the writing size found, as the groups index it
     sound::play(Sfx::Tap);
 }
 
