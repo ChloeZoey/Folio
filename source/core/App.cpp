@@ -6,11 +6,14 @@
 #include "apps/Services.hpp"
 #include "core/Backlight.hpp"
 #include "core/Clock.hpp"
+#include "core/Crypto.hpp"
 #include "core/DebugOpen.hpp"
+#include "core/Lock.hpp"
 #include "core/Settings.hpp"
 #include "core/Sound.hpp"
 #include "core/Storage.hpp"
 #include "scenes/LauncherScene.hpp"
+#include "scenes/LockScene.hpp"
 #include "ui/Theme.hpp"
 #include "ui/Widgets.hpp"
 
@@ -39,6 +42,7 @@ bool App::init()
     romfsOk_ = R_SUCCEEDED(romfsInit());
     storage::init();
     settings().load();
+    crypto::init();
     sound::init();
     backlight::init();
     services::init();
@@ -48,11 +52,16 @@ bool App::init()
 
     stack_.push_back(std::make_unique<LauncherScene>());
     debugAutoOpen(*this);
+    // Locked from the start: placed directly on the stack, so nothing behind
+    // it is ever shown (and encrypted data isn't loaded until it's unlocked).
+    if (lock::enabled()) stack_.push_back(std::make_unique<LockScene>(LockScene::Unlock, lock::type()));
+    aptHook(&aptHook_, aptCallback, this);
     return true;
 }
 
 void App::fini()
 {
+    aptUnhook(&aptHook_);
     tr_.leaving.reset();
     ops_.clear();
     stack_.clear();
@@ -61,6 +70,7 @@ void App::fini()
     status_.fini();
     sound::fini();
     backlight::fini();
+    crypto::fini();
     if (romfsOk_) romfsExit();
     C2D_Fini();
     C3D_Fini();
@@ -108,9 +118,32 @@ void App::toast(const char* message)
     toastTime_ = kToastSeconds;
 }
 
+void App::aptCallback(APT_HookType hook, void* param)
+{
+    App* app = (App*)param;
+    if (hook == APTHOOK_ONSUSPEND || hook == APTHOOK_ONSLEEP) {
+        if (!app->awayStartMs_) app->awayStartMs_ = rtc::nowMs();
+    } else if (hook == APTHOOK_ONRESTORE || hook == APTHOOK_ONWAKEUP) {
+        app->backFromAway_ = true;
+    }
+}
+
+void App::lockNow()
+{
+    if (!lock::enabled() || lock::showing()) return;
+    lock::setShowing(true);   // set now, so a second request this frame is ignored
+    push(std::make_unique<LockScene>(LockScene::Unlock, lock::type()));
+}
+
 void App::update(float dt)
 {
     time_ += dt;
+    if (backFromAway_) {
+        backFromAway_ = false;
+        const u64 away = awayStartMs_ ? rtc::nowMs() - awayStartMs_ : 0;
+        awayStartMs_ = 0;
+        if (away >= (u64)settings().lockAfterMinutes * 60000ULL) lockNow();
+    }
     if (toastTime_ > 0) toastTime_ -= dt;
     services::tick(*this);
 

@@ -8,6 +8,7 @@
 #include "apps/AppRegistry.hpp"
 #include "core/App.hpp"
 #include "core/Clock.hpp"
+#include "core/Lock.hpp"
 #include "core/Sound.hpp"
 #include "ui/Gfx.hpp"
 #include "ui/BigClock.hpp"
@@ -17,6 +18,16 @@
 using namespace theme;
 
 namespace {
+
+void lockOrExplain(App& app)
+{
+    if (lock::enabled()) {
+        sound::play(Sfx::Close);
+        app.lockNow();
+    } else {
+        app.toast("Set a PIN or pattern in Settings first");
+    }
+}
 
 // Bottom-screen grid layout
 constexpr int kCols = 4;
@@ -72,7 +83,7 @@ void LauncherScene::update(App& app, const Input& in, float dt)
     if (in.pressed(KEY_A)) open(app, selected_);
     if (in.pressed(KEY_START)) app.quit();
     if (in.pressed(KEY_Y)) app.toast("Find arrives in Phase 7");
-    if (in.pressed(KEY_SELECT)) app.toast("Lock arrives in Phase 6");
+    if (in.pressed(KEY_SELECT)) lockOrExplain(app);
 
     // Touch: highlight on press, open on a clean tap.
     if (in.touchDown) {
@@ -83,7 +94,7 @@ void LauncherScene::update(App& app, const Input& in, float dt)
         int hit = cellAt(in.x, in.y);
         if (hit >= 0 && hit == cellAt(in.startX, in.startY)) open(app, hit);
         if (in.tappedIn(kFindX, kDockY, kDockBtnW, kDockBtnH)) app.toast("Find arrives in Phase 7");
-        if (in.tappedIn(kLockX, kDockY, kDockBtnW, kDockBtnH)) app.toast("Lock arrives in Phase 6");
+        if (in.tappedIn(kLockX, kDockY, kDockBtnW, kDockBtnH)) lockOrExplain(app);
     }
 
     pressedCell_ = in.touching ? cellAt(in.startX, in.startY) : -1;

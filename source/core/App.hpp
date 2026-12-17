@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include <3ds.h>
 #include <citro2d.h>
 
 #include "core/Input.hpp"
@@ -29,6 +30,9 @@ public:
     // Brief message at the bottom of the touch screen.
     void toast(const char* message);
 
+    // Shows the lock screen (if a lock is set and it isn't already up).
+    void lockNow();
+
     const SystemStatus& status() const { return status_; }
     Gfx& gfx() { return gfx_; }   // for text measuring outside of drawing
     float time() const { return time_; }   // seconds since launch, for animation
@@ -48,6 +52,7 @@ private:
         std::unique_ptr<Scene> leaving;   // popped scene kept alive until animated out
     };
 
+    static void aptCallback(APT_HookType hook, void* param);
     void update(float dt);
     void startNextOp();
     void render();
@@ -70,6 +75,10 @@ private:
 
     std::string toast_;
     float toastTime_ = 0.0f;
+
+    aptHookCookie aptHook_;
+    u64 awayStartMs_ = 0;        // when the console slept / went to HOME
+    bool backFromAway_ = false;
 
     bool running_ = true;
     bool romfsOk_ = false;

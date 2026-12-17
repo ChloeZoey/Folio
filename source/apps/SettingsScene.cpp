@@ -1,0 +1,279 @@
+#include "apps/SettingsScene.hpp"
+
+#include <3ds.h>
+#include <cstdio>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "apps/DataStores.hpp"
+#include "apps/ZonePickerScene.hpp"
+#include "core/App.hpp"
+#include "core/Lock.hpp"
+#include "core/Settings.hpp"
+#include "core/Sound.hpp"
+#include "core/Storage.hpp"
+#include "scenes/ActionSheetScene.hpp"
+#include "scenes/DialogScene.hpp"
+#include "scenes/LockScene.hpp"
+#include "ui/Gfx.hpp"
+#include "ui/Icons.hpp"
+#include "ui/Theme.hpp"
+#include "ui/Widgets.hpp"
+
+using namespace theme;
+
+namespace {
+const u32 kAccentSet = hex(0x5E6E86);
+enum Row { Clock24, Sounds, Zone, LockRow, LockAfter, AdvancedRow, About, kRows };
+const int kLockAfterChoices[] = {0, 1, 5, 15, 60};
+
+const char* lockName()
+{
+    switch (lock::type()) {
+    case lock::Pin: return "PIN";
+    case lock::Pattern: return "Pattern";
+    default: return "Off";
+    }
+}
+
+std::string lockAfterName(int minutes)
+{
+    if (minutes == 0) return "Immediately";
+    if (minutes == 60) return "After 1 hour";
+    return "After " + std::to_string(minutes) + " min";
+}
+
+std::string zoneName()
+{
+    const Settings& s = settings();
+    if (!s.homeZoneSet) return "Not set";
+    const int off = s.homeUtcOffset + (s.homeDst ? 60 : 0);
+    char buf[24];
+    snprintf(buf, sizeof buf, "UTC%c%d:%02d", off < 0 ? '-' : '+', abs(off) / 60, abs(off) % 60);
+    return buf;
+}
+
+// Verify the current secret, then run `then` with it.
+void withVerify(App& app, const char* purpose, std::function<void(App&, const std::string&)> then)
+{
+    app.push(std::make_unique<LockScene>(LockScene::Verify, lock::type(), purpose,
+        [then](App& a, bool ok, const std::string& secret) { if (ok) then(a, secret); }));
+}
+
+void setupNew(App& app, lock::Type type)
+{
+    app.push(std::make_unique<LockScene>(LockScene::Setup, type, type == lock::Pin ? "New PIN" : "New pattern",
+        [type](App& a, bool ok, const std::string& secret) {
+            if (!ok) return;
+            if (lock::set(type, secret)) {
+                sound::play(Sfx::Success);
+                a.toast(type == lock::Pin ? "PIN lock is on" : "Pattern lock is on");
+            } else {
+                a.toast("Couldn't save the new lock");
+            }
+        }));
+}
+} // namespace
+
+// ============================================================ SettingsScene
+
+SettingsScene::SettingsScene()
+{
+    list_.setBounds(6, 6, 308, 228);
+    list_.setRowHeight(32);
+    list_.setCount(kRows);
+}
+
+void SettingsScene::lockMenu(App& app)
+{
+    if (!lock::enabled()) {
+        app.push(std::make_unique<ActionSheetScene>("Password lock",
+            std::vector<std::string>{"Use a PIN", "Use a pattern"}, [](App& a, int c) {
+                if (c >= 0) setupNew(a, c == 0 ? lock::Pin : lock::Pattern);
+            }));
+        return;
+    }
+    app.push(std::make_unique<ActionSheetScene>("Password lock",
+        std::vector<std::string>{"Change to a new PIN", "Change to a new pattern", "!Turn off the lock"}, [](App& a, int c) {
+            if (c < 0) return;
+            if (c == 2 && settings().encryptData) {
+                a.toast("Turn off encryption in Advanced first");
+                return;
+            }
+            withVerify(a, c == 2 ? "Turn off the lock" : "Change the lock", [c](App& a2, const std::string&) {
+                if (c == 2) {
+                    if (lock::clear()) a2.toast("Lock is off");
+                } else {
+                    setupNew(a2, c == 0 ? lock::Pin : lock::Pattern);
+                }
+            });
+        }));
+}
+
+void SettingsScene::activate(App& app, int row)
+{
+    Settings& s = settings();
+    switch (row) {
+    case Clock24: s.use24h = !s.use24h; s.save(); sound::play(Sfx::Toggle); break;
+    case Sounds: s.sounds = !s.sounds; s.save(); sound::play(Sfx::Toggle); break;
+    case Zone: sound::play(Sfx::Open); app.push(std::make_unique<ZonePickerScene>(ZonePickerScene::HomeZone)); break;
+    case LockRow: lockMenu(app); break;
+    case LockAfter: {
+        int i = 0;
+        for (int k = 0; k < 5; k++) if (kLockAfterChoices[k] == s.lockAfterMinutes) i = k;
+        s.lockAfterMinutes = kLockAfterChoices[(i + 1) % 5];
+        s.save();
+        sound::play(Sfx::Toggle);
+        break;
+    }
+    case AdvancedRow: sound::play(Sfx::Open); app.push(std::make_unique<AdvancedScene>()); break;
+    default: break;
+    }
+}
+
+void SettingsScene::update(App& app, const Input& in, float dt)
+{
+    int picked = list_.update(in, dt);
+    if (picked >= 0) { activate(app, picked); return; }
+    if (in.pressed(KEY_B)) {
+        sound::play(Sfx::Close);
+        app.pop();
+    }
+}
+
+void SettingsScene::drawTop(Gfx& g)
+{
+    struct Help { const char* title; const char* body; };
+    static const Help kHelp[kRows] = {
+        {"24-hour clock", "Show times as 18:30 instead of 6:30 PM, everywhere in PocketOS."},
+        {"Sounds", "Taps, clicks and chimes. Alarms and timers always ring, even with sounds off."},
+        {"Your time zone", "The console clock doesn't know its time zone. Set it so the World clock can show other cities correctly."},
+        {"Password lock", "Ask for a PIN or pattern when PocketOS starts, when you press Lock (or SELECT on the home screen), and after sleep."},
+        {"Lock after sleep", "How long the console can sleep (or sit in the HOME menu) before PocketOS locks again."},
+        {"Advanced", "Optional data encryption. Most people don't need it."},
+        {"About PocketOS", ""},
+    };
+    const int row = list_.selected();
+    g.setDepth(depth::kPanel);
+    drawPanel(g, 20, 30, 360, 196);
+    g.setDepth(depth::kContent);
+    g.text(kHelp[row].title, 40, 44, 0.75f, kInk);
+    if (row != About) {
+        g.textWrapped(kHelp[row].body, 40, 80, 0.52f, kInkSoft, 320);
+        return;
+    }
+    char buf[96];
+    g.text("A pocket organizer for the Nintendo 3DS.", 40, 80, 0.5f, kInkSoft);
+    const struct { const char* label; size_t n; } counts[] = {
+        {"tasks", todos::all().size()}, {"contacts", contacts::all().size()},
+        {"notes", notes::all().size()}, {"events", events::all().size()}};
+    float y = 108;
+    for (auto& c : counts) {
+        snprintf(buf, sizeof buf, "%u %s", (unsigned)c.n, c.label);
+        g.text(buf, 40 + (int)(&c - counts) % 2 * 160, y + (int)(&c - counts) / 2 * 20, 0.5f, kInk);
+    }
+    g.text("Data folder", 40, 160, 0.42f, kInkSoft);
+    g.text("sdmc:/3ds/PocketOS/", 40, 176, 0.5f, kInk);
+    g.text(settings().encryptData ? "Personal data is encrypted" : "Data is stored as plain files", 40, 198, 0.42f, kInkSoft);
+}
+
+void SettingsScene::drawBottom(Gfx& g)
+{
+    const Settings& s = settings();
+    const int pressed = list_.pressedRow();
+    list_.draw(g, [&](Gfx& g, int i, float x, float y, float w, float h, bool sel) {
+        static const char* const kLabels[kRows] = {"24-hour clock", "Sounds", "Your time zone", "Password lock",
+                                                   "Lock after sleep", "Advanced", "About PocketOS"};
+        g.roundRect(x + 2, y + 2, w - 10, h - 4, 9,
+                    sel ? hex(0xFFFFFF, 0xF0) : (i == pressed ? hex(0xDCE6EF) : hex(0xFFFFFF, 0x90)));
+        g.text(kLabels[i], x + 14, y + (h - g.lineHeight(0.52f)) * 0.5f, 0.52f, kInk);
+        const float vy = y + (h - g.lineHeight(0.46f)) * 0.5f;
+        switch (i) {
+        case Clock24: drawToggle(g, x + w - 58, y + 6, s.use24h, kAccentSet); break;
+        case Sounds: drawToggle(g, x + w - 58, y + 6, s.sounds, kAccentSet); break;
+        case Zone: g.text(zoneName().c_str(), x + w - 18, vy, 0.46f, kInkSoft, Align::Right); break;
+        case LockRow: g.text(lockName(), x + w - 18, vy, 0.46f, lock::enabled() ? kAccentDeep : kInkSoft, Align::Right); break;
+        case LockAfter:
+            g.text(lockAfterName(s.lockAfterMinutes).c_str(), x + w - 18, vy, 0.46f,
+                   lock::enabled() ? kInkSoft : fade(kInkSoft, 0.5f), Align::Right);
+            break;
+        case AdvancedRow: g.text(">", x + w - 18, vy, 0.46f, kInkSoft, Align::Right); break;
+        default: break;
+        }
+    });
+}
+
+// ============================================================ AdvancedScene
+
+namespace {
+constexpr float kRowX = 8, kRowY = 10, kRowW = 304, kRowH = 44;
+}
+
+void AdvancedScene::toggleEncryption(App& app)
+{
+    if (!settings().encryptData) {
+        if (!lock::enabled()) {
+            app.toast("Set a PIN or pattern lock first");
+            return;
+        }
+        app.push(std::make_unique<DialogScene>("Encrypt your data?",
+            "Tasks, contacts, notes and events will be encrypted with your lock. "
+            "If you forget your PIN or pattern, this data can't be recovered by anyone.",
+            "Encrypt", "Cancel", [](App& a, bool ok) {
+                if (!ok) return;
+                withVerify(a, "Encrypt my data", [](App& a2, const std::string& secret) {
+                    if (lock::setEncryption(true, secret)) { sound::play(Sfx::Success); a2.toast("Your data is now encrypted"); }
+                    else a2.toast("Couldn't encrypt. Nothing was changed.");
+                });
+            }, true));
+        return;
+    }
+    withVerify(app, "Turn off encryption", [](App& a, const std::string& secret) {
+        if (lock::setEncryption(false, secret)) a.toast("Encryption is off");
+        else a.toast("Couldn't decrypt. Nothing was changed.");
+    });
+}
+
+void AdvancedScene::update(App& app, const Input& in, float)
+{
+    held_ = in.holdingIn(kRowX, kRowY, kRowW, kRowH) ? 0 : -1;
+    if (in.pressed(KEY_A) || in.tappedIn(kRowX, kRowY, kRowW, kRowH)) {
+        toggleEncryption(app);
+        return;
+    }
+    if (in.pressed(KEY_B)) {
+        sound::play(Sfx::Close);
+        app.pop();
+    }
+}
+
+void AdvancedScene::drawTop(Gfx& g)
+{
+    g.setDepth(depth::kPanel);
+    drawPanel(g, 20, 30, 360, 196);
+    g.setDepth(depth::kContent);
+    drawIcon(g, IconId::Lock, 50, 58, 30, kDanger, kWhite);
+    g.text("Data encryption", 76, 44, 0.75f, kInk);
+    g.textWrapped(
+        "Encrypts your tasks, contacts, notes, scribbles and events on the SD card (AES-256), "
+        "using a key made from your PIN or pattern.\n\n"
+        "If you forget it, the data is gone for good. There is no reset.\n\n"
+        "It keeps your SD card private from casual snooping. A short PIN can still be guessed "
+        "by someone with a computer and time: use a long PIN if that matters to you.",
+        36, 80, 0.42f, kInkSoft, 330);
+}
+
+void AdvancedScene::drawBottom(Gfx& g)
+{
+    const bool on = settings().encryptData;
+    g.roundRect(kRowX, kRowY, kRowW, kRowH, 10, held_ == 0 ? hex(0xDCE6EF) : hex(0xFFFFFF, 0xE8));
+    g.text("Encrypt my data", kRowX + 14, kRowY + 6, 0.55f, kInk);
+    g.text(on ? "On" : (lock::enabled() ? "Off" : "Off: needs a lock first"), kRowX + 14, kRowY + 24, 0.42f,
+           on ? kAccentDeep : kInkSoft);
+    drawToggle(g, kRowX + kRowW - 54, kRowY + 11, on, kDanger);
+    g.textWrapped("Read the warning on the top screen before turning this on.", 20, 70, 0.45f, kInkSoft, 280);
+    g.textWrapped("Not encrypted: settings, alarms, timers, world clocks and exported contacts.vcf files.",
+                  20, 112, 0.42f, kInkSoft, 280);
+    drawHints(g, " Toggle    Back");
+}

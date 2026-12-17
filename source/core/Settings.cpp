@@ -25,7 +25,9 @@ void Settings::load()
     lockSalt = json::str(r, "lockSalt");
     lockHash = json::str(r, "lockHash");
     lockAfterMinutes = (int)json::integer(r, "lockAfterMinutes", lockAfterMinutes);
+    lockIterations = (int)json::integer(r, "lockIterations", lockIterations);
     encryptData = json::boolean(r, "encryptData", encryptData);
+    encSalt = json::str(r, "encSalt");
 }
 
 bool Settings::save() const
@@ -42,6 +44,8 @@ bool Settings::save() const
     json::set(r, "lockSalt", lockSalt);
     json::set(r, "lockHash", lockHash);
     json::set(r, "lockAfterMinutes", lockAfterMinutes);
+    json::set(r, "lockIterations", lockIterations);
     json::set(r, "encryptData", encryptData);
+    json::set(r, "encSalt", encSalt);
     return json::save(storage::path(kFile), r);
 }

@@ -3,9 +3,11 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <cstdlib>
 
 #include "core/Date.hpp"
 #include "core/Json.hpp"
+#include "core/PrivateStore.hpp"
 #include "core/Storage.hpp"
 
 namespace {
@@ -18,6 +20,34 @@ int nextId(const std::vector<T>& v)
     return id;
 }
 
+// Loads a private JSON array. Sets `blocked` when the file exists but can't be
+// read (encrypted without a key, or damaged): the store then refuses to save,
+// so real data is never replaced by an empty list.
+json::Ref loadArray(const char* name, bool& blocked)
+{
+    std::string text;
+    secure::Read r = secure::read(name, text);
+    blocked = r == secure::Read::Locked || r == secure::Read::Corrupt;
+    if (r != secure::Read::Ok) return json::Ref();
+    json_error_t err;
+    json::Ref root(json_loadb(text.data(), text.size(), 0, &err));
+    if (!root || !json_is_array(root.get())) {
+        blocked = true;
+        return json::Ref();
+    }
+    return root;
+}
+
+bool saveArray(const char* name, json_t* root, bool blocked)
+{
+    if (blocked) return false;
+    char* text = json_dumps(root, JSON_INDENT(1) | JSON_PRESERVE_ORDER);
+    if (!text) return false;
+    bool ok = secure::write(name, text);
+    free(text);
+    return ok;
+}
+
 std::string lower(std::string s)
 {
     for (char& c : s) c = (char)tolower((unsigned char)c);
@@ -27,12 +57,13 @@ std::string lower(std::string s)
 // ------------------------------------------------------------------ tasks
 std::vector<Task> g_tasks;
 bool g_tasksLoaded = false;
+bool g_tasksBlocked = false;
 
 void loadTasks()
 {
     g_tasksLoaded = true;
-    json::Ref root = json::load(storage::path("todos.json"));
-    if (!root || !json_is_array(root.get())) return;
+    json::Ref root = loadArray("todos.json", g_tasksBlocked);
+    if (!root) return;
     size_t i;
     json_t* v;
     json_array_foreach(root.get(), i, v) {
@@ -51,12 +82,13 @@ void loadTasks()
 // --------------------------------------------------------------- contacts
 std::vector<Contact> g_contacts;
 bool g_contactsLoaded = false;
+bool g_contactsBlocked = false;
 
 void loadContacts()
 {
     g_contactsLoaded = true;
-    json::Ref root = json::load(storage::path("contacts.json"));
-    if (!root || !json_is_array(root.get())) return;
+    json::Ref root = loadArray("contacts.json", g_contactsBlocked);
+    if (!root) return;
     size_t i;
     json_t* v;
     json_array_foreach(root.get(), i, v) {
@@ -80,12 +112,13 @@ void loadContacts()
 // ------------------------------------------------------------------ notes
 std::vector<Note> g_notes;
 bool g_notesLoaded = false;
+bool g_notesBlocked = false;
 
 void loadNotes()
 {
     g_notesLoaded = true;
-    json::Ref root = json::load(storage::path("notes.json"));
-    if (!root || !json_is_array(root.get())) return;
+    json::Ref root = loadArray("notes.json", g_notesBlocked);
+    if (!root) return;
     size_t i;
     json_t* v;
     json_array_foreach(root.get(), i, v) {
@@ -126,7 +159,7 @@ void save()
         json::set(o, "doneOn", t.doneOn);
         json_array_append_new(root.get(), o);
     }
-    json::save(storage::path("todos.json"), root.get());
+    saveArray("todos.json", root.get(), g_tasksBlocked);
 }
 
 int newId() { return nextId(all()); }
@@ -210,7 +243,7 @@ void save()
         json::set(o, "notes", c.notes);
         json_array_append_new(root.get(), o);
     }
-    json::save(storage::path("contacts.json"), root.get());
+    saveArray("contacts.json", root.get(), g_contactsBlocked);
 }
 
 int newId() { return nextId(all()); }
@@ -417,7 +450,7 @@ void save()
         json::set(o, "scribble", n.scribble);
         json_array_append_new(root.get(), o);
     }
-    json::save(storage::path("notes.json"), root.get());
+    saveArray("notes.json", root.get(), g_notesBlocked);
 }
 
 int newId() { return nextId(all()); }
@@ -440,12 +473,13 @@ const std::vector<std::string>& categories()
 namespace {
 std::vector<Event> g_events;
 bool g_eventsLoaded = false;
+bool g_eventsBlocked = false;
 
 void loadEvents()
 {
     g_eventsLoaded = true;
-    json::Ref root = json::load(storage::path("events.json"));
-    if (!root || !json_is_array(root.get())) return;
+    json::Ref root = loadArray("events.json", g_eventsBlocked);
+    if (!root) return;
     size_t i;
     json_t* v;
     json_array_foreach(root.get(), i, v) {
@@ -488,7 +522,7 @@ void save()
         json::set(o, "color", e.color);
         json_array_append_new(root.get(), o);
     }
-    json::save(storage::path("events.json"), root.get());
+    saveArray("events.json", root.get(), g_eventsBlocked);
 }
 
 int newId() { return nextId(all()); }
@@ -519,3 +553,39 @@ const char* repeatName(int r)
 }
 
 } // namespace events
+
+// ============================================================ datastores
+namespace datastores {
+
+std::string scribbleFile(int noteId) { return "scribbles/" + std::to_string(noteId) + ".bin"; }
+
+bool rekey(void (*switchKeys)(void* ctx), void* ctx)
+{
+    todos::all();
+    contacts::all();
+    notes::all();
+    events::all();
+    if (g_tasksBlocked || g_contactsBlocked || g_notesBlocked || g_eventsBlocked) return false;
+
+    std::vector<std::pair<std::string, std::string>> blobs;
+    for (const Note& n : notes::all()) {
+        if (!n.scribble) continue;
+        std::string data;
+        secure::Read r = secure::read(scribbleFile(n.id), data);
+        if (r == secure::Read::Missing) continue;
+        if (r != secure::Read::Ok) return false;
+        blobs.emplace_back(scribbleFile(n.id), std::move(data));
+    }
+
+    switchKeys(ctx);
+
+    todos::save();
+    contacts::save();
+    notes::save();
+    events::save();
+    bool ok = true;
+    for (auto& b : blobs) ok = secure::write(b.first, b.second) && ok;
+    return ok;
+}
+
+} // namespace datastores

@@ -1,0 +1,32 @@
+#pragma once
+// Settings: clock format, sounds, time zone, the password lock, and an
+// Advanced page (the only place data encryption can be turned on).
+
+#include "core/Scene.hpp"
+#include "ui/ListView.hpp"
+
+class SettingsScene : public Scene {
+public:
+    SettingsScene();
+    void update(App& app, const Input& in, float dt) override;
+    void drawTop(Gfx& g) override;
+    void drawBottom(Gfx& g) override;
+    const char* title() const override { return "Settings"; }
+
+private:
+    void activate(App& app, int row);
+    void lockMenu(App& app);
+    ListView list_;
+};
+
+class AdvancedScene : public Scene {
+public:
+    void update(App& app, const Input& in, float dt) override;
+    void drawTop(Gfx& g) override;
+    void drawBottom(Gfx& g) override;
+    const char* title() const override { return "Advanced"; }
+
+private:
+    void toggleEncryption(App& app);
+    int held_ = -1;
+};

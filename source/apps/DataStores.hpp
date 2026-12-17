@@ -96,3 +96,12 @@ Event* find(int id);
 bool occursOn(const Event& e, int packedDate);
 const char* repeatName(int r);
 }
+
+// ---------------------------------------------------------------- All data
+namespace datastores {
+// Loads every store and scribble file, runs `switchKeys` (which changes the
+// encryption setting or key), then writes everything back. Fails without
+// writing anything if some file can't be read first.
+bool rekey(void (*switchKeys)(void* ctx), void* ctx);
+std::string scribbleFile(int noteId);   // "scribbles/<id>.bin"
+}

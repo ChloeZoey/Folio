@@ -7,6 +7,12 @@
 
 #include "apps/AppRegistry.hpp"
 #include "apps/DataStores.hpp"
+#include "apps/SettingsScene.hpp"
+#include "scenes/LockScene.hpp"
+#include "core/Crypto.hpp"
+#include "core/PrivateStore.hpp"
+#include "core/Settings.hpp"
+#include "core/Storage.hpp"
 #include "core/Clock.hpp"
 #include "core/Date.hpp"
 #include "core/App.hpp"
@@ -84,6 +90,56 @@ void seedDemoData()
 }
 } // namespace
 
+namespace {
+// Crypto checks that need mbedtls (only available in the 3DS build).
+std::string cryptoSelfTest()
+{
+    int pass = 0, total = 0;
+    std::string failed;
+    auto check = [&](bool ok, const char* name) { total++; if (ok) pass++; else failed += std::string(" ") + name; };
+
+    // RFC 7914 section 11: PBKDF2-HMAC-SHA256("passwd", "salt", 1, 64)
+    const std::string salt = "salt";
+    auto dk = crypto::pbkdf2("passwd", std::vector<uint8_t>(salt.begin(), salt.end()), 1, 64);
+    check(crypto::toHex(dk) == "55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc"
+                               "49ca9cccf179b645991664b39d77ef317c71b845b1e30bd509112041d3a19783", "pbkdf2");
+    check(crypto::fromHex(crypto::toHex(dk)) == dk, "hex");
+
+    auto key = crypto::randomBytes(32);
+    check(key != crypto::randomBytes(32), "random");
+    auto sealed = crypto::seal(key, "hello, pocket world");
+    std::string out;
+    check(crypto::open(key, sealed.data(), sealed.size(), out) && out == "hello, pocket world", "roundtrip");
+    sealed[sealed.size() - 1] ^= 1;
+    check(!crypto::open(key, sealed.data(), sealed.size(), out), "tamper");
+    auto other = crypto::randomBytes(32);
+    sealed[sealed.size() - 1] ^= 1;
+    check(!crypto::open(other, sealed.data(), sealed.size(), out), "wrongkey");
+
+    // Private store: encrypted write, read back, then locked without the key.
+    const bool wasOn = settings().encryptData;
+    settings().encryptData = true;
+    crypto::setDataKey(key);
+    check(secure::write("selftest.bin", "{\"secret\": 42}"), "write");
+    check(secure::isEncryptedFile("selftest.bin"), "isenc");
+    check(secure::read("selftest.bin", out) == secure::Read::Ok && out == "{\"secret\": 42}", "read");
+    crypto::clearDataKey();
+    check(secure::read("selftest.bin", out) == secure::Read::Locked, "locked");
+    check(!secure::write("selftest.bin", "plain"), "refuse");
+    settings().encryptData = wasOn;
+    storage::removeFile(storage::path("selftest.bin"));
+
+    const u64 t0 = osGetTime();
+    crypto::pbkdf2("123456", crypto::randomBytes(16), settings().lockIterations, 32);
+    const u64 ms = osGetTime() - t0;
+
+    char buf[160];
+    snprintf(buf, sizeof buf, "%d/%d passed%s%s\nPBKDF2 x%d: %llu ms", pass, total, failed.empty() ? "" : "\nFailed:",
+             failed.c_str(), settings().lockIterations, (unsigned long long)ms);
+    return buf;
+}
+} // namespace
+
 void debugAutoOpen(App& app)
 {
     if (debugDemo()) seedDemoData();
@@ -98,6 +154,18 @@ void debugAutoOpen(App& app)
         app.push(std::make_unique<TextEditScene>(
             "New note", "Shopping list for Saturday. Remember to pick up the dry cleaning before noon,\nand call about the dentist appointment.",
             TextEditScene::MultiLine, 2000, nullptr));
+        return;
+    }
+    if (strcmp(base, "pin") == 0 || strcmp(base, "pattern") == 0) {
+        app.push(std::make_unique<LockScene>(LockScene::Unlock, base[1] == 'i' ? lock::Pin : lock::Pattern));
+        return;
+    }
+    if (strcmp(base, "selftest") == 0) {
+        app.push(std::make_unique<DialogScene>("Crypto self-test", cryptoSelfTest(), "OK", "Close", nullptr, false));
+        return;
+    }
+    if (strcmp(base, "advanced") == 0) {
+        app.push(std::make_unique<AdvancedScene>());
         return;
     }
     if (strcmp(base, "dialog") == 0) {

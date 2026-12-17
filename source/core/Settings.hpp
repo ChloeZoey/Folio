@@ -19,9 +19,11 @@ struct Settings {
     std::string lockSalt;          // hex
     std::string lockHash;          // hex PBKDF2-SHA256
     int lockAfterMinutes = 5;      // re-lock after sleep longer than this; 0 = always
+    int lockIterations = 10000;    // PBKDF2 rounds used for lockHash and the data key
 
     // Advanced: encrypt data files with a key derived from the password.
     bool encryptData = false;
+    std::string encSalt;           // hex; salt for the data key (separate from lockSalt)
 
     void load();
     bool save() const;

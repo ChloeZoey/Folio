@@ -7,6 +7,7 @@
 #include "apps/ClockScene.hpp"
 #include "apps/ContactsScene.hpp"
 #include "apps/NotesScene.hpp"
+#include "apps/SettingsScene.hpp"
 #include "apps/StopwatchScene.hpp"
 #include "apps/TimerScene.hpp"
 #include "apps/TodoScene.hpp"
@@ -73,6 +74,7 @@ std::unique_ptr<Scene> create(int index)
     case IconId::Contacts: return std::make_unique<ContactsScene>();
     case IconId::Notes: return std::make_unique<NotesScene>();
     case IconId::Calendar: return std::make_unique<CalendarScene>();
+    case IconId::Settings: return std::make_unique<SettingsScene>();
     default:
         return std::make_unique<PlaceholderScene>(info);
     }
