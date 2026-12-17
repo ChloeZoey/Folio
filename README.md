@@ -7,15 +7,19 @@ The touch screen is for doing (keyboard, lists, drawing); the top screen shows t
 
 | App | What it does |
 |---|---|
-| Clock | Big LCD clock, alarms with repeat days and snooze, world clocks, nightstand mode |
-| Timer | Several countdown timers at once, presets, keep running in the background |
+| Clock | Big LCD clock, alarms with repeat days, snooze and a choice of ringtones, world clocks, nightstand mode (dims the screens to their lowest brightness) |
+| Timer | Several countdown timers at once, presets, a Circle Pad dial, and a Pomodoro **Focus** tab; all keep running in the background |
 | Stopwatch | Laps with best/worst highlighted |
-| Calculator | Scientific functions, degrees/radians, a scrolling tape |
+| Calculator | Scientific functions, degrees/radians, a scrolling tape (Circle Pad scrolls it; X reuses the highlighted result) |
 | Contacts | A–Z rail, phones, email, address, birthday; vCard import/export (`contacts.vcf`) |
 | Notes | Text notes with categories and pins, plus stylus **scribble** notes |
 | Calendar | Month, week and agenda views; repeating events; shows to-dos and birthdays |
 | To-Do | Today / Upcoming / Someday / Done, priorities 1–5, due dates |
-| Settings | 24-hour clock, sounds, Light/Dark/Auto theme, time zone, lock, backups |
+| Settings | 24-hour clock, sounds, timer ringtone, Light/Dark/Auto theme, time zone, lock, backups |
+| Level | Bubble level (lying flat), edge level for hanging pictures, and an angle finder between two surfaces; calibrate on a flat surface. No compass: the 3DS has no magnetometer |
+| Countdowns | Days until (or since) anything; yearly birthdays and anniversaries roll over; big 3D card with hours and minutes near the day |
+| Habits | Daily or N-times-a-week habits: check today (or yesterday), streaks, 30-day completion, month heat map |
+| Voice | Voice memos from the microphone (up to 10 minutes each): live level meter and waveform, scrub to any point, rename, delete; stored as `.wav` (encrypted when encryption is on) |
 
 **Find** (launcher, or Y) searches tasks, contacts, notes and events at once.
 
@@ -121,13 +125,31 @@ letter shapes (and a proof sheet); `tools/gen_words.py` regenerates the dictiona
 | Input | Action |
 |---|---|
 | Stylus | In lists of tasks, contacts, notes, alarms, cities and agenda items: tap to select (details on the top screen), double-tap to open, hold for the item's menu. Elsewhere tap to open. Drag lists to scroll, draw in scribbles |
-| D-Pad / Circle Pad | Move the selection |
+| D-Pad | Move the selection (on keypads and forms: move a highlight; A presses it) |
+| Circle Pad | Scroll what the top screen shows when it doesn't fit (a note, contact card, task, day, calculator tape, laps); set the time on the Timer dial; elsewhere it moves the selection like the D-Pad |
+| C-stick (New 3DS) | Quick menu from any screen: push toward an action and let go (see below) |
 | A / B | Open or confirm / back |
 | X | New item (task, contact, note, event, alarm) |
 | Y | Secondary action: the selected item's menu in lists (same as holding it), Find on the launcher |
-| L / R | Switch tabs or pages |
+| L / R | Switch tabs or pages (launcher pages too: or swipe the grid) |
 | SELECT | Lock (on the launcher) |
 | START | Back to the launcher; exits from the launcher |
+
+### Typing numbers with the Circle Pad
+
+On the Calculator and the Timer's New tab, SELECT (or the **Stick** button) turns the Circle Pad into a number pad laid out like the keypads (7 8 9 on top): at rest it points at 5, push up for 8, up-right for 9, down-left for 1 and so on, and press A to type the digit. X types 0, L types `.` (Calculator) or `00` (Timer), Y deletes, R gives the result or starts the timer, and B turns it off. In the Calculator the D-Pad types + − × ÷.
+
+### Quick menu (New 3DS)
+
+Push the C-stick in any direction and a wheel of shortcuts appears: Home (up), New task, New note, New event, Find (down), start/stop the stopwatch, Timer and Lock now, clockwise. Point at one and let go to run it; let go before pointing far enough (or press B) to cancel. Everything in it is also on the launcher or in the apps, so Old 3DS and 2DS lose nothing. It doesn't open in the text editor, on the lock screen, or while an alarm rings.
+
+### Focus timer (Pomodoro)
+
+The Timer app's **Focus** tab runs focus sessions with breaks: 25 minutes of focus, a 5-minute break, and after every 4 sessions a 15-minute break (change any of them with − / +, and choose whether the next phase starts by itself). A starts and pauses, X skips to the next phase, Y twice resets the cycle. It keeps running while you use other apps and rings at the end of each phase.
+
+### Alarm and timer sounds
+
+Ringtones are made by PocketOS itself: Classic (the default), Chimes, Digital, Marimba, Rising and Bell. A ring starts a little softer and swells to full volume within a few seconds. Each alarm has its own sound (the Sound row in the alarm editor, or L/R); finished timers use Settings → Timer sound.
 
 ### Text editor
 
