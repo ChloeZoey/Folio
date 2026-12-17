@@ -1,0 +1,44 @@
+#include "apps/AppRegistry.hpp"
+
+#include "ui/Theme.hpp"
+
+using theme::hex;
+
+namespace {
+
+const AppInfo kApps[] = {
+    {"Clock", "World clocks, alarms and a bedside nightstand mode.",
+     IconId::Clock, hex(0x5AB0F5), hex(0x2B72D2), 2,
+     {"Big 3D clock face", "Alarms with snooze", "World clocks", "Nightstand mode"}},
+    {"Timer", "Countdown timers that keep running while you use other apps.",
+     IconId::Timer, hex(0xFFB259), hex(0xF0761C), 2,
+     {"Several timers at once", "Quick presets (incl. Pomodoro)", "Progress ring", nullptr}},
+    {"Stopwatch", "Precise timing with laps, best and worst highlighted.",
+     IconId::Stopwatch, hex(0x63D98F), hex(0x23A257), 2,
+     {"1/100 s readout", "Lap list with best/worst", "Big touch buttons + L/R", nullptr}},
+    {"Calculator", "A printing-tape calculator with a scientific mode.",
+     IconId::Calculator, hex(0x7E8DA3), hex(0x46536A), 2,
+     {"Proper order of operations", "Scrollable tape history", "Scientific functions", nullptr}},
+    {"Contacts", "Your address book, with birthdays on the calendar.",
+     IconId::Contacts, hex(0xBB95F4), hex(0x7D4ED3), 4,
+     {"A-Z quick scroll rail", "Phones, emails, addresses", "Birthdays in Calendar", ".vcf import/export"}},
+    {"Notes", "Typed notes and freehand scribbles on the touch screen.",
+     IconId::Notes, hex(0xFFD95C), hex(0xEFA712), 4,
+     {"Text notes with keyboard", "Scribble pages (Phase 6)", "Categories and pins", nullptr}},
+    {"Calendar", "Month, week and agenda views of everything that's coming up.",
+     IconId::Calendar, hex(0xFF8282), hex(0xDB4343), 5,
+     {"Month / week / agenda", "Repeating events", "Shows to-dos and birthdays", nullptr}},
+    {"To-Do", "Tasks with priorities, due dates and a satisfying checkbox.",
+     IconId::Todo, hex(0x48DCCD), hex(0x12A194), 4,
+     {"Today / Upcoming / Someday", "Priorities 1-5", "Due dates on Calendar", nullptr}},
+    {"Settings", "Themes, clock format, and the password lock.",
+     IconId::Settings, hex(0xB9C4CF), hex(0x7F8C99), 6,
+     {"PIN or pattern lock", "Light / dark themes", "12 / 24-hour clock", nullptr}},
+};
+
+} // namespace
+
+namespace apps {
+int count() { return (int)(sizeof kApps / sizeof kApps[0]); }
+const AppInfo& get(int index) { return kApps[index]; }
+}

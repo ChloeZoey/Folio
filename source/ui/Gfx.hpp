@@ -1,0 +1,60 @@
+#pragma once
+// Drawing context for one screen (or one eye of the top screen).
+//
+// All shape and text calls apply the current stereo depth: setDepth(d)
+// shifts subsequent drawing horizontally per eye so it appears d "pixels"
+// in front of (positive) or behind (negative) the screen at full 3D slider.
+
+#include <3ds/types.h>
+#include <citro2d.h>
+
+enum class Align { Left, Center, Right };
+
+class Gfx {
+public:
+    static constexpr float kTopW = 400.0f;
+    static constexpr float kBottomW = 320.0f;
+    static constexpr float kH = 240.0f;
+
+    void init();
+    void fini();
+
+    // Once per frame, before any screen is drawn.
+    void beginFrame();
+    // eye: +slider for the left eye, -slider for the right, 0 for mono/bottom.
+    void beginScreen(C3D_RenderTarget* target, bool top, float eye, u32 clearColor);
+
+    bool isTop() const { return top_; }
+    float width() const { return top_ ? kTopW : kBottomW; }
+    float height() const { return kH; }
+
+    void setDepth(float depth) { depth_ = depth; ox_ = eye_ * depth; }
+    float depth() const { return depth_; }
+
+    // --- shapes ----------------------------------------------------------
+    void rect(float x, float y, float w, float h, u32 color);
+    void rectV(float x, float y, float w, float h, u32 top, u32 bottom);   // vertical gradient
+    void roundRect(float x, float y, float w, float h, float r, u32 color);
+    void roundRectV(float x, float y, float w, float h, float r, u32 top, u32 bottom);
+    void circle(float cx, float cy, float r, u32 color);
+    void ring(float cx, float cy, float rInner, float rOuter, u32 color, int segments = 32);
+    // Filled wedge from angle a0 to a1 (radians; 0 = +x, increasing clockwise on screen).
+    void pie(float cx, float cy, float r, float a0, float a1, u32 color, int segments = 16);
+    void line(float x0, float y0, float x1, float y1, float thickness, u32 color);
+    void tri(float x0, float y0, float x1, float y1, float x2, float y2, u32 color);
+
+    // --- text (system font) ---------------------------------------------
+    // Draws with y at the top of the line; returns the drawn width.
+    float text(const char* s, float x, float y, float scale, u32 color, Align align = Align::Left);
+    void textWrapped(const char* s, float x, float y, float scale, u32 color, float maxWidth);
+    float textWidth(const char* s, float scale);
+    float lineHeight(float scale) const { return lineFeed_ * scale; }
+
+private:
+    C2D_TextBuf buf_ = nullptr;
+    float lineFeed_ = 30.0f;
+    bool top_ = true;
+    float eye_ = 0.0f;
+    float depth_ = 0.0f;
+    float ox_ = 0.0f;
+};

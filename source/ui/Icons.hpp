@@ -1,0 +1,19 @@
+#pragma once
+// Procedural vector icons, drawn from primitives so they stay crisp at any
+// size and need no texture assets.
+
+#include <3ds/types.h>
+
+class Gfx;
+
+enum class IconId {
+    Clock, Timer, Stopwatch, Calculator, Contacts, Notes, Calendar, Todo, Settings,
+    Find, Lock, Back,
+};
+
+// Glyph centered on (cx, cy), designed on a 40-unit grid scaled to `size`.
+// fg is the glyph color; bg is used for cut-outs (pass the surface color).
+void drawIcon(Gfx& g, IconId id, float cx, float cy, float size, u32 fg, u32 bg);
+
+// A glossy rounded app tile with its glyph, top-left at (x, y).
+void drawAppTile(Gfx& g, IconId id, float x, float y, float size, u32 colorTop, u32 colorBottom);
