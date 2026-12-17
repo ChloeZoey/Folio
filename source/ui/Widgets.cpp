@@ -261,6 +261,7 @@ void BackButton::draw(Gfx& g) const
     focus::add(x, y, w, h);
     const float r = h * 0.5f;
     g.roundRect(x, y + 1, w, h, r, kShadow);
-    g.roundRect(x, y, w, h, r, held ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0xE8)));
-    drawIcon(g, IconId::Back, x + w * 0.5f, y + h * 0.5f, 16, kInk, kWhite);
+    const u32 face = held ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0xE8));
+    g.roundRect(x, y, w, h, r, face);
+    drawIcon(g, IconId::Back, x + w * 0.5f, y + h * 0.5f, 16, kInk, face | 0xFF000000u);   // cut-outs match the face
 }

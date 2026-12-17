@@ -45,8 +45,8 @@ public:
     float text(Gfx& g, const std::string& s, float x, float y, float width, float scale, u32 color);
     // True if a band of content at y (screen) of height h is in view.
     bool visible(float y, float h) const { return y + h > viewY_ && y < viewY_ + viewH_; }
-    // A narrower clip within the view (Gfx clips don't nest); unclip()
-    // returns to the view's.
+    // A narrower clip within the view (it nests inside the view's clip);
+    // unclip() returns to the view's.
     void clip(Gfx& g, float x, float y, float w, float h) const;
     void unclip(Gfx& g) const;
     void end(Gfx& g, float contentBottom);
