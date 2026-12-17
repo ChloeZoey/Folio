@@ -10,6 +10,7 @@
 #include "apps/CountdownsScene.hpp"
 #include "apps/HabitsScene.hpp"
 #include "apps/JournalScene.hpp"
+#include "apps/ListsScene.hpp"
 #include "apps/MemosScene.hpp"
 #include "apps/NotesScene.hpp"
 #include "apps/SettingsScene.hpp"
@@ -41,7 +42,7 @@ const AppInfo kApps[] = {
      {"A-Z quick scroll rail", "Phones, emails, addresses", "Birthdays in Calendar", ".vcf import/export"}},
     {"Notes", "Typed notes and freehand scribbles on the touch screen.",
      IconId::Notes, hex(0xFFD95C), hex(0xEFA712), 4,
-     {"Text notes with keyboard", "Scribble pages (Phase 6)", "Categories and pins", nullptr}},
+     {"Text notes with keyboard", "Scribble pages", "Categories and pins", nullptr}},
     {"Calendar", "Month, week and agenda views of everything that's coming up.",
      IconId::Calendar, hex(0xFF8282), hex(0xDB4343), 5,
      {"Month / week / agenda", "Repeating events", "Shows to-dos and birthdays", nullptr}},
@@ -66,6 +67,9 @@ const AppInfo kApps[] = {
     {"Journal", "A page a day: how it went, how it felt, and what you wrote a year ago.",
      IconId::Journal, hex(0xD8A47F), hex(0x9C5B34), 7,
      {"One entry a day, with a mood", "Month view by mood", "Writing streaks", "On this day"}},
+    {"Lists", "Checklists for groceries, packing and shopping.",
+     IconId::Lists, hex(0x86A8E0), hex(0x3E5F9E), 7,
+     {"Several named lists", "Check off, sinks to Done", "Quantities and reordering", "Uncheck all to reuse"}},
 };
 
 } // namespace
@@ -100,6 +104,7 @@ std::unique_ptr<Scene> create(int index)
     case IconId::Habits: return std::make_unique<HabitsScene>();
     case IconId::Mic: return std::make_unique<MemosScene>();
     case IconId::Journal: return std::make_unique<JournalScene>();
+    case IconId::Lists: return std::make_unique<ListsScene>();
     default:
         return std::make_unique<PlaceholderScene>(info);
     }

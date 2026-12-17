@@ -210,6 +210,23 @@ void drawIcon(Gfx& g, IconId id, float cx, float cy, float size, u32 fg, u32 bg)
         g.tri(X(18), Y(16.2f), X(22), Y(16.2f), X(20), Y(13.2f), fg);
         R(14, 21, 8, 2, bg);    // title label
         break;
+    case IconId::Lists:   // a clipboard: two ticked lines and one still to do
+        g.roundRect(std::round(X(6)), std::round(Y(5)), std::round(20 * u), std::round(25 * u), 2.5f * u, fg);
+        R(11, 2, 10, 6, fg);   // the clip, with a gap below it
+        R(13, 3, 6, 2, bg);
+        R(10, 8, 12, 1, bg);
+        for (int i = 0; i < 3; i++) {
+            const float y = 12 + i * 6;   // rows at 12, 18, 24
+            if (i < 2) {
+                g.line(X(9), Y(y + 1), X(10.6f), Y(y + 2.6f), 1.5f * u, bg);
+                g.line(X(10.6f), Y(y + 2.6f), X(13.4f), Y(y - 0.4f), 1.5f * u, bg);
+            } else {
+                R(9, y - 1, 4, 4, bg);   // an empty box
+                R(10, y, 2, 2, fg);
+            }
+            R(15, y, i == 1 ? 6 : 8, 2, bg);
+        }
+        break;
     }
 }
 

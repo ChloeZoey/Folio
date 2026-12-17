@@ -26,3 +26,5 @@ $CXX -Isource tests/apporder_test.cpp source/apps/AppOrderMath.cpp -o "$out/appo
 "$out/apporder_test"
 $CXX -Itests/stubs -Isource tests/journal_test.cpp source/apps/JournalMath.cpp source/apps/TrackerMath.cpp source/core/Date.cpp -o "$out/journal_test"
 "$out/journal_test"
+$CXX -Isource tests/lists_test.cpp source/apps/ListMath.cpp -o "$out/lists_test"
+"$out/lists_test"

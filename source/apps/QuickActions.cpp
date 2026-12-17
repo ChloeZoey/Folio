@@ -12,6 +12,8 @@
 #include "apps/HabitsScene.hpp"
 #include "apps/JournalScene.hpp"
 #include "apps/LevelScene.hpp"
+#include "apps/ListStore.hpp"
+#include "apps/ListsScene.hpp"
 #include "apps/MemosScene.hpp"
 #include "apps/NightstandScene.hpp"
 #include "apps/NotesScene.hpp"
@@ -143,6 +145,10 @@ std::vector<Action> actionsFor(int appIndex)
         if (lock::enabled()) a.push_back({Id::LockNow, "Lock now", false});
         a.push_back({Id::Advanced, "Advanced", false});
         break;
+    case IconId::Lists:
+        a.push_back({Id::NewList, "New list", true});
+        if (const CheckList* l = lists::mostRecent()) a.push_back({Id::RecentList, "Open " + (l->name.empty() ? std::string("last list") : l->name), false});
+        break;
     default: break;
     }
     return a;
@@ -203,6 +209,8 @@ void run(App& app, Id id)
         openApp<SettingsScene>(app);
         app.push(std::make_unique<AdvancedScene>());
         break;
+    case Id::NewList: openApp<ListsScene>(app)->newList(app); break;
+    case Id::RecentList: openApp<ListsScene>(app)->openRecent(app); break;
     }
 }
 

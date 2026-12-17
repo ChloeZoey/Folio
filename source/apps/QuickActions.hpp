@@ -24,6 +24,7 @@ enum class Id {
     LevelSurface, LevelEdge, LevelAngle,           // Level
     Appearance, LockNow, Advanced,                 // Settings
     WriteJournal,                                  // Journal
+    NewList, RecentList,                           // Lists
 };
 
 struct Action {
