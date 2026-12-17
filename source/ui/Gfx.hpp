@@ -66,6 +66,33 @@ public:
     float measure(const std::string& s, size_t from, size_t to, float scale) const;
 
 private:
+    // Bundled UI font (Noto Sans) in a few pixel sizes; characters it lacks
+    // (the button icons) come from the system font. citro2d draws every font
+    // with a 30 px glyph cell at scale 1, so scales mean the same for both;
+    // the face is chosen by size only for sharpness.
+    struct Face {
+        C2D_Font font = nullptr;
+        float cellH = 0;        // glyph cell height in pixels at its native size
+        float widthScale = 1;   // glyph-table width -> drawn width
+        u16 missing = 0;        // glyph index used for characters it lacks...
+        u32 missingCp = 0;      // ...which is itself the glyph of this character (usually '?')
+        float baseline = 0;     // baseline within the cell, as a fraction of its height
+    };
+    static constexpr int kFaces = 3;
+    Face faces_[kFaces];
+    int faceCount_ = 0;
+    u16 sysMissing_ = 0;
+    float sysBaseline_ = 0.8f;   // system font baseline, fraction of its cell
+
+    const Face* faceFor(float scale) const;
+    float faceScale(const Face&, float scale) const { return scale * kSizeAdjust; }
+    bool hasGlyph(const Face& f, u32 cp) const;
+    // Splits s into runs drawn with the face (true) or the system font (false).
+    template <typename F> void forRuns(const char* s, const Face* face, F&& fn) const;
+    float runWidth(const char* s, size_t len, const Face* face, float scale);
+    void drawRun(const char* s, size_t len, const Face* face, float x, float y, float scale, u32 color);
+    static constexpr float kSizeAdjust = 1.1f;   // Noto's letters are smaller than the 3DS font's at the same cell size
+
     C2D_TextBuf buf_ = nullptr;
     float lineFeed_ = 30.0f;
     float widthScale_ = 1.0f;   // charWidth units -> text() pixels at scale 1

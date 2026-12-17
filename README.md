@@ -55,6 +55,13 @@ rest of your data when encryption is on.
 All data lives in `sdmc:/3ds/PocketOS/` as JSON (scribbles as small binary files).
 Writes are atomic, so a crash or dead battery can't leave a half-written file.
 
+## Text
+
+PocketOS draws text with its own copy of Noto Sans (in `romfs/font/`, three sizes so text
+stays sharp at any size; SIL Open Font License, see `romfs/font/LICENSE.txt`). The 3DS
+system font is only used for the button icons, so text looks the same on a console and in
+emulators that lack the system font. `tools/make_fonts.sh` rebuilds the fonts.
+
 ## Building
 
 The toolchain runs in a container: nothing to install besides podman.

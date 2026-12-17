@@ -311,7 +311,7 @@ void AdvancedScene::drawTop(Gfx& g)
     drawIcon(g, IconId::Lock, 50, 58, 30, kDanger, kWhite);
     g.text("Data encryption", 76, 44, 0.75f, kInk);
     g.textWrapped(
-        "Encrypts your tasks, contacts, notes, scribbles and events on the SD card (AES-256), "
+        "Encrypts your tasks, contacts, notes, scribbles, events and learned words on the SD card (AES-256), "
         "using a key made from your PIN or pattern.\n\n"
         "If you forget it, the data is gone for good. There is no reset.\n\n"
         "It keeps your SD card private from casual snooping. A short PIN can still be guessed "

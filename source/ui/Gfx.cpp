@@ -17,6 +17,9 @@ void Gfx::init()
     buf_ = C2D_TextBufNew(kTextBufGlyphs);
     if (R_SUCCEEDED(fontEnsureMapped())) {
         lineFeed_ = (float)fontGetInfo(nullptr)->lineFeed;
+        sysMissing_ = fontGetInfo(nullptr)->alterCharIndex;
+        const TGLP_s* g = fontGetGlyphInfo(nullptr);
+        if (g && g->cellHeight) sysBaseline_ = (float)g->baselinePos / g->cellHeight;
     }
     // Calibrate glyph-table widths against citro2d's own measurement.
     const std::string probe = "The quick brown fox, 0123456789!";
@@ -24,14 +27,78 @@ void Gfx::init()
     for (size_t i = 0; i < probe.size(); i++) {
         raw += fontGetCharWidthInfo(nullptr, fontGlyphIndexFromCodePoint(nullptr, (u8)probe[i]))->charWidth;
     }
-    const float real = textWidth(probe.c_str(), 1.0f);
+    C2D_Text t;
+    C2D_TextParse(&t, buf_, probe.c_str());
+    float real = 0, h = 0;
+    C2D_TextGetDimensions(&t, 1.0f, 1.0f, &real, &h);
     if (raw > 0 && real > 0) widthScale_ = real / raw;
+
+    // Bundled font, smallest size first.
+    static const char* const kFiles[kFaces] = {"romfs:/font/ui-7.bcfnt", "romfs:/font/ui-10.bcfnt", "romfs:/font/ui-18.bcfnt"};
+    for (const char* file : kFiles) {
+        Face f;
+        f.font = C2D_FontLoad(file);
+        if (!f.font) continue;
+        f.cellH = (float)C2D_FontGetInfo(f.font)->tglp->cellHeight;
+        f.baseline = (float)C2D_FontGetInfo(f.font)->tglp->baselinePos / f.cellH;
+        f.missing = C2D_FontGetInfo(f.font)->alterCharIndex;
+        for (u32 cp = 0x20; cp < 0x7F; cp++)
+            if (C2D_FontGlyphIndexFromCodePoint(f.font, cp) == f.missing) { f.missingCp = cp; break; }
+        float fraw = 0;
+        for (char c : probe) fraw += C2D_FontGetCharWidthInfo(f.font, C2D_FontGlyphIndexFromCodePoint(f.font, (u8)c))->charWidth;
+        C2D_TextFontParse(&t, f.font, buf_, probe.c_str());
+        float freal = 0;
+        C2D_TextGetDimensions(&t, 1.0f, 1.0f, &freal, &h);
+        if (fraw > 0 && freal > 0) f.widthScale = freal / fraw;
+        faces_[faceCount_++] = f;
+    }
     C2D_TextBufClear(buf_);
+}
+
+const Gfx::Face* Gfx::faceFor(float scale) const
+{
+    // The smallest face at least as big as the text: drawn at or slightly
+    // below its native size, which keeps glyphs sharp.
+    if (faceCount_ == 0) return nullptr;
+    const float px = 30.0f * scale * kSizeAdjust;   // on-screen cell height
+    for (int i = 0; i < faceCount_; i++)
+        if (faces_[i].cellH >= px * 0.97f) return &faces_[i];
+    return &faces_[faceCount_ - 1];
+}
+
+bool Gfx::hasGlyph(const Face& f, u32 cp) const
+{
+    if (cp == '\n' || cp == ' ') return true;
+    return cp == f.missingCp || C2D_FontGlyphIndexFromCodePoint(f.font, cp) != f.missing;
+}
+
+template <typename F> void Gfx::forRuns(const char* s, const Face* face, F&& fn) const
+{
+    const std::string str(s);
+    size_t start = 0;
+    bool cur = true;
+    for (size_t i = 0; i < str.size();) {
+        size_t n = 1;
+        const u32 cp = utf8::decode(str, i, &n);
+        const bool mine = face && hasGlyph(*face, cp);
+        if (i == 0) cur = mine;
+        else if (mine != cur) {
+            fn(s + start, i - start, cur);
+            start = i;
+            cur = mine;
+        }
+        i += n;
+    }
+    if (start < str.size()) fn(s + start, str.size() - start, cur);
 }
 
 float Gfx::charWidth(u32 cp, float scale) const
 {
     if (cp == '\n') return 0;
+    const Face* f = faceFor(scale);
+    if (f && hasGlyph(*f, cp))
+        return C2D_FontGetCharWidthInfo(f->font, C2D_FontGlyphIndexFromCodePoint(f->font, cp))->charWidth * f->widthScale *
+               faceScale(*f, scale);
     return fontGetCharWidthInfo(nullptr, fontGlyphIndexFromCodePoint(nullptr, cp))->charWidth * widthScale_ * scale;
 }
 
@@ -48,6 +115,8 @@ float Gfx::measure(const std::string& s, size_t from, size_t to, float scale) co
 
 void Gfx::fini()
 {
+    for (int i = 0; i < faceCount_; i++) C2D_FontFree(faces_[i].font);
+    faceCount_ = 0;
     if (buf_) C2D_TextBufDelete(buf_);
     buf_ = nullptr;
 }
@@ -199,33 +268,71 @@ void Gfx::tri(float x0, float y0, float x1, float y1, float x2, float y2, u32 co
 
 // --- text -----------------------------------------------------------------
 
+float Gfx::runWidth(const char* s, size_t len, const Face* face, float scale)
+{
+    const std::string run(s, len);
+    C2D_Text t;
+    float w = 0, h = 0;
+    if (face) {
+        C2D_TextFontParse(&t, face->font, buf_, run.c_str());
+        const float fs = faceScale(*face, scale);
+        C2D_TextGetDimensions(&t, fs, fs, &w, &h);
+    } else {
+        C2D_TextParse(&t, buf_, run.c_str());
+        C2D_TextGetDimensions(&t, scale, scale, &w, &h);
+    }
+    return w;
+}
+
+void Gfx::drawRun(const char* s, size_t len, const Face* face, float x, float y, float scale, u32 color)
+{
+    const std::string run(s, len);
+    C2D_Text t;
+    if (face) {
+        C2D_TextFontParse(&t, face->font, buf_, run.c_str());
+        C2D_TextOptimize(&t);
+        const float fs = faceScale(*face, scale);
+        C2D_DrawText(&t, C2D_WithColor, x + ox_, y, 0.0f, fs, fs, color);
+    } else {
+        C2D_TextParse(&t, buf_, run.c_str());
+        C2D_TextOptimize(&t);
+        C2D_DrawText(&t, C2D_WithColor, x + ox_, y, 0.0f, scale, scale, color);
+    }
+}
+
 float Gfx::text(const char* s, float x, float y, float scale, u32 color, Align align)
 {
-    C2D_Text t;
-    C2D_TextParse(&t, buf_, s);
-    C2D_TextOptimize(&t);
-    u32 flags = C2D_WithColor;
-    if (align == Align::Center) flags |= C2D_AlignCenter;
-    else if (align == Align::Right) flags |= C2D_AlignRight;
-    C2D_DrawText(&t, flags, x + ox_, y, 0.0f, scale, scale, color);
-    float w = 0, h = 0;
-    C2D_TextGetDimensions(&t, scale, scale, &w, &h);
+    const Face* face = faceFor(scale);
+    const float w = textWidth(s, scale);
+    float cx = align == Align::Center ? x - w * 0.5f : align == Align::Right ? x - w : x;
+    // System-font runs (button icons) moved so their baseline meets ours.
+    const float sysDy = face ? 30.0f * (faceScale(*face, scale) * face->baseline - scale * sysBaseline_) : 0.0f;
+    forRuns(s, face, [&](const char* run, size_t len, bool mine) {
+        const Face* f = mine ? face : nullptr;
+        drawRun(run, len, f, cx, mine ? y : y + sysDy, scale, color);
+        cx += runWidth(run, len, f, scale);
+    });
     return w;
 }
 
 void Gfx::textWrapped(const char* s, float x, float y, float scale, u32 color, float maxWidth)
 {
+    // citro2d wraps one font at a time: use ours unless a character needs the system font.
+    const Face* face = faceFor(scale);
+    bool all = face != nullptr;
+    if (all) forRuns(s, face, [&](const char*, size_t, bool mine) { all = all && mine; });
     C2D_Text t;
-    C2D_TextParse(&t, buf_, s);
+    if (all) C2D_TextFontParse(&t, face->font, buf_, s);
+    else C2D_TextParse(&t, buf_, s);
     C2D_TextOptimize(&t);
-    C2D_DrawText(&t, C2D_WithColor | C2D_WordWrap, x + ox_, y, 0.0f, scale, scale, color, maxWidth);
+    const float fs = all ? faceScale(*face, scale) : scale;
+    C2D_DrawText(&t, C2D_WithColor | C2D_WordWrap, x + ox_, y, 0.0f, fs, fs, color, maxWidth);
 }
 
 float Gfx::textWidth(const char* s, float scale)
 {
-    C2D_Text t;
-    C2D_TextParse(&t, buf_, s);
-    float w = 0, h = 0;
-    C2D_TextGetDimensions(&t, scale, scale, &w, &h);
+    const Face* face = faceFor(scale);
+    float w = 0;
+    forRuns(s, face, [&](const char* run, size_t len, bool mine) { w += runWidth(run, len, mine ? face : nullptr, scale); });
     return w;
 }
