@@ -6,6 +6,7 @@
 #include "apps/CalendarScene.hpp"
 #include "apps/ClockScene.hpp"
 #include "apps/ContactsScene.hpp"
+#include "apps/LevelScene.hpp"
 #include "apps/NotesScene.hpp"
 #include "apps/SettingsScene.hpp"
 #include "apps/StopwatchScene.hpp"
@@ -46,6 +47,9 @@ const AppInfo kApps[] = {
     {"Settings", "Themes, clock format, and the password lock.",
      IconId::Settings, hex(0xB9C4CF), hex(0x7F8C99), 6,
      {"PIN or pattern lock", "Light / dark themes", "12 / 24-hour clock", nullptr}},
+    {"Level", "A bubble level, an edge level and an angle finder.",
+     IconId::Level, hex(0xC2E85A), hex(0x6FA819), 7,
+     {"Bubble level, lying flat", "Edge level for pictures", "Angle between two surfaces", "Calibrate on a flat surface"}},
 };
 
 } // namespace
@@ -75,6 +79,7 @@ std::unique_ptr<Scene> create(int index)
     case IconId::Notes: return std::make_unique<NotesScene>();
     case IconId::Calendar: return std::make_unique<CalendarScene>();
     case IconId::Settings: return std::make_unique<SettingsScene>();
+    case IconId::Level: return std::make_unique<LevelScene>();
     default:
         return std::make_unique<PlaceholderScene>(info);
     }
