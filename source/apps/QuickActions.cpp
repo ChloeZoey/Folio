@@ -4,6 +4,7 @@
 #include <cstdio>
 
 #include "apps/AppRegistry.hpp"
+#include "apps/CalculatorScene.hpp"
 #include "apps/CalendarScene.hpp"
 #include "apps/ClockScene.hpp"
 #include "apps/ContactsScene.hpp"
@@ -119,6 +120,10 @@ std::vector<Action> actionsFor(int appIndex)
         else if (sw.elapsed((s64)rtc::nowMs()) > 0) a.push_back({Id::StopwatchReset, "Reset", false});
         break;
     }
+    case IconId::Calculator:
+        a.push_back({Id::CalcTip, "Tip calculator", false});
+        a.push_back({Id::CalcUnits, "Unit converter", false});
+        break;
     case IconId::Contacts: a.push_back({Id::NewContact, "New contact", true}); break;
     case IconId::Notes:
         a.push_back({Id::NewNote, "New note", true});
@@ -180,6 +185,8 @@ void run(App& app, Id id)
         sound::play(Sfx::Close);
         app.toast("Stopwatch reset");
         break;
+    case Id::CalcTip: openApp<CalculatorScene>(app)->showMode(CalcModesView::Tip); break;
+    case Id::CalcUnits: openApp<CalculatorScene>(app)->showMode(CalcModesView::Units); break;
     case Id::NewContact: {
         openApp<ContactsScene>(app);
         Contact c;

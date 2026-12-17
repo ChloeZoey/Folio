@@ -3,12 +3,15 @@
 // current expression on top. Hold L for second functions; R toggles DEG/RAD.
 // The Circle Pad scrolls the tape; X reuses the highlighted result.
 // SELECT (or the Stick chip) switches the Circle Pad to typing digits.
+// The Modes chip switches to the other calculators (tip, discount, percent,
+// units, dates, loan: see CalcModesView); in those, L/R step through the modes.
 
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "core/Scene.hpp"
+#include "apps/CalcModesView.hpp"
 #include "core/Storage.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/ListView.hpp"
@@ -25,6 +28,8 @@ public:
     const char* title() const override { return "Calculator"; }
     bool usesFocus() const override { return !stick_.on(); }   // A types digits while the stick does
 
+    void showMode(int mode) { modes_.setMode(mode); }   // CalcModesView::Mode (launcher quick actions)
+
 private:
     struct TapeLine {
         std::string expr;
@@ -39,6 +44,9 @@ private:
     void load();                          // starts reading the saved tape in the background
     void applyLoaded(const std::string& text);
     void save() const;
+    void updateMode(App& app, const Input& input);   // the modes other than Standard
+    void chooseMode(App& app);                       // the list of modes
+    void stepMode(App& app, int step);
 
     std::vector<std::string> tokens_;   // each key press appends one token
     std::vector<TapeLine> tape_;
@@ -54,6 +62,8 @@ private:
     bool angleHeld_ = false;
     bool stickHeld_ = false;
     StickPad stick_;
+    CalcModesView modes_;
+    bool modeHeld_ = false, resetHeld_ = false;
     std::shared_ptr<storage::AsyncRead> loading_;   // the saved tape, until it arrives
     BackButton back_;   // touch twin of B
 };
