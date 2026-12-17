@@ -8,7 +8,7 @@ The touch screen is for doing (keyboard, lists, drawing); the top screen shows t
 | App | What it does |
 |---|---|
 | Clock | Big LCD clock, alarms with repeat days, snooze and a choice of ringtones, world clocks, nightstand mode (dims the screens to their lowest brightness; hold A, B, X or Y for 2 s to leave) |
-| Timer | Several countdown timers at once, presets, a Circle Pad dial, and a Pomodoro **Focus** tab; all keep running in the background |
+| Timer | Several countdown timers at once, presets, a Circle Pad dial, and a Pomodoro **Focus** tab; all keep running in the background. On the Timers tab, Y (or hold or double tap a timer) opens its menu: pause, +1 min, reset, delete |
 | Stopwatch | Laps with best/worst highlighted |
 | Calculator | Scientific functions, degrees/radians, a scrolling tape (Circle Pad scrolls it; X reuses the highlighted result) |
 | Contacts | A–Z rail, phones, email, address, birthday; vCard import/export (`contacts.vcf`) |
@@ -18,10 +18,10 @@ The touch screen is for doing (keyboard, lists, drawing); the top screen shows t
 | Settings | 24-hour clock, sounds, word suggestions, time zone, lock, backups. Timer sound, Appearance (Light/Dark/Auto) and Lock after sleep open a list of every choice with the current one ticked |
 | Level | Bubble level (lying flat), edge level for hanging pictures, and an angle finder between two surfaces; calibrate on a flat surface. No compass: the 3DS has no magnetometer |
 | Countdowns | Days until (or since) anything; yearly birthdays and anniversaries roll over; big 3D card with hours and minutes near the day |
-| Habits | Daily or N-times-a-week habits: check today (or yesterday), streaks, 30-day completion, month heat map |
+| Habits | Daily or N-times-a-week habits: check today (or yesterday), streaks, 30-day completion, month heat map. A checks today off |
 | Voice | Voice memos from the microphone (up to 10 minutes each): live level meter and waveform, scrub to any point, rename, delete; stored as `.wav` (encrypted when encryption is on) |
 
-**Find** (launcher, or Y) searches tasks, contacts, notes, events, countdowns and habits at once.
+**Find** (launcher, or Y) searches tasks, contacts, notes, events, countdowns and habits at once (tap a result to see it on top, double tap or A to open it).
 
 ## Handwriting
 
@@ -133,9 +133,9 @@ letter shapes (and a proof sheet); `tools/gen_words.py` regenerates the dictiona
 | C-stick (New 3DS) | Quick menu from any screen: push toward an action and let go (see below) |
 | A / B | Open or confirm / back |
 | X | New item (task, contact, note, event, alarm) |
-| Y | Secondary action: the selected item's menu in lists (same as holding it), Find on the launcher |
+| Y | Secondary action: the selected item's menu in lists (same as holding it; in the Calendar agenda too, where D-pad left goes to Today), Find on the launcher |
 | L / R | Switch tabs or pages (launcher pages too: or swipe the grid) |
-| SELECT | Lock (on the launcher); elsewhere as labelled on screen (e.g. Level's Reset) |
+| SELECT | Lock (on the launcher), Nightstand (Clock), new scribble (Notes); elsewhere as labelled on screen (e.g. Level's Reset) |
 | START | Back to the launcher; exits from the launcher |
 
 On-screen prompts show the 3DS button symbols for A, B, X, Y, L, R, the D-Pad and the Circle
@@ -156,6 +156,8 @@ The Timer app's **Focus** tab runs focus sessions with breaks: 25 minutes of foc
 ### Alarm and timer sounds
 
 Ringtones are made by PocketOS itself: Classic (the default), Chimes, Digital, Marimba, Rising and Bell. A ring starts a little softer and swells to full volume within a few seconds. Each alarm has its own sound (the Sound row in the alarm editor, or L/R); finished timers use Settings → Timer sound.
+
+In the alarm editor the D-Pad sets the time; the Circle Pad moves a highlight over the sound, label, days and buttons, and A presses it. X edits the label. In a scribble, the ✓ chip finishes, and the page chip also sets the title and clears the page.
 
 ### Text editor
 
