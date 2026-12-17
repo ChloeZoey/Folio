@@ -33,5 +33,6 @@ private:
     // Selected scribble, for the top-screen preview.
     int previewId_ = -1;
     std::vector<ScribbleScene::Stroke> preview_;
+    int previewBg_ = ScribbleScene::Paper;
     BackButton back_;   // touch twin of B
 };
