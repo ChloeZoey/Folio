@@ -46,7 +46,8 @@ constexpr float kGridTop = 4.0f;
 constexpr float kGridBottom = kGridTop + kRows * kRowH;
 constexpr float kTile = 42.0f;
 constexpr float kIconX = (kCellW - kTile) * 0.5f;   // tile icon inside its cell
-constexpr float kIconY = 6.0f;
+constexpr float kIconY = 4.0f;
+constexpr float kLabelY = 47.0f;   // app name, below the icon
 constexpr float kPageW = Gfx::kBottomW;
 constexpr float kDotsY = 194.0f;      // page dots, between the grid and the dock
 constexpr float kSwipeMin = 48.0f;    // a drag this far sideways turns the page
@@ -684,8 +685,9 @@ void LauncherScene::drawTile(Gfx& g, int app, float cx, float cy, float scale, f
     const AppInfo& info = apps::get(app);
     const float pulse = 0.5f + 0.5f * sinf(t_ * 4.0f);
     if (selected) {
-        g.roundRect(cx + 4, cy + 1, kCellW - 8, kRowH - 2, 12, fade(kAccent, 0.55f + 0.35f * pulse));
-        g.roundRect(cx + 6, cy + 3, kCellW - 12, kRowH - 6, 10, ui(hex(0xFFFFFF, 0xE0)));
+        // Around both the icon and its name.
+        g.roundRect(cx + 3, cy - 1, kCellW - 6, kRowH + 2, 12, fade(kAccent, 0.55f + 0.35f * pulse));
+        g.roundRect(cx + 5, cy + 1, kCellW - 10, kRowH - 2, 10, ui(hex(0xFFFFFF, 0xE0)));
     }
     const float size = kTile * scale;
     const float mx = cx + kCellW * 0.5f, my = cy + kIconY + kTile * 0.5f;
@@ -703,7 +705,7 @@ void LauncherScene::drawTile(Gfx& g, int app, float cx, float cy, float scale, f
         drawAppTile(g, info.icon, mx - size * 0.5f, my - size * 0.5f, size, info.colorTop, info.colorBottom);
     }
     if (label)
-        g.text(info.name, mx, cy + 50 + (size - kTile) * 0.5f, 0.42f, selected ? kInk : kInkSoft, Align::Center);
+        g.text(info.name, mx, cy + kLabelY + (size - kTile) * 0.5f, 0.42f, selected ? kInk : kInkSoft, Align::Center);
 }
 
 void LauncherScene::drawBottom(Gfx& g)
@@ -727,7 +729,7 @@ void LauncherScene::drawBottom(Gfx& g)
         const bool sel = i == selected_ && showSel;
         const float lift = (sel && !pressed) ? 1.5f * pulse : 0.0f;
         drawTile(g, a, cx, cy - lift, pressed ? 0.9f : 1.0f, 0.0f, sel, false);
-        g.text(apps::get(a).name, cx + kCellW * 0.5f, cy + 50, 0.42f, sel ? kInk : kInkSoft, Align::Center);
+        g.text(apps::get(a).name, cx + kCellW * 0.5f, cy - lift + kLabelY, 0.42f, sel ? kInk : kInkSoft, Align::Center);
     }
 
     // Page dots
