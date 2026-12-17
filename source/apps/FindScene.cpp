@@ -17,6 +17,7 @@
 #include "apps/DataStores.hpp"
 #include "apps/TodoScene.hpp"
 #include "core/App.hpp"
+#include "core/Busy.hpp"
 #include "core/Clock.hpp"
 #include "core/Date.hpp"
 #include "core/DebugOpen.hpp"
@@ -29,29 +30,11 @@
 #include "ui/Widgets.hpp"
 
 using namespace theme;
+using namespace findsearch;
 
 namespace {
 constexpr float kBoxX = 40, kBoxY = 6, kBoxW = 274, kBoxH = 28;
 constexpr float kListY = 40, kListH = 194;
-
-std::string lowerStr(std::string s)
-{
-    for (char& c : s) c = (char)tolower((unsigned char)c);
-    return s;
-}
-
-// The matching line, trimmed to roughly `width` characters around the match.
-std::string snippetOf(const std::string& text, size_t at, size_t width = 48)
-{
-    size_t start = text.rfind('\n', at);
-    start = start == std::string::npos ? 0 : start + 1;
-    size_t end = text.find('\n', at);
-    if (end == std::string::npos) end = text.size();
-    if (at > start + width / 2) start = at - width / 2;
-    while (start > 0 && ((unsigned char)text[start] & 0xC0) == 0x80) start--;   // don't split UTF-8
-    std::string s = text.substr(start, std::min(end - start, width));
-    return (start > 0 && text[start - 1] != '\n' ? "..." : "") + s;
-}
 
 IconId iconFor(int kind)
 {
@@ -88,52 +71,11 @@ FindScene::FindScene()
 
 void FindScene::search()
 {
-    hits_.clear();
-    const std::string q = lowerStr(query_);
-    if (q.empty()) { list_.setCount(0); return; }
-
-    for (const Task& t : todos::all()) {
-        const std::string hay = lowerStr(t.title + "\n" + t.notes);
-        size_t at = hay.find(q);
-        if (at == std::string::npos) continue;
-        std::string sub = t.done ? "Done" : (t.due ? "Due " + date::relative(t.due) : "Someday");
-        hits_.push_back({TaskHit, t.id, t.title, at > t.title.size() ? snippetOf(t.notes, at - t.title.size() - 1) : sub});
-    }
-    for (const Contact& c : contacts::all()) {
-        const std::string fields[] = {c.displayName(), c.company, c.mobile, c.home, c.work, c.email, c.address, c.notes};
-        for (const std::string& f : fields) {
-            size_t at = lowerStr(f).find(q);
-            if (at == std::string::npos) continue;
-            hits_.push_back({ContactHit, c.id, c.displayName(), &f == &fields[0] ? (c.mobile.empty() ? c.email : c.mobile) : snippetOf(f, at)});
-            break;
-        }
-    }
-    for (const Note& n : notes::all()) {
-        size_t at = lowerStr(n.body).find(q);
-        if (at == std::string::npos) continue;
-        const size_t firstLine = n.body.find('\n');
-        hits_.push_back({NoteHit, n.id, n.title(), at < firstLine ? n.preview() : snippetOf(n.body, at)});
-    }
-    for (const Event& e : events::all()) {
-        size_t at = lowerStr(e.title + "\n" + e.notes).find(q);
-        if (at == std::string::npos) continue;
-        std::string sub = date::formatShort(e.date);
-        if (e.repeat) sub += std::string(", repeats ") + events::repeatName(e.repeat);
-        hits_.push_back({EventHit, e.id, e.title.empty() ? "Untitled" : e.title, sub});
-    }
-    for (const Countdown& c : countdowns::all()) {
-        if (lowerStr(c.title).find(q) == std::string::npos) continue;
-        hits_.push_back({CountdownHit, c.id, c.title, date::formatLong(c.date) + (c.yearly ? ", every year" : "")});
-    }
-    for (const Habit& h : habits::all()) {
-        if (lowerStr(h.name).find(q) == std::string::npos) continue;
-        hits_.push_back({HabitHit, h.id, h.name, h.perWeek ? std::to_string(h.perWeek) + " times a week" : "Every day"});
-    }
-    for (const JournalEntry& e : journal::all()) {   // id: the entry's date
-        size_t at = lowerStr(e.text).find(q);
-        if (at == std::string::npos) continue;
-        hits_.push_back({JournalHit, e.date, date::formatLong(e.date), snippetOf(e.text, at)});
-    }
+    // Reads through every note, entry and contact: a moment with lots of
+    // data (and the first search loads every store), so behind the popup.
+    std::vector<Hit> hits;
+    busy::run("Searching", [&](const Progress&) { hits = findsearch::search(query_); });
+    hits_ = std::move(hits);
     list_.setCount((int)hits_.size());
 }
 

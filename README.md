@@ -115,6 +115,7 @@ The toolchain runs in a container: nothing to install besides podman.
     ./build.sh shell    # shell inside the toolchain container
     ./run.sh            # build + launch in Azahar (flatpak)
     tools/test.sh       # host unit tests (calculator and its modes, dates, journal, lists, expenses, home summary, transfer, ...)
+    tools/bench.sh      # stress benchmark: a heavy user's data through the stores, encryption and Find
 
 Emulator: `flatpak install flathub org.azahar_emu.Azahar`
 
@@ -157,7 +158,7 @@ Uninstalling leaves `sdmc:/3ds/Folio/`, so delete that folder too if you want yo
 at startup, screenshots the emulator, closes it and rebuilds the normal app. Scenes are
 app names (`calendar`, `to-do`...) or `editor`, `dialog`, `pin`, `pattern`, `scribble`,
 `find`, `advanced`, `selftest` (crypto checks), `backuptest`, `hand` (handwriting pad), `transfer`.
-Flags: `/demo` (sample data, kept in memory), `/dark`, `/week`, `/agenda`, `/ink`
+Flags: `/demo` (sample data, kept in memory), `/stress` (a heavy user's data: thousands of notes, entries, expenses and events, kept in memory with every write to the card switched off), `/dark`, `/week`, `/agenda`, `/ink`
 (pre-written words on the handwriting pad; also writes the recognition time to
 `hw-timing.txt`), `/hold` (keep the ink unread), `/typing` and `/typo` (editor with a half-typed word),
 `/connected` (Transfer: a pretend browser, no network) and `/testcode` (Transfer: pairing code 123456, for scripted tests).

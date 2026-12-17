@@ -42,14 +42,22 @@ json::Ref loadArray(const char* name, bool& blocked)
     return root;
 }
 
-bool saveArray(const char* name, json_t* root, bool blocked)
+// Saves a store as a JSON array. The items are copied now and turned into
+// JSON (and encrypted) on the storage worker thread: with a big store that
+// takes far longer than a frame, and the screen shouldn't freeze for it.
+template <typename T>
+bool saveArray(const char* name, const std::vector<T>& items, bool blocked, json_t* (*toJson)(const T&))
 {
     if (blocked) return false;
-    char* text = json_dumps(root, JSON_INDENT(1) | JSON_PRESERVE_ORDER);
-    if (!text) return false;
-    bool ok = secure::write(name, text);
-    free(text);
-    return ok;
+    return secure::writeLater(name, [items, toJson](std::string& text) {
+        json::Ref root(json_array());
+        for (const T& x : items) json_array_append_new(root.get(), toJson(x));
+        char* dumped = json_dumps(root.get(), JSON_INDENT(1) | JSON_PRESERVE_ORDER);
+        if (!dumped) return false;
+        text = dumped;
+        free(dumped);
+        return true;
+    });
 }
 
 std::string lower(std::string s)
@@ -149,21 +157,24 @@ std::vector<Task>& all()
     return g_tasks;
 }
 
+namespace {
+json_t* toJson(const Task& t)
+{
+    json_t* o = json_object();
+    json::set(o, "id", t.id);
+    json::set(o, "title", t.title);
+    json::set(o, "notes", t.notes);
+    json::set(o, "priority", t.priority);
+    json::set(o, "due", t.due);
+    json::set(o, "done", t.done);
+    json::set(o, "doneOn", t.doneOn);
+    return o;
+}
+} // namespace
+
 void save()
 {
-    json::Ref root(json_array());
-    for (const Task& t : all()) {
-        json_t* o = json_object();
-        json::set(o, "id", t.id);
-        json::set(o, "title", t.title);
-        json::set(o, "notes", t.notes);
-        json::set(o, "priority", t.priority);
-        json::set(o, "due", t.due);
-        json::set(o, "done", t.done);
-        json::set(o, "doneOn", t.doneOn);
-        json_array_append_new(root.get(), o);
-    }
-    saveArray("todos.json", root.get(), g_tasksBlocked);
+    saveArray("todos.json", all(), g_tasksBlocked, toJson);
 }
 
 int newId() { return nextId(all()); }
@@ -224,30 +235,44 @@ std::vector<Contact>& all()
 
 void sort()
 {
-    std::stable_sort(g_contacts.begin(), g_contacts.end(),
-                     [](const Contact& a, const Contact& b) { return a.sortKey() < b.sortKey(); });
+    // Keys made once (not twice per comparison), then the contacts moved
+    // into that order: same result as sorting by sortKey() directly.
+    std::vector<std::pair<std::string, int>> keys;
+    keys.reserve(g_contacts.size());
+    for (int i = 0; i < (int)g_contacts.size(); i++) keys.emplace_back(g_contacts[i].sortKey(), i);
+    std::stable_sort(keys.begin(), keys.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    bool inOrder = true;
+    for (int i = 0; i < (int)keys.size() && inOrder; i++) inOrder = keys[i].second == i;
+    if (inOrder) return;
+    std::vector<Contact> sorted;
+    sorted.reserve(g_contacts.size());
+    for (const auto& k : keys) sorted.push_back(std::move(g_contacts[k.second]));
+    g_contacts.swap(sorted);
 }
+
+namespace {
+json_t* toJson(const Contact& c)
+{
+    json_t* o = json_object();
+    json::set(o, "id", c.id);
+    json::set(o, "first", c.first);
+    json::set(o, "last", c.last);
+    json::set(o, "company", c.company);
+    json::set(o, "mobile", c.mobile);
+    json::set(o, "home", c.home);
+    json::set(o, "work", c.work);
+    json::set(o, "email", c.email);
+    json::set(o, "address", c.address);
+    json::set(o, "birthday", c.birthday);
+    json::set(o, "notes", c.notes);
+    return o;
+}
+} // namespace
 
 void save()
 {
     sort();
-    json::Ref root(json_array());
-    for (const Contact& c : all()) {
-        json_t* o = json_object();
-        json::set(o, "id", c.id);
-        json::set(o, "first", c.first);
-        json::set(o, "last", c.last);
-        json::set(o, "company", c.company);
-        json::set(o, "mobile", c.mobile);
-        json::set(o, "home", c.home);
-        json::set(o, "work", c.work);
-        json::set(o, "email", c.email);
-        json::set(o, "address", c.address);
-        json::set(o, "birthday", c.birthday);
-        json::set(o, "notes", c.notes);
-        json_array_append_new(root.get(), o);
-    }
-    saveArray("contacts.json", root.get(), g_contactsBlocked);
+    saveArray("contacts.json", all(), g_contactsBlocked, toJson);
 }
 
 int newId() { return nextId(all()); }
@@ -416,11 +441,26 @@ bool importVcf(int* count, const Progress& progress)
 } // namespace contacts
 
 // ================================================================== notes
+namespace {
+constexpr size_t kTitleBytes = 160, kPreviewBytes = 200;   // well past what fits on a line
+
+// s[from..] up to `max` bytes, not splitting a UTF-8 character.
+std::string cut(const std::string& s, size_t from, size_t to, size_t max)
+{
+    size_t len = std::min(to, s.size()) - from;
+    if (len > max) {
+        len = max;
+        while (len > 0 && ((unsigned char)s[from + len] & 0xC0) == 0x80) len--;
+    }
+    return s.substr(from, len);
+}
+} // namespace
+
 std::string Note::title() const
 {
     if (scribble && body.empty()) return "Scribble";
     size_t nl = body.find('\n');
-    std::string t = body.substr(0, nl);
+    std::string t = cut(body, 0, nl == std::string::npos ? body.size() : nl, kTitleBytes);
     while (!t.empty() && t.back() == ' ') t.pop_back();
     return t.empty() ? "Untitled" : t;
 }
@@ -429,7 +469,7 @@ std::string Note::preview() const
 {
     size_t nl = body.find('\n');
     if (nl == std::string::npos) return "";
-    std::string p = body.substr(nl + 1);
+    std::string p = cut(body, nl + 1, body.size(), kPreviewBytes);
     for (char& c : p) if (c == '\n') c = ' ';
     return p;
 }
@@ -450,21 +490,24 @@ void sort()
     });
 }
 
+namespace {
+json_t* toJson(const Note& n)
+{
+    json_t* o = json_object();
+    json::set(o, "id", n.id);
+    json::set(o, "body", n.body);
+    json::set(o, "category", n.category);
+    json::set(o, "pinned", n.pinned);
+    json::set(o, "modified", n.modified);
+    json::set(o, "scribble", n.scribble);
+    return o;
+}
+} // namespace
+
 void save()
 {
     sort();
-    json::Ref root(json_array());
-    for (const Note& n : all()) {
-        json_t* o = json_object();
-        json::set(o, "id", n.id);
-        json::set(o, "body", n.body);
-        json::set(o, "category", n.category);
-        json::set(o, "pinned", n.pinned);
-        json::set(o, "modified", n.modified);
-        json::set(o, "scribble", n.scribble);
-        json_array_append_new(root.get(), o);
-    }
-    saveArray("notes.json", root.get(), g_notesBlocked);
+    saveArray("notes.json", all(), g_notesBlocked, toJson);
 }
 
 int newId() { return nextId(all()); }
@@ -520,23 +563,26 @@ std::vector<Event>& all()
     return g_events;
 }
 
+namespace {
+json_t* toJson(const Event& e)
+{
+    json_t* o = json_object();
+    json::set(o, "id", e.id);
+    json::set(o, "title", e.title);
+    json::set(o, "notes", e.notes);
+    json::set(o, "date", e.date);
+    json::set(o, "allDay", e.allDay);
+    json::set(o, "start", e.start);
+    json::set(o, "end", e.end);
+    json::set(o, "repeat", e.repeat);
+    json::set(o, "color", e.color);
+    return o;
+}
+} // namespace
+
 void save()
 {
-    json::Ref root(json_array());
-    for (const Event& e : all()) {
-        json_t* o = json_object();
-        json::set(o, "id", e.id);
-        json::set(o, "title", e.title);
-        json::set(o, "notes", e.notes);
-        json::set(o, "date", e.date);
-        json::set(o, "allDay", e.allDay);
-        json::set(o, "start", e.start);
-        json::set(o, "end", e.end);
-        json::set(o, "repeat", e.repeat);
-        json::set(o, "color", e.color);
-        json_array_append_new(root.get(), o);
-    }
-    saveArray("events.json", root.get(), g_eventsBlocked);
+    saveArray("events.json", all(), g_eventsBlocked, toJson);
 }
 
 int newId() { return nextId(all()); }
@@ -627,21 +673,24 @@ std::vector<Countdown>& all()
     return g_countdowns;
 }
 
+namespace {
+json_t* toJson(const Countdown& c)
+{
+    json_t* o = json_object();
+    json::set(o, "id", c.id);
+    json::set(o, "title", c.title);
+    json::set(o, "date", c.date);
+    json::set(o, "hasTime", c.hasTime);
+    json::set(o, "time", c.time);
+    json::set(o, "yearly", c.yearly);
+    json::set(o, "color", c.color);
+    return o;
+}
+} // namespace
+
 void save()
 {
-    json::Ref root(json_array());
-    for (const Countdown& c : all()) {
-        json_t* o = json_object();
-        json::set(o, "id", c.id);
-        json::set(o, "title", c.title);
-        json::set(o, "date", c.date);
-        json::set(o, "hasTime", c.hasTime);
-        json::set(o, "time", c.time);
-        json::set(o, "yearly", c.yearly);
-        json::set(o, "color", c.color);
-        json_array_append_new(root.get(), o);
-    }
-    saveArray("countdowns.json", root.get(), g_countdownsBlocked);
+    saveArray("countdowns.json", all(), g_countdownsBlocked, toJson);
 }
 
 int newId() { return nextId(all()); }
@@ -662,20 +711,23 @@ std::vector<Habit>& all()
     return g_habits;
 }
 
+namespace {
+json_t* toJson(const Habit& h)
+{
+    json_t* o = json_object();
+    json::set(o, "id", h.id);
+    json::set(o, "name", h.name);
+    json::set(o, "color", h.color);
+    json::set(o, "perWeek", h.perWeek);
+    json::set(o, "created", h.created);
+    json::set(o, "days", tracker::packDays(h.days));
+    return o;
+}
+} // namespace
+
 void save()
 {
-    json::Ref root(json_array());
-    for (const Habit& h : all()) {
-        json_t* o = json_object();
-        json::set(o, "id", h.id);
-        json::set(o, "name", h.name);
-        json::set(o, "color", h.color);
-        json::set(o, "perWeek", h.perWeek);
-        json::set(o, "created", h.created);
-        json::set(o, "days", tracker::packDays(h.days));
-        json_array_append_new(root.get(), o);
-    }
-    saveArray("habits.json", root.get(), g_habitsBlocked);
+    saveArray("habits.json", all(), g_habitsBlocked, toJson);
 }
 
 int newId() { return nextId(all()); }
@@ -719,7 +771,9 @@ bool rekey(void (*switchKeys)(void* ctx, const Progress& progress), void* ctx, c
         return false;
     if (journal::blocked()) return false;   // apps/JournalStore (loads it)
 
-    std::vector<std::pair<std::string, std::string>> blobs;
+    // Scribbles: hundreds of pages of ink would take many megabytes held at
+    // once, so each is only checked now and converted one at a time below.
+    std::vector<std::string> inks;
     for (const Note& n : notes::all()) {
         if (!n.scribble) continue;
         std::string data;
@@ -727,8 +781,9 @@ bool rekey(void (*switchKeys)(void* ctx, const Progress& progress), void* ctx, c
         reading.step(++done, files);
         if (r == secure::Read::Missing) continue;
         if (r != secure::Read::Ok) return false;
-        blobs.emplace_back(scribbleFile(n.id), std::move(data));
+        inks.push_back(scribbleFile(n.id));
     }
+    std::vector<std::pair<std::string, std::string>> blobs;
     {   // what the handwriting recognizer learned (see hw/HandwritingStore)
         std::string data;
         secure::Read r = secure::read("handwriting.json", data);
@@ -756,24 +811,28 @@ bool rekey(void (*switchKeys)(void* ctx, const Progress& progress), void* ctx, c
 
     switchKeys(ctx, progress.part(0.3f, 0.7f));
 
-    const int writes = 6 + (int)blobs.size();
-    todos::save();
-    writing.step(1, writes);
-    contacts::save();
-    writing.step(2, writes);
-    notes::save();
-    writing.step(3, writes);
-    events::save();
-    writing.step(4, writes);
-    countdowns::save();
-    writing.step(5, writes);
-    habits::save();
-    writing.step(6, writes);
-    journal::save();
+    // Each store is copied for the background writer: wait for one before
+    // queueing the next, so only one copy is held at a time.
+    const int writes = 7 + (int)blobs.size() + (int)inks.size();
+    int written = 0;
+    for (void (*save)() : {todos::save, contacts::save, notes::save, events::save, countdowns::save, habits::save,
+                           journal::save}) {
+        save();
+        storage::flush();
+        writing.step(++written, writes);
+    }
     bool ok = true;
     for (size_t i = 0; i < blobs.size(); i++) {
         ok = secure::write(blobs[i].first, blobs[i].second) && ok;
-        writing.step(7 + (int)i, writes);
+        writing.step(++written, writes);
+    }
+    std::vector<std::pair<std::string, std::string>>().swap(blobs);
+    for (const std::string& name : inks) {
+        std::string data;
+        if (secure::read(name, data, oldKey) == secure::Read::Ok) ok = secure::write(name, data) && ok;
+        else ok = false;
+        storage::flush();
+        writing.step(++written, writes);
     }
     memos::save();
     ok = memos::convertAfterRekey(oldKey, progress.part(1.0f - memoShare, 1.0f)) && ok;
