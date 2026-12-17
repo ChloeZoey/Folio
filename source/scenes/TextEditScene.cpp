@@ -6,6 +6,7 @@
 #include <cstdio>
 
 #include "core/App.hpp"
+#include "core/Settings.hpp"
 #include "core/Sound.hpp"
 #include "core/Utf8.hpp"
 #include "ui/Gfx.hpp"
@@ -18,12 +19,19 @@ namespace {
 constexpr float kTextX = 26, kTextY = 52, kTextW = 348, kTextH = 172;
 constexpr float kScale = 0.62f;
 constexpr float kCancelX = 4, kDoneX = 236, kBarY = 4, kBarW = 80, kBarH = 28;
+constexpr float kImX = 100, kImW = 120;   // input method switch, between Cancel and Done
+
+InputMethodId savedMethod()
+{
+    const int m = settings().inputMethod;
+    return m >= 0 && m < kInputMethodCount ? (InputMethodId)m : InputMethodId::Keyboard;
+}
 }
 
 TextEditScene::TextEditScene(std::string title, std::string initial, Mode mode, size_t maxChars,
                              Callback onClose)
     : title_(std::move(title)), text_(std::move(initial)), mode_(mode), maxChars_(maxChars),
-      onClose_(std::move(onClose)), im_(createInputMethod(InputMethodId::Keyboard))
+      onClose_(std::move(onClose)), im_(createInputMethod(savedMethod()))
 {
     if (mode_ == SingleLine) text_.erase(std::remove(text_.begin(), text_.end(), '\n'), text_.end());
     cursor_ = text_.size();
@@ -39,6 +47,7 @@ void TextEditScene::updateAutoCaps()
     bool cap = i == 0 || text_[i - 1] == '\n' ||
                (afterSpace && (text_[i - 1] == '.' || text_[i - 1] == '!' || text_[i - 1] == '?'));
     im_->setAutoCapitalize(cap);
+    im_->setTextBefore(text_.substr(0, cursor_));
 }
 
 void TextEditScene::insert(const std::string& s)
@@ -55,6 +64,7 @@ void TextEditScene::finish(App& app, bool save)
 {
     if (closed_) return;
     closed_ = true;
+    im_->finished(text_, save);
     sound::play(save ? Sfx::Success : Sfx::Close);
     app.pop();
     if (onClose_) onClose_(app, save, text_);
@@ -101,18 +111,35 @@ void TextEditScene::update(App& app, const Input& in, float dt)
     std::vector<TextEvent> events;
     im_->update(in, dt, events);
 
-    // Physical buttons
+    // Physical buttons. Anything that moves on or closes first turns pending
+    // input (handwriting ink) into text, so nothing is lost or misplaced.
+    const bool done = in.pressed(KEY_START) || (in.pressed(KEY_A) && mode_ == SingleLine) ||
+                      in.tappedIn(kDoneX, kBarY, kBarW, kBarH);
+    if (done || in.repeated(KEY_LEFT | KEY_RIGHT | KEY_UP | KEY_DOWN) || in.pressed(KEY_Y)) im_->flush(events);
     if (in.repeated(KEY_LEFT)) events.push_back({TextEvent::Left, ""});
     if (in.repeated(KEY_RIGHT)) events.push_back({TextEvent::Right, ""});
-    if (in.repeated(KEY_B)) events.push_back({TextEvent::Backspace, ""});
+    if (in.repeated(KEY_B) && !im_->undoPending()) events.push_back({TextEvent::Backspace, ""});
     if (in.pressed(KEY_Y)) events.push_back({TextEvent::Insert, " "});
-    if (in.pressed(KEY_START)) events.push_back({TextEvent::Done, ""});
     if (in.pressed(KEY_SELECT)) events.push_back({TextEvent::Cancel, ""});
-    if (in.pressed(KEY_A) && mode_ == SingleLine) events.push_back({TextEvent::Done, ""});
 
-    held_ = in.holdingIn(kCancelX, kBarY, kBarW, kBarH) ? 0 : in.holdingIn(kDoneX, kBarY, kBarW, kBarH) ? 1 : -1;
+    held_ = in.holdingIn(kCancelX, kBarY, kBarW, kBarH) ? 0 : in.holdingIn(kDoneX, kBarY, kBarW, kBarH) ? 1
+          : in.holdingIn(kImX, kBarY, kImW, kBarH) ? 2 : -1;
     if (in.tappedIn(kCancelX, kBarY, kBarW, kBarH)) events.push_back({TextEvent::Cancel, ""});
-    if (in.tappedIn(kDoneX, kBarY, kBarW, kBarH)) events.push_back({TextEvent::Done, ""});
+    if (done) events.push_back({TextEvent::Done, ""});
+
+    // Switch keyboard <-> handwriting (remembered).
+    if (in.tappedIn(kImX, kBarY, kImW, kBarH)) {
+        im_->flush(events);
+        const int next = ((int)savedMethod() + 1) % kInputMethodCount;
+        settings().inputMethod = next;
+        settings().save();
+        for (const TextEvent& e : events) apply(app, e);
+        if (closed_) return;
+        events.clear();
+        im_ = createInputMethod((InputMethodId)next);
+        updateAutoCaps();
+        sound::play(Sfx::Toggle);
+    }
 
     for (const TextEvent& e : events) {
         apply(app, e);
@@ -174,6 +201,6 @@ void TextEditScene::drawBottom(Gfx& g)
     g.rect(0, 0, Gfx::kBottomW, Gfx::kH, ui(hex(0xD5DEE7, 0xF4)));
     drawChip(g, kCancelX, kBarY, kBarW, kBarH, "Cancel", false, held_ == 0, kAccentDeep);
     drawChip(g, kDoneX, kBarY, kBarW, kBarH, "Done", true, held_ == 1, kAccentDeep);
-    g.text(im_->name(), 160, kBarY + 7, 0.42f, kInkSoft, Align::Center);
+    drawChip(g, kImX, kBarY, kImW, kBarH, im_->name(), false, held_ == 2, kAccentDeep);
     im_->draw(g);
 }

@@ -33,7 +33,7 @@ include $(DEVKITARM)/3ds_rules
 #---------------------------------------------------------------------------------
 TARGET		:=	PocketOS
 BUILD		:=	build
-SOURCES		:=	source source/core source/ui source/scenes source/apps
+SOURCES		:=	source source/core source/ui source/scenes source/apps source/hw
 DATA		:=	data
 INCLUDES	:=	source
 GRAPHICS	:=	gfx

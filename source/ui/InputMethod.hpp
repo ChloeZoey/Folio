@@ -1,7 +1,6 @@
 #pragma once
-// A way of entering text on the touch screen. The text editor talks only to
-// this interface, so new methods (e.g. Graffiti-style single-stroke letters)
-// can be added without touching the editor or any app.
+// A way of entering text on the touch screen (keyboard, handwriting). The
+// text editor talks only to this interface.
 
 #include <memory>
 #include <string>
@@ -25,8 +24,20 @@ public:
     virtual const char* name() const = 0;
     // The editor suggests a capital letter (start of text or sentence).
     virtual void setAutoCapitalize(bool on) { (void)on; }
+    // The text before the cursor, after every change (for automatic spaces
+    // and checking that a correction still applies).
+    virtual void setTextBefore(const std::string& text) { (void)text; }
+    // Turn anything still pending (unrecognized ink) into edits now, e.g.
+    // before the editor closes.
+    virtual void flush(std::vector<TextEvent>& out) { (void)out; }
+    // B was pressed: undo something pending (a stroke) instead of deleting a
+    // character? Returns true if it did.
+    virtual bool undoPending() { return false; }
+    // The editor is closing.
+    virtual void finished(const std::string& text, bool saved) { (void)text; (void)saved; }
 };
 
-// Available methods. Add new ones here (and to Settings) when implemented.
-enum class InputMethodId { Keyboard /*, Graffiti */ };
+// Available methods; Settings::inputMethod stores the index.
+enum class InputMethodId { Keyboard = 0, Handwriting = 1 };
+constexpr int kInputMethodCount = 2;
 std::unique_ptr<InputMethod> createInputMethod(InputMethodId id);

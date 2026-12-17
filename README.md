@@ -19,13 +19,32 @@ The touch screen is for doing (keyboard, lists, drawing); the top screen shows t
 
 **Find** (launcher, or Y) searches tasks, contacts, notes and events at once.
 
+## Handwriting
+
+Every text field can take handwriting instead of the keyboard: tap the button between
+Cancel and Done to switch (PocketOS remembers your choice). There is no special alphabet
+to learn. Write words the way you normally print them, capitals or lowercase, in any
+stroke order, dotting i's and crossing t's whenever you like.
+
+- Pause briefly after a word and it becomes text (with a space before it when needed).
+  Space and Enter do it right away.
+- Other readings of the last word appear above the pad; tap one to fix it. PocketOS then
+  remembers how you write the misread letters, and the word itself.
+- Del (or B) removes the last stroke while there is ink, otherwise a character.
+- Letters should be separate: joined-up cursive isn't recognized.
+
+Recognition runs on the console: letter shapes are matched as point clouds, then whole
+words are read with an English dictionary (SCOWL, see `romfs/words-LICENSE.txt`) plus
+the words you use. What it learns is kept in `handwriting.json`, encrypted along with the
+rest of your data when encryption is on.
+
 ## Privacy and security
 
 - **Password lock** (Settings): a PIN or a 3×3 pattern, stored only as a salted
   PBKDF2-SHA256 hash. Locks at start, from the launcher (Lock or SELECT), and after
   sleep or the HOME menu (delay is configurable). Wrong guesses are throttled.
 - **Data encryption** is optional and lives in Settings → Advanced. It encrypts tasks,
-  contacts, notes, scribbles and events with AES-256-GCM, using a key derived from your
+  contacts, notes, scribbles, events and learned handwriting with AES-256-GCM, using a key derived from your
   lock. **If you forget your PIN or pattern, that data cannot be recovered.** A short PIN
   can be brute-forced by someone who copies the SD card, so use a long one if it matters.
   Settings, alarms, timers and exported `.vcf` files are never encrypted.
@@ -63,8 +82,14 @@ Sound needs `sdmc:/3ds/dspfirm.cdc` (dump it with DSP1).
 `tools/shot.sh out.png <scene>[/flags] [seconds]` builds a debug copy that opens a scene
 at startup, screenshots the emulator, closes it and rebuilds the normal app. Scenes are
 app names (`calendar`, `to-do`...) or `editor`, `dialog`, `pin`, `pattern`, `scribble`,
-`find`, `advanced`, `selftest` (crypto checks), `backuptest`. Flags: `/demo` (sample
-data, kept in memory), `/dark`, `/week`, `/agenda`.
+`find`, `advanced`, `selftest` (crypto checks), `backuptest`, `hand` (handwriting pad).
+Flags: `/demo` (sample data, kept in memory), `/dark`, `/week`, `/agenda`, `/ink`
+(pre-written words on the handwriting pad; also writes the recognition time to
+`hw-timing.txt`), `/hold` (keep the ink unread).
+
+`tools/test.sh` runs the host unit tests, including the handwriting recognizer against a
+synthetic messy writer. `tools/gen_glyphs.py --sheet out.png` regenerates the built-in
+letter shapes (and a proof sheet); `tools/gen_words.py` regenerates the dictionary.
 
 ## Controls
 
@@ -80,18 +105,20 @@ data, kept in memory), `/dark`, `/week`, `/agenda`.
 | START | Back to the launcher; exits from the launcher |
 
 In the keyboard: B backspace, Y space, L shift, R symbols, START done.
+In handwriting: B undoes the last stroke (or deletes), Y space, START done.
 
 ## Code layout
 
     source/core/    App (main loop, scene stack, transitions), Input, Clock, Date, Storage,
                     Settings, Sound, Lock, Crypto, PrivateStore (encrypted files), Backup
     source/ui/      Gfx (drawing + stereo depth), Theme (light/dark), Widgets, Icons,
-                    ListView, Wheel, BigClock, KeyboardIM (pluggable InputMethod), TextLayout
+                    ListView, Wheel, BigClock, TextLayout, input methods (KeyboardIM,
+                    HandwritingIM behind the InputMethod interface)
     source/scenes/  Launcher, Lock, TextEdit, Dialog, ActionSheet, DatePicker
+    source/hw/      handwriting recognizer (no 3DS dependencies; unit-tested on the PC)
+                    and HandwritingStore (what it learned, stored privately)
     source/apps/    one scene per app, DataStores (tasks/contacts/notes/events), Services
                     (alarms, timers, stopwatch in the background), AppRegistry
     tests/          host-side unit tests
     meta/           .cia banner and settings
-
-Text input goes through the `InputMethod` interface, so a Graffiti-style handwriting
-recognizer can be added next to the keyboard later.
+    romfs/          English word list for handwriting

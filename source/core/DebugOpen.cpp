@@ -154,6 +154,11 @@ void debugAutoOpen(App& app)
     base[sizeof base - 1] = 0;
     if (char* slash = strchr(base, '/')) *slash = 0;
 
+    if (strcmp(base, "hand") == 0) {   // handwriting pad; "/ink" seeds writing, "/hold" keeps it unread
+        settings().inputMethod = 1;      // not saved
+        app.push(std::make_unique<TextEditScene>("New note", "Groceries:\n", TextEditScene::MultiLine, 2000, nullptr));
+        return;
+    }
     if (strcmp(base, "editor") == 0) {
         app.push(std::make_unique<TextEditScene>(
             "New note", "Shopping list for Saturday. Remember to pick up the dry cleaning before noon,\nand call about the dentist appointment.",

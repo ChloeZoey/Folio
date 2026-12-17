@@ -576,6 +576,12 @@ bool rekey(void (*switchKeys)(void* ctx), void* ctx)
         if (r != secure::Read::Ok) return false;
         blobs.emplace_back(scribbleFile(n.id), std::move(data));
     }
+    {   // what the handwriting recognizer learned (see hw/HandwritingStore)
+        std::string data;
+        secure::Read r = secure::read("handwriting.json", data);
+        if (r == secure::Read::Ok) blobs.emplace_back("handwriting.json", std::move(data));
+        else if (r != secure::Read::Missing) return false;
+    }
 
     switchKeys(ctx);
 

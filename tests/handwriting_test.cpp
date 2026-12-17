@@ -116,6 +116,26 @@ int main()
         printf("  'it' with late dot -> \"%s\"\n", r.text.c_str());
     }
 
+    // --- Learning a personal letter shape -----------------------------------
+    {
+        // Someone's personal 'k' happens to look like a triangle with a tail.
+        std::vector<Stroke> odd{{{0, 0}, {0.4f, -1}, {0.8f, 0}, {0, 0}}, {{0.8f, -0.1f}, {1.0f, 0}}};
+        const std::string before = rec.classify(odd)[0].ch;
+        Recognizer taught;
+        taught.addSample("k", odd);
+        Recognizer reloaded;
+        reloaded.loadSamples(taught.saveSamples());
+        check(reloaded.sampleCount() == 1, "samples survive save/load");
+        check(before != "k" && reloaded.classify(odd)[0].ch == "k", "taught shape is recognized after reload");
+        printf("  odd 'k' read as '%s' before teaching, '%s' after\n", before.c_str(), reloaded.classify(odd)[0].ch.c_str());
+        Lexicon lx;
+        lx.learnText("Zorblax met Quuxa, zorblax!");
+        Lexicon lx2;
+        lx2.load(lx.save());
+        check(lx2.rank("zorblax") == 2 && lx2.rank("quuxa") == 2 && lx2.rank("met") == 2 && lx2.rank("unseen") == 0,
+              "learned words survive save/load");
+    }
+
     // --- Words and phrases ---------------------------------------------------
     const char* words[] = {"hello", "world", "Hello", "The", "quick", "brown", "fox", "jumps", "over", "lazy", "dog",
                            "pocket", "meeting", "Call mom", "buy milk", "12:30", "2026", "May 5", "I am", "Okay!",

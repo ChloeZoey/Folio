@@ -142,7 +142,13 @@ void Lexicon::learn(const std::string& word)
         if (isalnum((unsigned char)c) || c == '\'') w += (char)tolower((unsigned char)c);
     while (!w.empty() && w.back() == '\'') w.pop_back();
     if (w.size() < 2 || w.size() > 24) return;
-    if (!common_.count(w)) learned_[w]++;
+    if (common_.count(w)) return;
+    learned_[w]++;
+    if (learned_.size() > 5000) {   // keep the file small: forget words seen only once
+        for (auto it = learned_.begin(); it != learned_.end();)
+            it = it->second <= 1 ? learned_.erase(it) : std::next(it);
+        for (auto& kv : learned_) kv.second--;
+    }
 }
 
 void Lexicon::learnText(const std::string& text)

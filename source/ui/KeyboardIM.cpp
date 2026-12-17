@@ -270,11 +270,7 @@ void KeyboardIM::draw(Gfx& g)
 
 } // namespace
 
-std::unique_ptr<InputMethod> createInputMethod(InputMethodId id)
+std::unique_ptr<InputMethod> createKeyboardIM()
 {
-    switch (id) {
-    case InputMethodId::Keyboard:
-    default:
-        return std::make_unique<KeyboardIM>();
-    }
+    return std::make_unique<KeyboardIM>();
 }

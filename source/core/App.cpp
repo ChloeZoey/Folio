@@ -39,6 +39,7 @@ bool App::init()
     topRight_ = C2D_CreateScreenTarget(GFX_TOP, GFX_RIGHT);
     bottom_ = C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
 
+    osSetSpeedupEnable(true);   // New 3DS: 804 MHz + L2 cache (handwriting recognition benefits)
     romfsOk_ = R_SUCCEEDED(romfsInit());
     storage::init();
     settings().load();
