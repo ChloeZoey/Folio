@@ -28,7 +28,7 @@ using namespace theme;
 
 namespace {
 const u32 kAccentSet = hex(0x5E6E86);
-enum Row { Clock24, Sounds, Suggest, Appearance, Zone, LockRow, LockAfter, BackupRow, AdvancedRow, About, kRows };
+enum Row { Clock24, Sounds, TimerSound, Suggest, Appearance, Zone, LockRow, LockAfter, BackupRow, AdvancedRow, About, kRows };
 const int kLockAfterChoices[] = {0, 1, 5, 15, 60};
 
 const char* lockName()
@@ -168,6 +168,11 @@ void SettingsScene::activate(App& app, int row)
     switch (row) {
     case Clock24: s.use24h = !s.use24h; s.save(); sound::play(Sfx::Toggle); break;
     case Sounds: s.sounds = !s.sounds; s.save(); sound::play(Sfx::Toggle); break;
+    case TimerSound:   // each tap picks the next ringtone and plays it
+        s.timerSound = (s.timerSound + 1) % sound::toneCount();
+        s.save();
+        sound::preview(s.timerSound);
+        break;
     case Suggest: s.wordSuggestions = !s.wordSuggestions; s.save(); sound::play(Sfx::Toggle); break;
     case Appearance: s.theme = (s.theme + 1) % 3; s.save(); sound::play(Sfx::Toggle); break;
     case Zone: sound::play(Sfx::Open); app.push(std::make_unique<ZonePickerScene>(ZonePickerScene::HomeZone)); break;
@@ -192,6 +197,7 @@ void SettingsScene::update(App& app, const Input& in, float dt)
     int picked = list_.update(in, dt);
     if (picked >= 0) { activate(app, picked); return; }
     if ((in.pressed(KEY_B) || backTap)) {
+        sound::stopPreview();
         sound::play(Sfx::Close);
         app.pop();
     }
@@ -203,6 +209,9 @@ void SettingsScene::drawTop(Gfx& g)
     static const Help kHelp[kRows] = {
         {"24-hour clock", "Show times as 18:30 instead of 6:30 PM, everywhere in PocketOS."},
         {"Sounds", "Taps, clicks and chimes. Alarms and timers always ring, even with sounds off."},
+        {"Timer sound", "What a finished timer plays. Tap or press A to hear the next one. "
+                        "Rings start a little softer and swell to full volume within a few seconds. "
+                        "Each alarm has its own sound: pick it when you edit the alarm."},
         {"Word suggestions", "A bar above the keyboard that finishes the word you're typing or fixes a typo. "
                              "It learns the words you save, kept with your other data."},
         {"Appearance", "Light, Dark, or Auto: dark from 8 PM to 7 AM, easier on the eyes at night."},
@@ -246,7 +255,7 @@ void SettingsScene::drawBottom(Gfx& g)
     const Settings& s = settings();
     const int pressed = list_.pressedRow();
     list_.draw(g, [&](Gfx& g, int i, float x, float y, float w, float h, bool sel) {
-        static const char* const kLabels[kRows] = {"24-hour clock", "Sounds", "Word suggestions", "Appearance", "Your time zone", "Password lock",
+        static const char* const kLabels[kRows] = {"24-hour clock", "Sounds", "Timer sound", "Word suggestions", "Appearance", "Your time zone", "Password lock",
                                                    "Lock after sleep", "Backup & restore", "Advanced", "About PocketOS"};
         g.roundRect(x + 2, y + 2, w - 10, h - 4, 9,
                     sel ? ui(hex(0xFFFFFF, 0xF0)) : (i == pressed ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0x90))));
@@ -255,6 +264,7 @@ void SettingsScene::drawBottom(Gfx& g)
         switch (i) {
         case Clock24: drawToggle(g, x + w - 58, y + 6, s.use24h, kAccentSet); break;
         case Sounds: drawToggle(g, x + w - 58, y + 6, s.sounds, kAccentSet); break;
+        case TimerSound: g.text(sound::toneName(s.timerSound), x + w - 18, vy, 0.46f, kInkSoft, Align::Right); break;
         case Suggest: drawToggle(g, x + w - 58, y + 6, s.wordSuggestions, kAccentSet); break;
         case Appearance: {
             static const char* const kThemes[] = {"Light", "Dark", "Auto"};

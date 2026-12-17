@@ -20,9 +20,12 @@ using namespace theme;
 
 namespace {
 const u32 kAccentClock = hex(0x2B72D2);
-constexpr float kWheelY = 10, kWheelH = 128;
-constexpr float kDaysY = 148, kDayW = 38, kDaysX = (320 - 7 * 42 + 4) / 2.0f;
-constexpr float kBtnY = 196, kBtnH = 36;
+constexpr float kWheelY = 6, kWheelH = 108;
+// Sound row: < name >. The name plays the sound; the arrows (or L/R) pick another.
+constexpr float kSoundY = 120, kSoundH = 28, kArrowW = 44;
+constexpr float kPrevX = 20, kNextX = 300 - kArrowW, kNameX = kPrevX + kArrowW + 6, kNameW = kNextX - 6 - kNameX;
+constexpr float kDaysY = 154, kDayW = 36, kDaysX = (320 - 7 * 42 + 6) / 2.0f;
+constexpr float kBtnY = 198, kBtnH = 34;
 const char* const kDayLetters[] = {"S", "M", "T", "W", "T", "F", "S"};
 
 struct Btn { float x, w; };
@@ -51,6 +54,18 @@ AlarmEditScene::AlarmEditScene(const Alarm& alarm, bool isNew) : alarm_(alarm), 
     }
     minuteW_.setRange(60, true);
     minuteW_.setValue(alarm.minute);
+}
+
+AlarmEditScene::~AlarmEditScene()
+{
+    sound::stopPreview();
+}
+
+void AlarmEditScene::stepSound(int dir)
+{
+    const int n = sound::toneCount();
+    alarm_.sound = ((alarm_.sound + dir) % n + n) % n;
+    sound::preview(alarm_.sound);
 }
 
 int AlarmEditScene::hour24() const
@@ -103,6 +118,11 @@ void AlarmEditScene::update(App& app, const Input& in, float dt)
         }
     }
 
+    // Sound
+    if (in.pressed(KEY_L) || in.tappedIn(kPrevX, kSoundY, kArrowW, kSoundH)) stepSound(-1);
+    if (in.pressed(KEY_R) || in.tappedIn(kNextX, kSoundY, kArrowW, kSoundH)) stepSound(1);
+    if (in.tappedIn(kNameX, kSoundY, kNameW, kSoundH)) sound::preview(alarm_.sound);
+
     if (in.pressed(KEY_X)) {
         app.push(std::make_unique<TextEditScene>(
             "Alarm label", alarm_.label, TextEditScene::SingleLine, 32,
@@ -114,7 +134,10 @@ void AlarmEditScene::update(App& app, const Input& in, float dt)
     const Btn c = cancelBtn(del), s = saveBtn(del);
     held_ = in.holdingIn(c.x, kBtnY, c.w, kBtnH) ? 0
           : in.holdingIn(s.x, kBtnY, s.w, kBtnH) ? 1
-          : (del && in.holdingIn(kDeleteBtn.x, kBtnY, kDeleteBtn.w, kBtnH)) ? 2 : -1;
+          : (del && in.holdingIn(kDeleteBtn.x, kBtnY, kDeleteBtn.w, kBtnH)) ? 2
+          : in.holdingIn(kPrevX, kSoundY, kArrowW, kSoundH) ? 3
+          : in.holdingIn(kNameX, kSoundY, kNameW, kSoundH) ? 4
+          : in.holdingIn(kNextX, kSoundY, kArrowW, kSoundH) ? 5 : -1;
 
     if (in.pressed(KEY_A) || in.tappedIn(s.x, kBtnY, s.w, kBtnH)) {
         save(app);
@@ -176,7 +199,7 @@ void AlarmEditScene::drawTop(Gfx& g)
         else snprintf(in, sizeof in, "Rings in %d min", mm);
     }
     g.text(in, 200, 174, 0.5f, kInkSoft, Align::Center);
-    g.text(" Choose    Label    Save    Cancel", 200, 196, 0.42f, kInkSoft, Align::Center);
+    g.text(" Choose    Sound    Label    Save    Cancel", 200, 196, 0.42f, kInkSoft, Align::Center);
 }
 
 void AlarmEditScene::drawBottom(Gfx& g)
@@ -189,6 +212,12 @@ void AlarmEditScene::drawBottom(Gfx& g)
     if (!h24)
         ampmW_.draw(g, [](int v, char* out, int n) { snprintf(out, n, "%s", v ? "PM" : "AM"); },
                     focus_ == 2, kAccentClock);
+
+    char name[40];
+    snprintf(name, sizeof name, "Sound: %s", sound::toneName(alarm_.sound));
+    drawChip(g, kPrevX, kSoundY, kArrowW, kSoundH, "<", false, held_ == 3, kAccentClock);
+    drawChip(g, kNameX, kSoundY, kNameW, kSoundH, name, false, held_ == 4, kAccentClock);
+    drawChip(g, kNextX, kSoundY, kArrowW, kSoundH, ">", false, held_ == 5, kAccentClock);
 
     for (int d = 0; d < 7; d++) {
         const bool on = alarm_.days & (1 << d);

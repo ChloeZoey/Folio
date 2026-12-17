@@ -43,6 +43,7 @@ void loadAlarms()
         a.enabled = json::boolean(v, "enabled", true);
         a.label = json::str(v, "label");
         a.snoozeUntil = json::integer(v, "snoozeUntil");
+        a.sound = (int)json::integer(v, "sound");   // older files: Classic
         g_alarms.push_back(a);
     }
 }
@@ -121,7 +122,7 @@ void checkAlarms(s64 now)
         if (!a.enabled) continue;
         char time[16];
         rtc::formatHM(time, sizeof time, a.hour, a.minute, settings().use24h);
-        Ring ring{Ring::AlarmRing, a.id, a.label.empty() ? "Alarm" : a.label, time};
+        Ring ring{Ring::AlarmRing, a.id, a.label.empty() ? "Alarm" : a.label, time, a.sound};
 
         if (a.snoozeUntil) {
             if (now >= a.snoozeUntil) {
@@ -159,7 +160,7 @@ void checkTimers(s64 now)
             char d[24];
             rtc::formatDuration(d, sizeof d, t.durationMs);
             queueRing({Ring::TimerRing, t.id, t.label.empty() ? "Timer done" : t.label,
-                       std::string(d) + " timer finished"});
+                       std::string(d) + " timer finished", settings().timerSound});
         }
     }
     if (changed) services::saveTimers();
@@ -237,6 +238,7 @@ void saveAlarms()
         json::set(o, "enabled", a.enabled);
         json::set(o, "label", a.label);
         json::set(o, "snoozeUntil", (long long)a.snoozeUntil);
+        json::set(o, "sound", a.sound);
         json_array_append_new(root.get(), o);
     }
     json::save(storage::path(kAlarmsFile), root.get());
