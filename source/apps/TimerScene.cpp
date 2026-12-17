@@ -591,23 +591,29 @@ void TimerScene::drawDial(Gfx& g)
         g.setDepth(depth::kContent);
         g.text(kUnitLetters[k], bx + boxW * 0.5f, by + 35, 0.38f, active ? kAccentTimer : kInkSoft, Align::Center);
     }
-    g.text(digits_.empty() ? "Enter a time" : "Ready: press Start", pcx, 122, 0.45f, kInkSoft, Align::Center);
-    // Button prompts (system-font button symbols).
+    if (!stick_.on()) g.text(digits_.empty() ? "Enter a time" : "Ready: press Start", pcx, 122, 0.45f, kInkSoft, Align::Center);
+    // Button prompts (system-font button symbols), two columns.
+    const float c1 = pcx - 70, c2 = pcx + 6;
     if (stick_.on()) {
-        g.text("Typing with \uE077", pcx, 140, 0.42f, kAccentTimer, Align::Center);
-        g.text("Point at a digit, \uE000 types", pcx, 156, 0.4f, kInkSoft, Align::Center);
-        g.text("\uE002 0   \uE004 00   \uE003 Delete", pcx, 172, 0.4f, kInkSoft, Align::Center);
-        g.text("\uE005 Start   \uE001 Dial", pcx, 188, 0.4f, kInkSoft, Align::Center);
+        g.text("Typing with the Circle Pad", pcx, 134, 0.4f, kAccentTimer, Align::Center);
+        drawPrompt(g, c1, 152, "\uE077", "Point", kInkSoft);
+        drawPrompt(g, c2, 152, "\uE000", "Type", kInkSoft);
+        drawPrompt(g, c1, 170, "\uE002", "0", kInkSoft);
+        drawPrompt(g, c2, 170, "\uE004", "00", kInkSoft);
+        drawPrompt(g, c1, 188, "\uE003", "Delete", kInkSoft);
+        drawPrompt(g, c2, 188, "\uE005", "Start", kInkSoft);
+        drawPrompt(g, c1, 206, "\uE001", "Dial", kInkSoft);
     } else {
-        g.text("\uE077 Point to set", pcx, 144, 0.4f, kInkSoft, Align::Center);
-        g.text("\uE003 Next unit   \uE000 Start", pcx, 160, 0.4f, kInkSoft, Align::Center);
-        g.text("SELECT: type with \uE077", pcx, 176, 0.4f, kInkSoft, Align::Center);
+        drawPrompt(g, c1, 144, "\uE077", "Set", kInkSoft);
+        drawPrompt(g, c2, 144, "\uE003", "Next unit", kInkSoft);
+        drawPrompt(g, c1, 163, "\uE000", "Start", kInkSoft);
+        g.text("SELECT  Type", c2, 163, 0.46f, kInkSoft);
     }
     const int running = (int)services::timers().size();
     if (running > 0) {
         char buf[24];
         snprintf(buf, sizeof buf, running == 1 ? "1 timer running" : "%d timers running", running);
-        g.text(buf, pcx, 212, 0.4f, kAccentTimer, Align::Center);
+        g.text(buf, pcx, 224, 0.4f, kAccentTimer, Align::Center);
     }
 }
 

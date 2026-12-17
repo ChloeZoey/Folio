@@ -48,6 +48,10 @@ void drawEmptyState(Gfx& g, float cx, float cy, const char* title, const char* h
 // Bottom hint line, e.g. " Select   Back" (button glyphs from the system font).
 void drawHints(Gfx& g, const char* hints);
 
+// One button prompt: a system-font button symbol (e.g. "\uE000") drawn a
+// size up so it reads at a glance, then its label. Returns the width used.
+float drawPrompt(Gfx& g, float x, float y, const char* button, const char* label, u32 color, float scale = 0.46f);
+
 // Touch "back" button for the top-left of the bottom screen (the touch twin
 // of the B button). Call update() each frame; it returns true when tapped.
 struct BackButton {

@@ -412,16 +412,20 @@ void CalculatorScene::drawTop(Gfx& g)
     g.setDepth(depth::kContent);
     g.text(degrees_ ? "DEG" : "RAD", 26, 164, 0.4f, kAccentCalc);
     if (second_) g.text("2nd", 60, 164, 0.4f, kOpColor);
-    if (stick_.on()) {   // button prompts beside the tape (system-font button symbols)
+    if (stick_.on()) {   // button prompts beside the tape
         g.setDepth(depth::kPanel);
-        drawPanel(g, 22, 32, 172, 112);
+        drawPanel(g, 22, 30, 172, 118);
         g.setDepth(depth::kContent);
-        const float x = 34;
-        g.text("Typing with \uE077", x, 38, 0.45f, kAccentDeep);
-        g.text("Point at a digit, \uE000 types", x, 60, 0.42f, kInk);
-        g.text("\uE002 0    \uE004 .    \uE003 Delete", x, 80, 0.42f, kInk);
-        g.text("\uE079 +   \uE07A -   \uE07B \u00D7   \uE07C \u00F7", x, 100, 0.42f, kInk);
-        g.text("\uE005 =    \uE001 Done", x, 120, 0.42f, kInk);
+        const float c1 = 34, c2 = 112;
+        g.text("Typing with the Circle Pad", c1, 37, 0.42f, kAccentDeep);
+        drawPrompt(g, c1, 58, "\uE077", "Point", kInk);
+        drawPrompt(g, c2, 58, "\uE000", "Type", kInk);
+        drawPrompt(g, c1, 79, "\uE002", "0", kInk);
+        drawPrompt(g, c2, 79, "\uE003", "Delete", kInk);
+        drawPrompt(g, c1, 100, "\uE004", ".", kInk);
+        drawPrompt(g, c2, 100, "\uE005", "=", kInk);
+        drawPrompt(g, c1, 121, "\uE006", "+ - \u00D7 \u00F7", kInk);
+        drawPrompt(g, c2, 121, "\uE001", "Done", kInk);
     }
 
     std::string expr = expression();

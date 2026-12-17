@@ -239,6 +239,16 @@ void drawHints(Gfx& g, const char* hints)
     g.text(hints, g.width() - 8, g.height() - g.lineHeight(scale) - 3, scale, kInkSoft, Align::Right);
 }
 
+float drawPrompt(Gfx& g, float x, float y, const char* button, const char* label, u32 color, float scale)
+{
+    const float bs = scale * 1.3f;
+    const float bw = g.textWidth(button, bs);
+    // Center the bigger symbol on the label's line.
+    g.text(button, x, std::round(y - (g.lineHeight(bs) - g.lineHeight(scale)) * 0.5f), bs, color);
+    g.text(label, x + bw + 4, y, scale, color);
+    return bw + 4 + g.textWidth(label, scale);
+}
+
 bool BackButton::update(const Input& in)
 {
     held = in.holdingIn(x, y, w, h);
