@@ -17,9 +17,11 @@ public:
     const char* title() const override { return "To-Do"; }
     void onResume(App& app) override { (void)app; refresh(); }
 
+    // Opens the editor for a new task (X); also used by the quick menu.
+    void quickAdd(App& app);
+
 private:
     void refresh();
-    void quickAdd(App& app);
     void taskMenu(App& app, int taskIndex);   // Y or long press
     void toggle(int taskIndex);
     int selectedTask() const;   // index into todos::all(), or -1

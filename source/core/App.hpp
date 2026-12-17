@@ -14,6 +14,7 @@
 #include "core/Scene.hpp"
 #include "core/SystemStatus.hpp"
 #include "ui/Gfx.hpp"
+#include "ui/RadialMenu.hpp"
 
 class App {
 public:
@@ -82,6 +83,8 @@ private:
     std::vector<std::unique_ptr<Scene>> stack_;
     std::deque<Op> ops_;
     Transition tr_;
+
+    RadialMenu radial_;   // C-stick quick menu (New 3DS)
 
     std::string toast_;
     float toastTime_ = 0.0f;

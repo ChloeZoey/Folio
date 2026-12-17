@@ -33,6 +33,10 @@ public:
     const char* title() const override { return "Calendar"; }
     void onResume(App& app) override { (void)app; refresh(); }
 
+    // Adds an event on the selected day and opens its editor (X); also used
+    // by the quick menu.
+    void newEvent(App& app);
+
 private:
     void refresh();
     void select(int date);
@@ -41,7 +45,6 @@ private:
     void openDay(App& app);
     void openItem(App& app, const DayItem& item);
     void itemMenu(App& app, const DayItem& item);   // long press in the agenda
-    void newEvent(App& app);
 
     void drawMonth(Gfx& g);
     void drawWeek(Gfx& g);

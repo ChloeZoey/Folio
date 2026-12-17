@@ -18,10 +18,12 @@ public:
     const char* title() const override { return "Notes"; }
     void onResume(App& app) override { (void)app; previewId_ = -1; refresh(); }
 
+    // Opens the editor for a new text note (X); also used by the quick menu.
+    void newTextNote(App& app);
+
 private:
     void refresh();
     void open(App& app, int noteId);
-    void newTextNote(App& app);
     void newScribble(App& app);
     void options(App& app, int noteId);
     int selectedNote() const;   // index into notes::all(), or -1

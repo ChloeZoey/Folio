@@ -243,6 +243,12 @@ void App::update(float dt)
     if (toastTime_ > 0) toastTime_ -= dt;
     services::tick(*this);
 
+    // C-stick quick menu: on the launcher and wherever START could leave the
+    // screen, never over the lock screen. While it's up the scene gets no input.
+    const bool quickOk = !tr_.active && ops_.empty() && !lock::showing()
+                         && (stack_.size() == 1 || !stack_.back()->handlesStart());
+    if (radial_.update(*this, input_, dt, quickOk)) return;
+
     if (tr_.active) {
         // Input is ignored mid-transition so taps can't land on a moving scene.
         tr_.t += dt / (tr_.overlay ? kOverlaySeconds : kSceneSeconds);
@@ -461,4 +467,5 @@ void App::drawScreen(bool top)
         gfx_.text(toast_.c_str(), Gfx::kBottomW * 0.5f, y + (h - gfx_.lineHeight(scale)) * 0.5f,
                   scale, theme::fade(theme::kWhite, a), Align::Center);
     }
+    radial_.draw(gfx_, *this);
 }
