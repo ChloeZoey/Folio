@@ -267,7 +267,7 @@ void RadialMenu::draw(Gfx& g, App& app) const
     const float a = alpha_;
     const int lit = open_ ? sel_ : fired_;
     g.setDepth(0.0f);
-    g.unclip();
+    g.resetClip();
     g.rect(0, 0, g.width(), g.height(), fade(hex(0x0E1A26, 0xA0), a));
 
     if (g.isTop()) {

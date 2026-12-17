@@ -36,6 +36,12 @@ std::shared_ptr<AsyncRead> readAsync(const std::string& fullPath);
 bool init();                                   // creates the data folders, starts the writer
 void shutdown();                               // flushes and stops the writer
 void flush();                                  // waits for pending writes
+bool flushFor(int ms);                         // the same, but gives up after `ms`; true if done
+
+// A tiny diagnostic log written straight to sdmc:/3ds/PocketOS/trace.txt
+// (not through the worker), for finding where a hang happens: the last line
+// survives a forced power-off.
+void trace(const char* event);
 std::string path(const std::string& name);    // "notes/1.json" -> full SD path
 
 bool readText(const std::string& fullPath, std::string& out);

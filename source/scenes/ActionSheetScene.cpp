@@ -20,6 +20,15 @@ ActionSheetScene::ActionSheetScene(std::string title, std::vector<std::string> o
 {
 }
 
+ActionSheetScene::ActionSheetScene(std::string title, std::vector<std::string> options, int current, Callback onPick)
+    : ActionSheetScene(std::move(title), std::move(options), std::move(onPick))
+{
+    if (current >= 0 && current < (int)options_.size()) {
+        options_[current] += "  \u2713";
+        selected_ = current;
+    }
+}
+
 float ActionSheetScene::rowY(int i) const
 {
     // Rows stack up from the bottom: options, then a gap, then Cancel.

@@ -168,21 +168,43 @@ void SettingsScene::activate(App& app, int row)
     switch (row) {
     case Clock24: s.use24h = !s.use24h; s.save(); sound::play(Sfx::Toggle); break;
     case Sounds: s.sounds = !s.sounds; s.save(); sound::play(Sfx::Toggle); break;
-    case TimerSound:   // each tap picks the next ringtone and plays it
-        s.timerSound = (s.timerSound + 1) % sound::toneCount();
-        s.save();
-        sound::preview(s.timerSound);
+    case TimerSound: {   // pick from the list; the choice plays
+        std::vector<std::string> names;
+        for (int i = 0; i < sound::toneCount(); i++) names.push_back(sound::toneName(i));
+        sound::play(Sfx::Open);
+        app.push(std::make_unique<ActionSheetScene>("Timer sound", names, s.timerSound, [](App&, int pick) {
+            if (pick < 0) return;
+            settings().timerSound = pick;
+            settings().save();
+            sound::preview(pick);
+        }));
         break;
+    }
     case Suggest: s.wordSuggestions = !s.wordSuggestions; s.save(); sound::play(Sfx::Toggle); break;
-    case Appearance: s.theme = (s.theme + 1) % 3; s.save(); sound::play(Sfx::Toggle); break;
+    case Appearance:
+        sound::play(Sfx::Open);
+        app.push(std::make_unique<ActionSheetScene>("Appearance", std::vector<std::string>{"Light", "Dark", "Auto (dark from 8 PM to 7 AM)"},
+                                                    s.theme % 3, [](App&, int pick) {
+            if (pick < 0) return;
+            settings().theme = pick;
+            settings().save();
+        }));
+        break;
     case Zone: sound::play(Sfx::Open); app.push(std::make_unique<ZonePickerScene>(ZonePickerScene::HomeZone)); break;
     case LockRow: lockMenu(app); break;
     case LockAfter: {
         int i = 0;
-        for (int k = 0; k < 5; k++) if (kLockAfterChoices[k] == s.lockAfterMinutes) i = k;
-        s.lockAfterMinutes = kLockAfterChoices[(i + 1) % 5];
-        s.save();
-        sound::play(Sfx::Toggle);
+        std::vector<std::string> names;
+        for (int k = 0; k < 5; k++) {
+            if (kLockAfterChoices[k] == s.lockAfterMinutes) i = k;
+            names.push_back(lockAfterName(kLockAfterChoices[k]));
+        }
+        sound::play(Sfx::Open);
+        app.push(std::make_unique<ActionSheetScene>("Lock after sleep", names, i, [](App&, int pick) {
+            if (pick < 0 || pick >= 5) return;
+            settings().lockAfterMinutes = kLockAfterChoices[pick];
+            settings().save();
+        }));
         break;
     }
     case BackupRow: backupMenu(app); break;
@@ -209,7 +231,7 @@ void SettingsScene::drawTop(Gfx& g)
     static const Help kHelp[kRows] = {
         {"24-hour clock", "Show times as 18:30 instead of 6:30 PM, everywhere in PocketOS."},
         {"Sounds", "Taps, clicks and chimes. Alarms and timers always ring, even with sounds off."},
-        {"Timer sound", "What a finished timer plays. Tap or press  to hear the next one. "
+        {"Timer sound", "What a finished timer plays. Tap to choose from the list; each one plays when you pick it. "
                         "Rings start a little softer and swell to full volume within a few seconds. "
                         "Each alarm has its own sound: pick it when you edit the alarm."},
         {"Word suggestions", "A bar above the keyboard that finishes the word you're typing or fixes a typo. "

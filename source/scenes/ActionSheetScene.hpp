@@ -14,6 +14,8 @@ class ActionSheetScene : public Scene {
 public:
     using Callback = std::function<void(App& app, int choice)>;
     ActionSheetScene(std::string title, std::vector<std::string> options, Callback onPick);
+    // A list of choices with `current` ticked and highlighted (Settings options).
+    ActionSheetScene(std::string title, std::vector<std::string> options, int current, Callback onPick);
 
     void update(App& app, const Input& in, float dt) override;
     void drawTop(Gfx&) override {}

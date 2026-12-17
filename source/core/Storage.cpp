@@ -160,6 +160,23 @@ void flush()
     LightEvent_Wait(&g_idle);
 }
 
+bool flushFor(int ms)
+{
+    if (!g_thread) return true;
+    return LightEvent_WaitTimeout(&g_idle, (s64)ms * 1000000LL) == 0;
+}
+
+void trace(const char* event)
+{
+    const std::string p = path("trace.txt");
+    struct stat st;
+    // Keep it small: start over past 16 KB.
+    FILE* f = fopen(p.c_str(), (stat(p.c_str(), &st) == 0 && st.st_size > 16 * 1024) ? "w" : "a");
+    if (!f) return;
+    fprintf(f, "%llu %s\n", (unsigned long long)osGetTime(), event);
+    fclose(f);
+}
+
 void shutdown()
 {
     if (!g_thread) return;

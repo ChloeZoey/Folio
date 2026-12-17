@@ -2,6 +2,7 @@
 
 #include <3ds.h>
 #include <algorithm>
+#include <string>
 #include <cmath>
 
 #include "core/Utf8.hpp"
@@ -143,7 +144,7 @@ void Gfx::beginScreen(C3D_RenderTarget* target, bool top, float eye, u32 clearCo
     top_ = top;
     eye_ = eye;
     setDepth(0.0f);
-    unclip();
+    resetClip();   // nothing carries over from the last screen
 }
 
 void Gfx::beginOffscreen(C3D_RenderTarget* target)
@@ -153,6 +154,7 @@ void Gfx::beginOffscreen(C3D_RenderTarget* target)
     top_ = false;
     eye_ = 0.0f;
     setDepth(0.0f);
+    resetClip();
 }
 
 void Gfx::image(const C2D_Image& img, float x, float y, float sx, float sy)
@@ -160,21 +162,47 @@ void Gfx::image(const C2D_Image& img, float x, float y, float sx, float sy)
     C2D_DrawImageAt(img, x + ox_, y, 0.0f, nullptr, sx, sy);
 }
 
-void Gfx::clip(float x, float y, float w, float h)
+void Gfx::applyClip(const ClipRect& r)
 {
     // The 3DS framebuffers are rotated 90 degrees: screen x runs along the
     // framebuffer's height, and screen y runs (reversed) along its width.
     C2D_Flush();
-    x += ox_;
     const float W = width();
     auto clampU = [](float v, float hi) { return (u32)std::clamp(v, 0.0f, hi); };
     C3D_SetScissor(GPU_SCISSOR_NORMAL,
-                   clampU(kH - (y + h), kH), clampU(W - (x + w), W),
-                   clampU(kH - y, kH), clampU(W - x, W));
+                   clampU(kH - r.y1, kH), clampU(W - r.x1, W),
+                   clampU(kH - r.y0, kH), clampU(W - r.x0, W));
+}
+
+void Gfx::clip(float x, float y, float w, float h)
+{
+    ClipRect r{x + ox_, y, x + ox_ + w, y + h};
+    if (clipDepth_ > 0) {   // inside an outer clip: only the overlap
+        const ClipRect& o = clips_[std::min(clipDepth_, kMaxClips) - 1];
+        r.x0 = std::max(r.x0, o.x0); r.y0 = std::max(r.y0, o.y0);
+        r.x1 = std::min(r.x1, o.x1); r.y1 = std::min(r.y1, o.y1);
+        if (r.x1 < r.x0) r.x1 = r.x0;
+        if (r.y1 < r.y0) r.y1 = r.y0;
+    }
+    if (clipDepth_ < kMaxClips) clips_[clipDepth_] = r;
+    clipDepth_++;
+    applyClip(r);
+}
+
+void Gfx::resetClip()
+{
+    clipDepth_ = 0;
+    C2D_Flush();
+    C3D_SetScissor(GPU_SCISSOR_DISABLE, 0, 0, 0, 0);
 }
 
 void Gfx::unclip()
 {
+    if (clipDepth_ > 0) clipDepth_--;
+    if (clipDepth_ > 0) {
+        applyClip(clips_[std::min(clipDepth_, kMaxClips) - 1]);
+        return;
+    }
     C2D_Flush();
     C3D_SetScissor(GPU_SCISSOR_DISABLE, 0, 0, 0, 0);
 }
@@ -366,4 +394,20 @@ float Gfx::textWidth(const char* s, float scale)
     float w = 0;
     forRuns(s, face, [&](const char* run, size_t len, bool mine) { w += runWidth(run, len, mine ? face : nullptr, scale); });
     return w;
+}
+
+float Gfx::textFit(const char* s, float x, float y, float maxWidth, float scale, u32 color, Align align)
+{
+    if (textWidth(s, scale) <= maxWidth) return text(s, x, y, scale, color, align);
+    static const char kEllipsis[] = "\u2026";
+    std::string t = s;
+    while (!t.empty()) {
+        // Drop one UTF-8 character (and trailing spaces) from the end.
+        size_t n = t.size() - 1;
+        while (n > 0 && ((unsigned char)t[n] & 0xC0) == 0x80) n--;
+        t.erase(n);
+        while (!t.empty() && t.back() == ' ') t.pop_back();
+        if (textWidth((t + kEllipsis).c_str(), scale) <= maxWidth) break;
+    }
+    return text((t + kEllipsis).c_str(), x, y, scale, color, align);
 }

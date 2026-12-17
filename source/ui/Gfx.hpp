@@ -34,10 +34,12 @@ public:
 
     void setDepth(float depth) { depth_ = depth; ox_ = eye_ * depth; }
 
-    // Restrict drawing to a screen rect (in screen coordinates). Nest-free:
-    // call unclip() before clipping elsewhere.
+    // Restrict drawing to a screen rect (in screen coordinates). Clips nest:
+    // an inner clip is intersected with the outer one, and unclip() goes
+    // back to the outer one (a list row clipping itself stays inside its list).
     void clip(float x, float y, float w, float h);
     void unclip();
+    void resetClip();   // drop every clip (after a scene has drawn)
     float depth() const { return depth_; }
 
     // --- shapes ----------------------------------------------------------
@@ -58,6 +60,9 @@ public:
     float text(const char* s, float x, float y, float scale, u32 color, Align align = Align::Left);
     void textWrapped(const char* s, float x, float y, float scale, u32 color, float maxWidth);
     float textWidth(const char* s, float scale);
+    // Text that must fit in maxWidth: trimmed with "\u2026" when too long.
+    // Returns the drawn width.
+    float textFit(const char* s, float x, float y, float maxWidth, float scale, u32 color, Align align = Align::Left);
     float lineHeight(float scale) const { return lineFeed_ * scale; }
 
     // Fast width of one character / a byte range, from the font's glyph
@@ -100,4 +105,9 @@ private:
     float eye_ = 0.0f;
     float depth_ = 0.0f;
     float ox_ = 0.0f;
+    struct ClipRect { float x0, y0, x1, y1; };
+    static constexpr int kMaxClips = 8;
+    ClipRect clips_[kMaxClips];
+    int clipDepth_ = 0;
+    void applyClip(const ClipRect& r);
 };

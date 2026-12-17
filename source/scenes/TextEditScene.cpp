@@ -71,10 +71,20 @@ void TextEditScene::finish(App& app, bool save)
 {
     if (closed_) return;
     closed_ = true;
-    im_->finished(text_, save);
     sound::play(save ? Sfx::Success : Sfx::Close);
     app.pop();
-    if (onClose_) onClose_(app, save, text_);
+    if (!save) {
+        im_->finished(text_, false);
+        if (onClose_) onClose_(app, false, text_);
+        return;
+    }
+    // Saving learns your words and handwriting and writes them out with the
+    // text itself; on a big learned set that takes a moment, so it runs
+    // behind the "Saving" popup (shown only if it's slow) instead of freezing.
+    app.runBusy("Saving", [&](const Progress&) {
+        im_->finished(text_, true);
+        if (onClose_) onClose_(app, true, text_);
+    });
 }
 
 void TextEditScene::moveVertical(const Gfx& g, int dir)

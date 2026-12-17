@@ -95,17 +95,20 @@ bool App::init()
     // it is ever shown (and encrypted data isn't loaded until it's unlocked).
     if (lock::enabled()) stack_.push_back(std::make_unique<LockScene>(LockScene::Unlock, lock::type()));
     aptHook(&aptHook_, aptCallback, this);
+    storage::trace("started");
     return true;
 }
 
 void App::fini()
 {
+    storage::trace("closing");
     aptUnhook(&aptHook_);
     busy::setRunner(nullptr, nullptr);
     tr_.leaving.reset();
     ops_.clear();
     stack_.clear();   // scenes may save as they close
     storage::shutdown();
+    storage::trace("closing: saved");
     hwstore::finishPreload();
 
     gfx_.fini();
@@ -113,6 +116,7 @@ void App::fini()
     sound::fini();
     backlight::fini();
     crypto::fini();
+    storage::trace("closing: services stopped");
     if (romfsOk_) romfsExit();
     C2D_Fini();
     C3D_Fini();
@@ -207,10 +211,17 @@ void App::runBusy(const char* title, const busy::Work& work)
 void App::aptCallback(APT_HookType hook, void* param)
 {
     App* app = (App*)param;
+    static const char* const kNames[] = {"suspend", "restore", "sleep", "wakeup", "exit"};
+    char line[48];
+    snprintf(line, sizeof line, "apt %s", hook < 5 ? kNames[hook] : "?");
+    storage::trace(line);
     if (hook == APTHOOK_ONSUSPEND || hook == APTHOOK_ONSLEEP || hook == APTHOOK_ONEXIT) {
-        // The console may be switched off from here: get saves onto the card.
-        storage::flush();
+        // The console may be switched off from here: get saves onto the card,
+        // but never hold up HOME or sleep for long.
+        const bool flushed = storage::flushFor(2000);
+        storage::trace(flushed ? "apt saves flushed" : "apt saves still pending after 2 s");
         backlight::suspend();   // HOME and other apps get the user's brightness
+        storage::trace("apt hook done");
         if (!app->awayStartMs_) app->awayStartMs_ = rtc::nowMs();
     } else if (hook == APTHOOK_ONRESTORE || hook == APTHOOK_ONWAKEUP) {
         app->backFromAway_ = true;
@@ -240,6 +251,7 @@ void App::update(float dt)
     }
     if (backFromAway_) {
         backFromAway_ = false;
+        storage::trace("main loop running again");
         const u64 away = awayStartMs_ ? rtc::nowMs() - awayStartMs_ : 0;
         awayStartMs_ = 0;
         if (away >= (u64)settings().lockAfterMinutes * 60000ULL) lockNow();
@@ -334,12 +346,12 @@ void App::drawScene(Scene& scene, bool top)
         if (active) {
             focus::endRecording();
             gfx_.setDepth(0.0f);
-            gfx_.unclip();
+            gfx_.resetClip();
             if (scene.usesFocus()) focus::draw(gfx_);
         }
     }
     gfx_.setDepth(0.0f);
-    gfx_.unclip();
+    gfx_.resetClip();
 }
 
 void App::drawDim(float amount)

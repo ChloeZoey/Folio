@@ -71,14 +71,12 @@ float TopScroll::text(Gfx& g, const std::string& s, float x, float y, float widt
 
 void TopScroll::clip(Gfx& g, float x, float y, float w, float h) const
 {
-    const float x0 = std::max(x, viewX_), y0 = std::max(y, viewY_);
-    const float x1 = std::min(x + w, viewX_ + viewW_), y1 = std::min(y + h, viewY_ + viewH_);
-    g.clip(x0, y0, std::max(0.0f, x1 - x0), std::max(0.0f, y1 - y0));
+    g.clip(x, y, w, h);   // clips nest: this stays inside the view
 }
 
 void TopScroll::unclip(Gfx& g) const
 {
-    g.clip(viewX_, viewY_, viewW_, viewH_);
+    g.unclip();   // back to the view's clip
 }
 
 void TopScroll::end(Gfx& g, float contentBottom)

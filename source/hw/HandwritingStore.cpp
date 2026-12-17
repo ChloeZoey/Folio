@@ -95,7 +95,7 @@ void save()
     json::set(root.get(), "version", 1);
     json::set(root.get(), "words", g_rec->lexicon().save());
     json::set(root.get(), "samples", g_rec->saveSamples());
-    char* text = json_dumps(root.get(), JSON_INDENT(1) | JSON_PRESERVE_ORDER);
+    char* text = json_dumps(root.get(), JSON_COMPACT);   // large: no indenting, it's only for us
     if (!text) return;
     if (secure::write(kFile, text)) g_dirty = false;
     free(text);
