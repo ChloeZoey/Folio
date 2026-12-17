@@ -2,6 +2,7 @@
 // Printing-tape calculator. Keypad on the touch screen, tape and the
 // current expression on top. Hold L for second functions; R toggles DEG/RAD.
 // The Circle Pad scrolls the tape; X reuses the highlighted result.
+// SELECT (or the Stick chip) switches the Circle Pad to typing digits.
 
 #include <string>
 #include <vector>
@@ -9,6 +10,7 @@
 #include "core/Scene.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/ListView.hpp"
+#include "ui/StickPad.hpp"
 
 class CalculatorScene : public Scene {
 public:
@@ -19,7 +21,7 @@ public:
     void drawTop(Gfx& g) override;
     void drawBottom(Gfx& g) override;
     const char* title() const override { return "Calculator"; }
-    bool usesFocus() const override { return true; }
+    bool usesFocus() const override { return !stick_.on(); }   // A types digits while the stick does
 
 private:
     struct TapeLine {
@@ -47,5 +49,7 @@ private:
     bool secondLatch_ = false;  // the 2nd chip: one key press, then off
     bool secondHeld_ = false;
     bool angleHeld_ = false;
+    bool stickHeld_ = false;
+    StickPad stick_;
     BackButton back_;   // touch twin of B
 };

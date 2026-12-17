@@ -33,6 +33,10 @@ static_assert(kKeyW == 60, "keys should be whole pixels");
 constexpr float kChipY = 6, kChipH = 26;
 constexpr float kSecondX = 44, kSecondW = 64;
 constexpr float kAngleX = 114, kAngleW = 64;
+constexpr float kStickX = 184, kStickW = 72;   // Circle Pad typing on/off (SELECT)
+
+// The key that types `digit` (0-9), or "." for -1.
+int keyFor(int digit);
 constexpr size_t kMaxTape = 50;
 const char* const kFile = "calculator.json";
 
@@ -126,6 +130,21 @@ bool drawPowerLabel(Gfx& g, const char* label, float cx, float cy, u32 color)
     g.text(base, x, y, bs, color);
     g.text(exp, x + bw + 1, y - 3, es, color);
     return true;
+}
+
+int keyFor(int digit)
+{
+    const char want[2] = {digit < 0 ? '.' : (char)('0' + digit), 0};
+    for (int i = 0; i < kRows * kCols; i++)
+        if (!strcmp(kKeys[i].token, want)) return i;
+    return -1;
+}
+
+int opKey(const char* token)
+{
+    for (int i = 0; i < kRows * kCols; i++)
+        if (kKeys[i].kind == Op && !strcmp(kKeys[i].token, token)) return i;
+    return -1;
 }
 
 void keyRect(int i, float& x, float& y)
@@ -264,12 +283,44 @@ void CalculatorScene::press(int i, bool second)
     sound::play(Sfx::Tap);
 }
 
-void CalculatorScene::update(App& app, const Input& in, float dt)
+void CalculatorScene::update(App& app, const Input& input, float dt)
 {
+    // Circle Pad typing: SELECT or the Stick chip. While it's on, the stick
+    // points at a digit (5 at rest) and the buttons type: A the digit, X 0,
+    // L the point, D-pad + - × ÷, R equals, Y delete, B turns it off.
+    stickHeld_ = input.holdingIn(kStickX, kChipY, kStickW, kChipH);
+    if (input.pressed(KEY_SELECT) || input.tappedIn(kStickX, kChipY, kStickW, kChipH)) {
+        stick_.toggle();
+        sound::play(Sfx::Toggle);
+        app.toast(stick_.on() ? "Circle Pad typing: point at a digit, press A" : "Circle Pad typing off");
+    }
+    Input in = input;
+    if (stick_.on()) {
+        const int digit = stick_.update();
+        StickPad::mask(in);
+        auto type = [&](int key) { if (key >= 0) press(key, false); };
+        if (in.pressed(KEY_A)) type(keyFor(digit));
+        if (in.pressed(KEY_X)) type(keyFor(0));
+        if (in.pressed(KEY_L)) type(keyFor(-1));
+        if (in.repeated(KEY_DUP)) type(opKey("+"));
+        if (in.repeated(KEY_DDOWN)) type(opKey("-"));
+        if (in.repeated(KEY_DLEFT)) type(opKey("×"));
+        if (in.repeated(KEY_DRIGHT)) type(opKey("÷"));
+        if (in.pressed(KEY_R)) evaluateNow();
+        if (in.pressed(KEY_B)) {
+            stick_.setOn(false);
+            sound::play(Sfx::Toggle);
+        }
+        // Those buttons mean something else here: hide them from the rest.
+        const u32 used = KEY_A | KEY_X | KEY_L | KEY_R | KEY_B | KEY_DUP | KEY_DDOWN | KEY_DLEFT | KEY_DRIGHT;
+        in.down &= ~used;
+        in.held &= ~used;
+        in.repeat &= ~used;
+    }
     const bool backTap = back_.update(in);
     second_ = (in.held & KEY_L) != 0 || secondLatch_;
     tapeList_.update(in, dt, ListView::kDpad, false);
-    tapeList_.scrollBy(TopScroll::stickSpeed() * dt);
+    if (!stick_.on()) tapeList_.scrollBy(TopScroll::stickSpeed() * dt);
 
     held_ = -1;
     for (int i = 0; i < kRows * kCols; i++) {
@@ -331,6 +382,13 @@ void CalculatorScene::drawTop(Gfx& g)
     g.setDepth(depth::kContent);
     g.text(degrees_ ? "DEG" : "RAD", 26, 164, 0.4f, kAccentCalc);
     if (second_) g.text("2nd", 60, 164, 0.4f, kOpColor);
+    if (stick_.on()) {
+        g.text("STICK  A type  X 0  L .  D-pad + - × ÷  R =  B off", 374, 164, 0.4f, kAccentDeep, Align::Right);
+        g.setDepth(depth::kPanel);
+        drawPanel(g, 22, 36, 104, 104);
+        g.setDepth(depth::kContent);
+        stick_.draw(g, 74, 88, 28, kAccentDeep);
+    }
 
     std::string expr = expression();
     std::string big, small;
@@ -367,7 +425,7 @@ void CalculatorScene::drawBottom(Gfx& g)
     back_.draw(g);
     drawChip(g, kSecondX, kChipY, kSecondW, kChipH, "2nd", second_, secondHeld_, kOpColor);
     drawChip(g, kAngleX, kChipY, kAngleW, kChipH, degrees_ ? "DEG" : "RAD", false, angleHeld_, kAccentCalc);
-    g.text(second_ ? "2nd functions" : "L: 2nd   R: DEG/RAD", 312, 12, 0.4f, kInkSoft, Align::Right);
+    drawChip(g, kStickX, kChipY, kStickW, kChipH, "Stick", stick_.on(), stickHeld_, kAccentDeep);
     for (int i = 0; i < kRows * kCols; i++) {
         const Key& k = kKeys[i];
         float x, y;
@@ -384,6 +442,8 @@ void CalculatorScene::drawBottom(Gfx& g)
         default: top = ui(hex(0xFFFFFF, 0xF4)); bot = ui(hex(0xEAF0F5, 0xF4)); break;
         }
         if (held) { top = lerp(top, kInk, 0.12f); bot = lerp(bot, kInk, 0.12f); }
+        if (stick_.on() && i == keyFor(stick_.digit()))   // the digit the stick points at
+            g.roundRect(x - 2, y - 2, kKeyW + 4, kKeyH + 4.5f, 10, kAccent);
         g.roundRect(x, y + 1.5f, kKeyW, kKeyH, 8, kShadow);
         g.roundRectV(x, y + dy, kKeyW, kKeyH, 8, top, bot);
         const bool alt = second_ && k.label2;
