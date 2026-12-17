@@ -24,6 +24,8 @@ The touch screen is for doing (keyboard, lists, drawing); the top screen shows t
 | Lists | Checklists for groceries, packing and shopping: named lists with a colour and icon, quantities ("2x Eggs"), checked items sink into a foldable Done section, drag the ≡ handle (or Y → Move) to reorder, Uncheck all to reuse a packing list. Start blank or from Groceries, Packing or Party; adding items keeps the editor open for the next one. Inside a list: A checks, X adds, Y item menu, SELECT list menu, L/R next list |
 | Expenses | Spending by month against a budget: quick add with a keypad, seven renameable categories, income entries, entries grouped by day, a category donut, what's left per day and a 6-month chart on top. L/R change month; SELECT (Menu): budget, currency symbol, category names, CSV export |
 
+**Today at a glance:** the launcher's top screen shows the clock, then a short summary of your day: a running focus session or timer, the next alarm (within a day, with how long until it), today's next events (or tomorrow's first), to-dos due today or overdue, what's left of this month's budget (if you set one), daily habits still to do, a countdown within a week and a nudge when today's journal entry isn't written yet. Only things with something to say get a row, and the four most important are shown (the clock grows back when there are fewer). The selected app sits in a strip below it with the usual X Actions / A Open. It refreshes when you come back from an app and every minute, and stays hidden while Folio is locked. Settings → *Today on home screen* turns it off for the big clock and app card.
+
 **Find** (launcher, or Y) searches tasks, contacts, notes, events, countdowns and habits at once (tap a result to see it on top, double tap or A to open it).
 
 **Quick actions:** hold an app on the launcher (or press X on it) for shortcuts into it: New alarm, Nightstand, start a 5-minute timer or a focus session, start/stop the stopwatch, new note or scribble, new event, task, countdown or habit, record a memo, a level mode, Appearance or Lock now, write today's journal entry, a new list or your last one, add an expense, a tip calculator or unit converter. Slide onto one and let go, or tap it; B or a tap elsewhere closes the menu.
@@ -104,7 +106,7 @@ The toolchain runs in a container: nothing to install besides podman.
     ./build.sh clean    # any make target works
     ./build.sh shell    # shell inside the toolchain container
     ./run.sh            # build + launch in Azahar (flatpak)
-    tools/test.sh       # host unit tests (calculator and its modes, dates, journal, lists, expenses, ...)
+    tools/test.sh       # host unit tests (calculator and its modes, dates, journal, lists, expenses, home summary, ...)
 
 Emulator: `flatpak install flathub org.azahar_emu.Azahar`
 

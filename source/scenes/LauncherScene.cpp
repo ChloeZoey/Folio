@@ -16,6 +16,7 @@
 #include "core/Clock.hpp"
 #include "core/DebugOpen.hpp"
 #include "core/Lock.hpp"
+#include "core/Settings.hpp"
 #include "core/Sound.hpp"
 #include "ui/Gfx.hpp"
 #include "ui/BigClock.hpp"
@@ -148,6 +149,7 @@ void LauncherScene::onResume(App& app)
     menuOpen_ = false;
     menuTouch_ = false;
     menuT_ = 0.0f;
+    glance_.invalidate();   // the app may have changed what's due
     if (editing_) {
         drop(false);
         editing_ = false;
@@ -248,6 +250,7 @@ void LauncherScene::update(App& app, const Input& in, float dt)
         if (debugFlag("/menu")) openMenu(selected_, false);
         if (debugFlag("/edit")) startEditing();
     }
+    if (settings().homeGlance) glance_.update();
 
     if (menuOpen_) {
         updateMenu(app, in);
@@ -613,6 +616,10 @@ void LauncherScene::updateEditing(App& app, const Input& in, float dt)
 
 void LauncherScene::drawTop(Gfx& g)
 {
+    if (settings().homeGlance && !editing_) {
+        drawGlanceTop(g);
+        return;
+    }
     const LocalTime now = rtc::now();
 
     // --- Big LCD clock ---------------------------------------------------
@@ -676,6 +683,72 @@ void LauncherScene::drawTop(Gfx& g)
     }
     g.text(menuOpen_ ? "\xEE\x80\x80 Choose   \xEE\x80\x81 Close" : "\xEE\x80\x82 Actions   \xEE\x80\x80 Open",
            376, 211, 0.45f, kInkSoft, Align::Right);
+}
+
+// Home screen top with the summary: the clock (smaller when there's a lot to
+// show), today at a glance, and the selected app as a strip at the bottom
+// with the same A / X prompts.
+void LauncherScene::drawGlanceTop(Gfx& g)
+{
+    const LocalTime now = rtc::now();
+    const bool shown = glance_.ready() && !lock::showing();
+    const int n = shown ? glance_.count() : 0;
+    const bool compact = n > 2;
+
+    BigClockStyle clockStyle;
+    clockStyle.on = kInk;
+    clockStyle.off = kInkGhost;
+    clockStyle.accent = kAccentDeep;
+    char date[48];
+    rtc::formatLongDate(date, sizeof date, now);
+    float panelY;
+    if (compact) {
+        // Clock on the left, the date on the right.
+        clockStyle.size = 0.6f;
+        g.setDepth(depth::kHero);
+        drawBigClock(g, 104, 27, now, clockStyle);
+        g.setDepth(depth::kContent);
+        g.text(rtc::weekdayName(now.weekday), 384, 28, 0.62f, kInk, Align::Right);
+        char md[32];
+        snprintf(md, sizeof md, "%s %d", rtc::monthName(now.month), now.day);
+        g.text(md, 384, 50, 0.52f, kInkSoft, Align::Right);
+        panelY = 76;
+    } else {
+        clockStyle.size = 0.78f;
+        g.setDepth(depth::kHero);
+        drawBigClock(g, Gfx::kTopW * 0.5f, 26, now, clockStyle);
+        g.setDepth(depth::kContent);
+        g.text(date, Gfx::kTopW * 0.5f, 84, 0.56f, kInkSoft, Align::Center);
+        panelY = 108;
+    }
+
+    // --- Today at a glance ----------------------------------------------
+    const float panelBottom = 178;
+    if (shown) {
+        const float ph = panelBottom - panelY;
+        g.setDepth(depth::kPanel);
+        drawPanel(g, 14, panelY, 372, ph);
+        g.setDepth(depth::kContent);
+        if (n == 0) {
+            g.text("Nothing coming up", Gfx::kTopW * 0.5f, panelY + ph * 0.5f - 18, 0.55f, kInk, Align::Center);
+            g.text("Alarms, events and to-dos due today will show up here.", Gfx::kTopW * 0.5f, panelY + ph * 0.5f + 2,
+                   0.44f, kInkSoft, Align::Center);
+        } else {
+            const float rowH = compact ? 23.0f : 26.0f;
+            glance_.draw(g, 26, panelY + (ph - n * rowH) * 0.5f, 348, rowH);
+        }
+    }
+
+    // --- Selected app strip -----------------------------------------------
+    const AppInfo& app = apps::get(appAt(selected_));
+    g.setDepth(depth::kPanel);
+    drawPanel(g, 14, 184, 372, 50);
+    g.setDepth(depth::kContent);
+    drawAppTile(g, app.icon, 24, 191, 36, app.colorTop, app.colorBottom);
+    g.text(app.name, 70, 187, 0.58f, kInk);
+    g.text(menuOpen_ ? "\xEE\x80\x80 Choose   \xEE\x80\x81 Close" : "\xEE\x80\x82 Actions   \xEE\x80\x80 Open",
+           376, 190, 0.45f, kInkSoft, Align::Right);
+    g.textWrapped(app.blurb, 70, 207, 0.42f, kInkSoft, 306);
 }
 
 // One tile at cell origin (cx, cy) on screen; scale and angle (radians,

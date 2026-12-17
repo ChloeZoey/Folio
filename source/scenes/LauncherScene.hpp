@@ -11,6 +11,7 @@
 
 #include "apps/QuickActions.hpp"
 #include "core/Scene.hpp"
+#include "scenes/Glance.hpp"
 
 class LauncherScene : public Scene {
 public:
@@ -54,6 +55,7 @@ private:
     int slotOfApp(int app) const;
 
     void animate(float dt);
+    void drawGlanceTop(Gfx& g);   // clock, today at a glance, the selected app in a strip
     void drawTile(Gfx& g, int app, float cx, float cy, float scale, float angle, bool selected, bool label);
 
     std::vector<int> order_;
@@ -91,4 +93,6 @@ private:
     float edgeTime_ = 0.0f;   // how long a dragged tile has waited at a screen edge
     std::vector<int> before_; // order when the tile was lifted (B puts it back)
     bool doneHeld_ = false, resetHeld_ = false;
+
+    Glance glance_;   // today at a glance (Settings: "Today on home screen")
 };
