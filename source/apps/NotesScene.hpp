@@ -1,6 +1,7 @@
 #pragma once
 // Notes: Palm-style categories, pinned notes first. Text notes open in the
-// keyboard editor; scribble notes open the drawing canvas.
+// keyboard editor; scribble notes open the drawing canvas. The D-pad moves
+// through the list, the Circle Pad scrolls the note shown on top.
 
 #include <vector>
 
@@ -8,6 +9,7 @@
 #include "core/Scene.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/ListView.hpp"
+#include "ui/TopScroll.hpp"
 
 class NotesScene : public Scene {
 public:
@@ -29,6 +31,7 @@ private:
     int category_ = -1;         // -1 = all
     std::vector<int> rows_;
     ListView list_;
+    TopScroll body_;            // the selected note's text on top
     int held_ = -1;
     // Selected scribble, for the top-screen preview.
     int previewId_ = -1;

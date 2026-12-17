@@ -71,6 +71,7 @@ CalendarScene::CalendarScene() : selected_(date::today())
     list_.setBounds(6, 36, 308, 162);
     list_.setRowHeight(34);
     list_.setSelectFirst(true);
+    list_.setDpadOnly(true);   // the Circle Pad scrolls the day on top
     if (debugFlag("/week")) view_ = 1;
     if (debugFlag("/agenda")) view_ = 2;
     refresh();
@@ -195,6 +196,7 @@ void CalendarScene::update(App& app, const Input& in, float dt)
 {
     const bool backTap = back_.update(in);
     if (date::today() != cachedToday_) refresh();   // crossed midnight
+    day_.update(dt);
 
     int hit = segmentedHit(in, kBackRight, kTabY, 314 - kBackRight, kTabH, 3);
     if (in.pressed(KEY_SELECT)) hit = (view_ + 1) % 3;
@@ -235,11 +237,12 @@ void CalendarScene::update(App& app, const Input& in, float dt)
         return;
     }
 
-    // Month and week: D-pad walks days, L/R jumps by month (or week).
-    if (in.repeated(KEY_LEFT)) select(date::addDays(selected_, -1));
-    if (in.repeated(KEY_RIGHT)) select(date::addDays(selected_, 1));
-    if (in.repeated(KEY_UP)) select(date::addDays(selected_, view_ == 0 ? -7 : -1));
-    if (in.repeated(KEY_DOWN)) select(date::addDays(selected_, view_ == 0 ? 7 : 1));
+    // Month and week: D-pad walks days, L/R jumps by month (or week). The
+    // Circle Pad is left to scroll the day on top.
+    if (in.repeated(KEY_DLEFT)) select(date::addDays(selected_, -1));
+    if (in.repeated(KEY_DRIGHT)) select(date::addDays(selected_, 1));
+    if (in.repeated(KEY_DUP)) select(date::addDays(selected_, view_ == 0 ? -7 : -1));
+    if (in.repeated(KEY_DDOWN)) select(date::addDays(selected_, view_ == 0 ? 7 : 1));
     const bool prev = in.pressed(KEY_L) || in.tappedIn(6, kNavY, 40, kNavH);
     const bool next = in.pressed(KEY_R) || in.tappedIn(274, kNavY, 40, kNavH);
     if (prev || next) {
@@ -312,25 +315,26 @@ void CalendarScene::drawTop(Gfx& g)
         g.text("Press  to add an event", 256, 130, 0.45f, kInkSoft, Align::Center);
         return;
     }
-    float y = 40;
-    const int maxRows = 7;
-    const int first = std::max(0, std::min(highlight - (maxRows - 2), (int)items.size() - maxRows));
-    for (int i = first; i < (int)items.size() && i < first + maxRows; i++) {
+    // A long day scrolls with the Circle Pad; the agenda's highlighted item
+    // is kept in view.
+    constexpr float kRowH = 27;
+    const bool newDay = day_.follow(shown);
+    if (newDay || highlight != highlight_) {
+        highlight_ = highlight;
+        if (highlight >= 0) day_.show(highlight * kRowH, (highlight + 1) * kRowH + 4);
+    }
+    float y = day_.begin(g, 128, 36, 256, 194) + 4;
+    for (int i = 0; i < (int)items.size(); i++, y += kRowH) {
+        if (!day_.visible(y, kRowH)) continue;
         const DayItem& it = items[i];
-        if (i == first + maxRows - 1 && (int)items.size() > first + maxRows) {
-            char more[24];
-            snprintf(more, sizeof more, "+ %d more", (int)items.size() - i);
-            g.text(more, 146, y + 4, 0.45f, kInkSoft);
-            break;
-        }
-        if (i == highlight) g.roundRect(132, y, 246, 27, 6, fade(it.color, 0.16f));
+        if (i == highlight) g.roundRect(132, y, 246, kRowH, 6, fade(it.color, 0.16f));
         g.roundRect(136, y + 2, 4, 22, 2, it.color);
-        g.clip(146, y, 232, 26);
+        day_.clip(g, 146, y, 232, 26);
         g.text(it.title.c_str(), 146, y, 0.5f, it.done ? kInkSoft : kInk);
         g.text(it.sub.c_str(), 146, y + 15, 0.38f, kInkSoft);
-        g.unclip();
-        y += 27;
+        day_.unclip(g);
     }
+    day_.end(g, y + 2);
 }
 
 void CalendarScene::drawMonth(Gfx& g)

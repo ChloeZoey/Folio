@@ -13,6 +13,7 @@
 #include "ui/Focus.hpp"
 #include "ui/Gfx.hpp"
 #include "ui/Theme.hpp"
+#include "ui/TopScroll.hpp"
 #include "ui/Widgets.hpp"
 
 using namespace theme;
@@ -101,6 +102,7 @@ CalculatorScene::CalculatorScene()
 {
     tapeList_.setBounds(24, 26, 352, 122);
     tapeList_.setRowHeight(40);
+    tapeList_.setDpadOnly(true);   // the D-pad is the keypad highlight; the Circle Pad scrolls the tape
     load();
     if (debugDemo()) {
         for (const char* t : {"2", "×", "(", "3", "+", "4", ")", "-", "sqrt(", "9", ")"}) tokens_.push_back(t);
@@ -218,6 +220,7 @@ void CalculatorScene::update(App& app, const Input& in, float dt)
     const bool backTap = back_.update(in);
     second_ = (in.held & KEY_L) != 0;
     tapeList_.update(in, dt, ListView::kDpad, false);
+    tapeList_.scrollBy(TopScroll::stickSpeed() * dt);
 
     held_ = -1;
     for (int i = 0; i < kRows * kCols; i++) {

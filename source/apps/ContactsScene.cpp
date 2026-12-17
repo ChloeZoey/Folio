@@ -97,6 +97,7 @@ ContactsScene::ContactsScene()
     list_.setBounds(kListX, kListY, kListW, kListH);
     list_.setRowHeight(38);
     list_.setSelectFirst(true);
+    list_.setDpadOnly(true);
     refresh();
 }
 
@@ -184,6 +185,7 @@ void ContactsScene::update(App& app, const Input& in, float dt)
     }
 
     int picked = list_.update(in, dt);
+    card_.update(dt);
     if (picked >= 0 && picked < (int)rows_.size()) {
         sound::play(Sfx::Open);
         app.push(std::make_unique<ContactEditScene>(contacts::all()[rows_[picked]].id, false));
@@ -236,6 +238,7 @@ void ContactsScene::drawTop(Gfx& g)
         return;
     }
     const Contact& c = contacts::all()[sel];
+    card_.follow(c.id);
     g.setDepth((depth::kContent + depth::kHero) * 0.5f);
     drawAvatar(g, c, 62, 76, 32);
     g.setDepth(depth::kContent);
@@ -249,24 +252,16 @@ void ContactsScene::drawTop(Gfx& g)
     if (!c.work.empty()) lines.push_back({"work", c.work});
     if (!c.email.empty()) lines.push_back({"email", c.email});
     if (c.birthday) lines.push_back({"birthday", age(c.birthday)});
-    if (!c.address.empty()) {
-        std::string a = c.address;
-        std::replace(a.begin(), a.end(), '\n', ',');
-        lines.push_back({"address", a});
-    }
-    if (!c.notes.empty()) {
-        std::string n = c.notes;
-        std::replace(n.begin(), n.end(), '\n', ' ');
-        lines.push_back({"notes", n});
-    }
-    float y = 118;
-    g.clip(26, 112, 352, 116);
+    if (!c.address.empty()) lines.push_back({"address", c.address});
+    if (!c.notes.empty()) lines.push_back({"notes", c.notes});
+    // Long values wrap; the Circle Pad scrolls the card when it overflows.
+    float y = card_.begin(g, 26, 112, 352, 116) + 6;
     for (const Line& l : lines) {
         g.text(l.label, 98, y + 2, 0.42f, kAccentContacts, Align::Right);
-        g.text(l.value.c_str(), 108, y, 0.5f, kInk);
-        y += 18;
+        const float bottom = card_.text(g, l.value, 108, y, 262, 0.5f, kInk);
+        y = std::max(y + 18, bottom + 3);
     }
-    g.unclip();
+    card_.end(g, y);
     if (lines.empty()) g.text("Tap the contact to add details", 200, 150, 0.45f, kInkSoft, Align::Center);
 }
 

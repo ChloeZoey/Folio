@@ -51,6 +51,7 @@ NotesScene::NotesScene()
     list_.setBounds(6, kListY, 308, kListH);
     list_.setRowHeight(40);
     list_.setSelectFirst(true);
+    list_.setDpadOnly(true);
     refresh();
 }
 
@@ -181,6 +182,7 @@ void NotesScene::update(App& app, const Input& in, float dt)
     }
 
     int picked = list_.update(in, dt);
+    body_.update(dt);
     if (picked >= 0 && picked < (int)rows_.size()) {
         open(app, notes::all()[rows_[picked]].id);
         return;
@@ -215,6 +217,7 @@ void NotesScene::drawTop(Gfx& g)
         return;
     }
     const Note& n = notes::all()[sel];
+    body_.follow(n.id);
     g.text(n.title().c_str(), 62, 38, 0.75f, kInk);
     std::string meta = notes::categories()[n.category] + "  ·  " + when(n.modified);
     if (n.pinned) meta = "Pinned  ·  " + meta;
@@ -255,10 +258,10 @@ void NotesScene::drawTop(Gfx& g)
             g.text("Empty scribble", 200, 140, 0.45f, ScribbleScene::bgDark(previewBg_) ? hex(0xFFFFFF, 0x90) : kInkSoft, Align::Center);
         return;
     }
-    g.clip(56, 76, 320, 150);
+    float y = body_.begin(g, 56, 76, 320, 150) + 2;
     size_t nl = n.body.find('\n');
-    if (nl != std::string::npos) g.textWrapped(n.body.substr(nl + 1).c_str(), 62, 78, 0.52f, kInk, 304);
-    g.unclip();
+    if (nl != std::string::npos) y = body_.text(g, n.body.substr(nl + 1), 62, y, 304, 0.52f, kInk);
+    body_.end(g, y + 4);
 }
 
 void NotesScene::drawBottom(Gfx& g)

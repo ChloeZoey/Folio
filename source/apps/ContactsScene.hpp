@@ -1,7 +1,8 @@
 #pragma once
 // Contacts: searchable list with an A-Z rail on the touch screen, the full
 // contact card on top. Y (or a long press) opens the contact's actions
-// and import/export (vCard).
+// and import/export (vCard). The D-pad moves through the list, the Circle
+// Pad scrolls a long card.
 
 #include <string>
 #include <vector>
@@ -9,6 +10,7 @@
 #include "core/Scene.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/ListView.hpp"
+#include "ui/TopScroll.hpp"
 
 class ContactsScene : public Scene {
 public:
@@ -27,6 +29,7 @@ private:
     std::string filter_;
     std::vector<int> rows_;
     ListView list_;
+    TopScroll card_;               // the selected contact's details on top
     int held_ = -1;
     int railLetter_ = -1;          // letter being touched on the rail
     BackButton back_;   // touch twin of B

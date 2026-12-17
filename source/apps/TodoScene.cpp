@@ -16,6 +16,7 @@
 #include "ui/Focus.hpp"
 #include "ui/Gfx.hpp"
 #include "ui/Theme.hpp"
+#include "ui/TopScroll.hpp"
 #include "ui/Widgets.hpp"
 
 using namespace theme;
@@ -67,6 +68,7 @@ TodoScene::TodoScene()
     list_.setBounds(6, kListY, 308, kListH);
     list_.setRowHeight(kRowH);
     list_.setSelectFirst(true);
+    list_.setDpadOnly(true);
     refresh();
 }
 
@@ -158,6 +160,7 @@ void TodoScene::update(App& app, const Input& in, float dt)
     int checkRow = -1;
     if (in.tap && in.startX < 6 + kCheckW) checkRow = list_.rowAt(in.x, in.y);
     int picked = list_.update(in, dt);
+    detail_.update(dt);
     if (checkRow >= 0) {
         list_.setSelected(checkRow, false);
         toggle(rows_[checkRow]);
@@ -229,13 +232,19 @@ void TodoScene::drawTop(Gfx& g)
         return;
     }
     const Task& t = todos::all()[sel];
+    detail_.follow(t.id);
     g.rect(14, 116, 4, 108, priorityColor(t.priority));
-    g.textWrapped(t.title.c_str(), 30, 116, 0.65f, t.done ? kInkSoft : kInk, 344);
+    // Title, details and notes scroll together with the Circle Pad.
+    const float top = detail_.begin(g, 22, 112, 362, 116) + 4;
+    float y = detail_.text(g, t.title, 30, top, 344, 0.65f, t.done ? kInkSoft : kInk);
+    y = std::max(y + 4, top + 44);
     std::string meta = priorityName(t.priority);
     std::string due = dueLabel(t);
     if (!due.empty()) meta += "  ·  " + due;
-    g.text(meta.c_str(), 30, 160, 0.45f, t.due && t.due < today && !t.done ? kDanger : kInkSoft);
-    if (!t.notes.empty()) g.textWrapped(t.notes.c_str(), 30, 180, 0.45f, kInkSoft, 344);
+    g.text(meta.c_str(), 30, y, 0.45f, t.due && t.due < today && !t.done ? kDanger : kInkSoft);
+    y += 20;
+    if (!t.notes.empty()) y = detail_.text(g, t.notes, 30, y, 344, 0.45f, kInkSoft);
+    detail_.end(g, y + 4);
     if (flash_ > 0) g.text("Nice work!", 372, 116, 0.5f, fade(kAccentTodo, flash_ / 0.6f), Align::Right);
 }
 
@@ -280,8 +289,9 @@ const char* const kDueChips[] = {"None", "Today", "Tomorrow", "Pick..."};
 
 TaskEditScene::TaskEditScene(int taskId) : id_(taskId) {}
 
-void TaskEditScene::update(App& app, const Input& in, float)
+void TaskEditScene::update(App& app, const Input& in, float dt)
 {
+    notes_.update(dt);
     Task* t = todos::find(id_);
     if (!t) { app.pop(); return; }
 
@@ -365,8 +375,9 @@ void TaskEditScene::drawTop(Gfx& g)
     std::string meta = std::string(priorityName(t->priority)) + " priority";
     if (t->due) meta += "  ·  due " + date::formatShort(t->due);
     g.text(meta.c_str(), 38, 100, 0.5f, kInkSoft);
-    g.textWrapped(t->notes.empty() ? "No notes" : t->notes.c_str(), 38, 126, 0.48f,
-                  t->notes.empty() ? fade(kInkSoft, 0.6f) : kInk, 330);
+    const float y = notes_.begin(g, 30, 122, 346, 80) + 4;
+    notes_.end(g, notes_.text(g, t->notes.empty() ? std::string("No notes") : t->notes, 38, y, 330, 0.48f,
+                              t->notes.empty() ? fade(kInkSoft, 0.6f) : kInk) + 4);
     g.text("Changes save automatically", 200, 206, 0.4f, kInkSoft, Align::Center);
 }
 
