@@ -1,6 +1,7 @@
 #include "apps/NightstandScene.hpp"
 
 #include <3ds.h>
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 
@@ -18,6 +19,8 @@ using namespace theme;
 
 namespace {
 const u32 kGlow = hex(0xFF7A45);
+constexpr u32 kFaceKeys = KEY_A | KEY_B | KEY_X | KEY_Y;
+constexpr float kHoldToExit = 2.0f;
 }
 
 NightstandScene::NightstandScene()
@@ -44,10 +47,20 @@ void NightstandScene::update(App& app, const Input& in, float dt)
         if (graceSec_ <= 0) backlight::setBottom(false);
         return;
     }
-    if (in.down) {
-        backlight::setBottom(true);
-        sound::play(Sfx::Close);
-        app.pop();
+    // Only a face button held down counts; a button still held from before
+    // (e.g. the one that opened nightstand) must be let go first.
+    const bool holding = (in.held & kFaceKeys) != 0;
+    if (!holding) armed_ = true;
+    if (holding && armed_) {
+        if (holdSec_ == 0) sound::play(Sfx::Tap);
+        holdSec_ += dt;
+        if (holdSec_ >= kHoldToExit) {
+            backlight::setBottom(true);
+            sound::play(Sfx::Close);
+            app.pop();
+        }
+    } else {
+        holdSec_ = 0;
     }
 }
 
@@ -71,6 +84,13 @@ void NightstandScene::drawTop(Gfx& g)
     rtc::formatLongDate(buf, sizeof buf, now);
     g.text(buf, 200 + dx, 154 + dy, 0.55f, fade(kGlow, 0.5f), Align::Center);
 
+    if (holdSec_ > 0) {   // hold-to-exit progress, under the clock
+        const float w = 160, x = 200 + dx - w * 0.5f, y = 216 + dy;   // below the alarm line
+        g.roundRect(x, y, w, 4, 2, hex(0xFF7A45, 0x30));
+        g.roundRect(x, y, w * std::min(1.0f, holdSec_ / kHoldToExit), 4, 2, fade(kGlow, 0.8f));
+        g.text("Keep holding to exit", 200 + dx, y - 20, 0.45f, fade(kGlow, 0.6f), Align::Center);
+    }
+
     s64 when = 0;
     if (const Alarm* a = services::nextAlarm((s64)rtc::nowMs(), &when)) {
         (void)a;
@@ -85,5 +105,5 @@ void NightstandScene::drawTop(Gfx& g)
 void NightstandScene::drawBottom(Gfx& g)
 {
     g.rect(0, 0, Gfx::kBottomW, Gfx::kH, hex(0x05080C));
-    g.text("Press any button to exit", 160, 110, 0.5f, hex(0xFF7A45, 0x60), Align::Center);
+    g.text("Hold A, B, X or Y to exit", 160, 110, 0.5f, hex(0xFF7A45, 0x60), Align::Center);
 }

@@ -7,7 +7,7 @@ The touch screen is for doing (keyboard, lists, drawing); the top screen shows t
 
 | App | What it does |
 |---|---|
-| Clock | Big LCD clock, alarms with repeat days, snooze and a choice of ringtones, world clocks, nightstand mode (dims the screens to their lowest brightness) |
+| Clock | Big LCD clock, alarms with repeat days, snooze and a choice of ringtones, world clocks, nightstand mode (dims the screens to their lowest brightness; hold A, B, X or Y for 2 s to leave) |
 | Timer | Several countdown timers at once, presets, a Circle Pad dial, and a Pomodoro **Focus** tab; all keep running in the background |
 | Stopwatch | Laps with best/worst highlighted |
 | Calculator | Scientific functions, degrees/radians, a scrolling tape (Circle Pad scrolls it; X reuses the highlighted result) |
