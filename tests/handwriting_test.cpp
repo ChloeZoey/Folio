@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <dirent.h>
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
@@ -108,20 +109,32 @@ struct Writer {
 };
 
 // Scores the recognizer on samples recorded on the console (Settings >
-// Advanced > Record handwriting samples): HWSAMPLES=path/to/hw-samples.txt.
-static void scoreSamples(const Recognizer& rec, const char* path)
+// Advanced > Handwriting samples): HWSAMPLES=path, where path is a samples
+// file or a folder of them (hw-samples/, one file per writer); several can
+// be given separated by ':'. Lines are "word<TAB>x,y x,y|x,y ..." with an
+// optional third field (point times) that is ignored; lines starting with
+// '#' are headers ("# hw-samples writer=Sam hand=left next=12").
+struct SampleScore { int ok = 0, total = 0; };
+
+static void scoreFile(const Recognizer& rec, const std::string& path, std::map<std::string, SampleScore>& byHand)
 {
-    FILE* f = fopen(path, "rb");
-    if (!f) { printf("can't open %s\n", path); return; }
-    char line[65536];
-    int ok = 0, total = 0;
+    FILE* f = fopen(path.c_str(), "rb");
+    if (!f) { printf("can't open %s\n", path.c_str()); return; }
+    static char line[1 << 20];
+    SampleScore sc;
+    std::string hand = "?";
+    printf("%s\n", path.c_str());
     while (fgets(line, sizeof line, f)) {
+        if (line[0] == '#') {
+            if (const char* h = strstr(line, " hand=")) hand = std::string(h + 6, strcspn(h + 6, " \r\n"));
+            continue;
+        }
         char* tab = strchr(line, '\t');
         if (!tab) continue;
         *tab = 0;
         const std::string want = line;
         std::vector<Stroke> ink(1);
-        for (char* p = tab + 1; *p && *p != '\n';) {
+        for (char* p = tab + 1; *p && *p != '\n' && *p != '\r' && *p != '\t';) {
             if (*p == '|') { ink.emplace_back(); p++; continue; }
             if (*p == ' ') { p++; continue; }
             int x, y, n;
@@ -129,13 +142,51 @@ static void scoreSamples(const Recognizer& rec, const char* path)
             ink.back().push_back(hwpad::toLine((float)x, (float)y));
             p += n;
         }
+        ink.erase(std::remove_if(ink.begin(), ink.end(), [](const Stroke& s) { return s.empty(); }), ink.end());
+        if (ink.empty()) continue;
         const Result r = rec.recognize(ink, false);
-        ok += r.text == want;
-        total++;
+        sc.ok += r.text == want;
+        sc.total++;
         if (r.text != want) printf("  %-14s -> %s\n", want.c_str(), r.text.c_str());
     }
     fclose(f);
-    printf("recorded samples: %d/%d right\n", ok, total);
+    printf("  %d/%d right\n", sc.ok, sc.total);
+    byHand[hand].ok += sc.ok;
+    byHand[hand].total += sc.total;
+}
+
+static void scoreSamples(const Recognizer& rec, const char* paths)
+{
+    std::vector<std::string> files;
+    std::string all = paths;
+    for (size_t pos = 0; pos <= all.size();) {
+        size_t end = all.find(':', pos);
+        if (end == std::string::npos) end = all.size();
+        std::string p = all.substr(pos, end - pos);
+        pos = end + 1;
+        if (p.empty()) continue;
+        if (DIR* d = opendir(p.c_str())) {
+            std::vector<std::string> names;
+            while (dirent* e = readdir(d)) {
+                const std::string n = e->d_name;
+                if (n.size() > 4 && n.compare(n.size() - 4, 4, ".txt") == 0) names.push_back(p + "/" + n);
+            }
+            closedir(d);
+            std::sort(names.begin(), names.end());
+            files.insert(files.end(), names.begin(), names.end());
+        } else {
+            files.push_back(p);
+        }
+    }
+    std::map<std::string, SampleScore> byHand;
+    for (const auto& f : files) scoreFile(rec, f, byHand);
+    SampleScore sum;
+    for (const auto& [hand, sc] : byHand) {
+        if (byHand.size() > 1) printf("hand %-5s: %d/%d right\n", hand.c_str(), sc.ok, sc.total);
+        sum.ok += sc.ok;
+        sum.total += sc.total;
+    }
+    printf("recorded samples: %d/%d right (%zu file%s)\n", sum.ok, sum.total, files.size(), files.size() == 1 ? "" : "s");
 }
 
 int main()
