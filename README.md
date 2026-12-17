@@ -10,7 +10,7 @@ The touch screen is for doing (keyboard, lists, drawing); the top screen shows t
 | Clock | Big LCD clock, alarms with repeat days, snooze and a choice of ringtones, world clocks, nightstand mode (dims the screens to their lowest brightness; hold A, B, X or Y for 2 s to leave) |
 | Timer | Several countdown timers at once, presets, a Circle Pad dial, and a Pomodoro **Focus** tab; all keep running in the background. On the Timers tab, Y (or hold or double tap a timer) opens its menu: pause, +1 min, reset, delete |
 | Stopwatch | Laps with best/worst highlighted |
-| Calculator | Scientific functions, degrees/radians, a scrolling tape (Circle Pad scrolls it; X reuses the highlighted result) |
+| Calculator | Scientific functions, degrees/radians, a scrolling tape (Circle Pad scrolls it; X reuses the highlighted result), plus everyday calculators under **Modes**: Tip (split between people, optional round-up), Discount & tax, Percent, Unit converter (length, weight, volume, temperature, speed, area), Date (days between, add days, weekdays) and Loan |
 | Contacts | A–Z rail, phones, email, address, birthday; vCard import/export (`contacts.vcf`) |
 | Notes | Text notes with categories and pins, plus stylus **scribble** notes |
 | Calendar | Month, week and agenda views; repeating events; shows to-dos and birthdays |
@@ -20,10 +20,15 @@ The touch screen is for doing (keyboard, lists, drawing); the top screen shows t
 | Countdowns | Days until (or since) anything; yearly birthdays and anniversaries roll over; big 3D card with hours and minutes near the day |
 | Habits | Daily or N-times-a-week habits: check today (or yesterday), streaks, 30-day completion, month heat map. A checks today off |
 | Voice | Voice memos from the microphone (up to 10 minutes each): live level meter and waveform, scrub to any point, rename, delete; stored as `.wav` (encrypted when encryption is on) |
+| Journal | One entry a day with a mood (five faces, Awful to Great): entries newest first and a month view coloured by mood (L/R switch). The top screen shows the day's entry, word count, your writing streak and "On this day" (the same date in earlier months and years). A writes or edits the day, X writes today, Y has Edit, Change mood, Delete |
+| Lists | Checklists for groceries, packing and shopping: named lists with a colour and icon, quantities ("2x Eggs"), checked items sink into a foldable Done section, drag the ≡ handle (or Y → Move) to reorder, Uncheck all to reuse a packing list. Start blank or from Groceries, Packing or Party; adding items keeps the editor open for the next one. Inside a list: A checks, X adds, Y item menu, SELECT list menu, L/R next list |
+| Expenses | Spending by month against a budget: quick add with a keypad, seven renameable categories, income entries, entries grouped by day, a category donut, what's left per day and a 6-month chart on top. L/R change month; SELECT (Menu): budget, currency symbol, category names, CSV export |
 
 **Find** (launcher, or Y) searches tasks, contacts, notes, events, countdowns and habits at once (tap a result to see it on top, double tap or A to open it).
 
-**Quick actions:** hold an app on the launcher (or press X on it) for shortcuts into it: New alarm, Nightstand, start a 5-minute timer or a focus session, start/stop the stopwatch, new note or scribble, new event, task, countdown or habit, record a memo, a level mode, Appearance or Lock now. Slide onto one and let go, or tap it; B or a tap elsewhere closes the menu.
+**Quick actions:** hold an app on the launcher (or press X on it) for shortcuts into it: New alarm, Nightstand, start a 5-minute timer or a focus session, start/stop the stopwatch, new note or scribble, new event, task, countdown or habit, record a memo, a level mode, Appearance or Lock now, write today's journal entry, a new list or your last one, add an expense, a tip calculator or unit converter. Slide onto one and let go, or tap it; B or a tap elsewhere closes the menu.
+
+**Calculator modes:** tap **Modes** (inside a mode, L/R also switch). Tap a field (or highlight it with the D-Pad and press A) and type with the keypad; the first digit replaces the old value, A or **Next** moves on, ± makes a number negative, **Reset** restores the mode's defaults. Results show on the top screen; the mode and values are remembered.
 
 **Rearranging apps:** choose *Rearrange apps* in that menu. The apps wobble; drag one by its icon to a new place (hold it at a side of the screen, or press L/R, for another page), or pick it up with A, move it with the D-Pad and put it down with A (B puts it back). Y or *Reset order* restores the original order; B, START or Done finish. The order is kept in `launcher.json`.
 
@@ -70,12 +75,12 @@ still score the same way.
   PBKDF2-SHA256 hash. Locks at start, from the launcher (Lock or SELECT), and after
   sleep or the HOME menu (delay is configurable). Wrong guesses are throttled.
 - **Data encryption** is optional and lives in Settings → Advanced. It encrypts tasks,
-  contacts, notes, scribbles, events, countdowns, habits, voice memos and learned handwriting with AES-256-GCM, using a key derived from your
+  contacts, notes, scribbles, events, countdowns, habits, voice memos, journal, lists, expenses and learned handwriting with AES-256-GCM, using a key derived from your
   lock. **If you forget your PIN or pattern, that data cannot be recovered.** A short PIN
   can be brute-forced by someone who copies the SD card, so use a long one if it matters.
-  Settings, alarms, timers and exported `.vcf` files are never encrypted.
+  Settings, alarms, timers, exported `.vcf` files and Expenses' CSV exports (`exports/`) are never encrypted.
 - **Backups** (Settings → Backup & restore) copy everything (settings, alarms, tasks, contacts,
-  notes, scribbles, events, countdowns, habits, voice memos, learned handwriting) to
+  notes, scribbles, events, countdowns, habits, voice memos, journal, lists, expenses, learned handwriting) to
   `sdmc:/3ds/PocketOS/backups/<date_time>/`. Encrypted files stay encrypted. Restoring
   makes a safety backup first, then closes PocketOS so it reloads cleanly.
 
@@ -99,7 +104,7 @@ The toolchain runs in a container: nothing to install besides podman.
     ./build.sh clean    # any make target works
     ./build.sh shell    # shell inside the toolchain container
     ./run.sh            # build + launch in Azahar (flatpak)
-    tools/test.sh       # host unit tests (calculator, dates)
+    tools/test.sh       # host unit tests (calculator and its modes, dates, journal, lists, expenses, ...)
 
 Emulator: `flatpak install flathub org.azahar_emu.Azahar`
 
@@ -147,7 +152,7 @@ Pad; START and SELECT, which have no symbol, are spelled out.
 
 ### Typing numbers with the Circle Pad
 
-On the Calculator and the Timer's New tab, SELECT (or the **Stick** button) turns the Circle Pad into a number pad laid out like the keypads (7 8 9 on top): at rest it points at 5, push up for 8, up-right for 9, down-left for 1 and so on, and press A to type the digit. X types 0, L types `.` (Calculator) or `00` (Timer), Y deletes, R gives the result or starts the timer, and B turns it off. In the Calculator the D-Pad types + − × ÷.
+On the Calculator, the Timer's New tab and Expenses' amount keypads, SELECT (or the **Stick** button) turns the Circle Pad into a number pad laid out like the keypads (7 8 9 on top): at rest it points at 5, push up for 8, up-right for 9, down-left for 1 and so on, and press A to type the digit. X types 0, L types `.` (Calculator) or `00` (Timer), Y deletes, R gives the result or starts the timer, and B turns it off. In the Calculator the D-Pad types + − × ÷. The same works in the Calculator's other modes (R moves to the next field, D-Pad up/down changes field, left flips the sign) and on Expenses' amount keypads (L types the point, R saves).
 
 ### Quick menu (New 3DS)
 
@@ -198,7 +203,7 @@ Done saves the text and what was learned from it; if that takes a moment, a smal
     source/scenes/  Launcher, Lock, TextEdit, Dialog, ActionSheet, DatePicker
     source/hw/      handwriting recognizer (no 3DS dependencies; unit-tested on the PC)
                     and HandwritingStore (what it learned, stored privately)
-    source/apps/    one scene per app, DataStores (tasks/contacts/notes/events), Services, QuickActions, AppOrder
+    source/apps/    one scene per app, DataStores (tasks/contacts/notes/events), Services, QuickActions, AppOrder; Journal/List/Expense stores and their host-tested *Math files
                     (alarms, timers, stopwatch in the background), AppRegistry
     tests/          host-side unit tests
     meta/           .cia banner and settings
