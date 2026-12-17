@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/Utf8.hpp"
 #include "ui/Theme.hpp"
 
 namespace {
@@ -17,6 +18,32 @@ void Gfx::init()
     if (R_SUCCEEDED(fontEnsureMapped())) {
         lineFeed_ = (float)fontGetInfo(nullptr)->lineFeed;
     }
+    // Calibrate glyph-table widths against citro2d's own measurement.
+    const std::string probe = "The quick brown fox, 0123456789!";
+    float raw = 0;
+    for (size_t i = 0; i < probe.size(); i++) {
+        raw += fontGetCharWidthInfo(nullptr, fontGlyphIndexFromCodePoint(nullptr, (u8)probe[i]))->charWidth;
+    }
+    const float real = textWidth(probe.c_str(), 1.0f);
+    if (raw > 0 && real > 0) widthScale_ = real / raw;
+    C2D_TextBufClear(buf_);
+}
+
+float Gfx::charWidth(u32 cp, float scale) const
+{
+    if (cp == '\n') return 0;
+    return fontGetCharWidthInfo(nullptr, fontGlyphIndexFromCodePoint(nullptr, cp))->charWidth * widthScale_ * scale;
+}
+
+float Gfx::measure(const std::string& s, size_t from, size_t to, float scale) const
+{
+    float w = 0;
+    for (size_t i = from; i < to && i < s.size();) {
+        size_t n = 1;
+        w += charWidth(utf8::decode(s, i, &n), scale);
+        i += n;
+    }
+    return w;
 }
 
 void Gfx::fini()

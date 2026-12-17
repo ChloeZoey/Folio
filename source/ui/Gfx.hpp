@@ -7,6 +7,7 @@
 
 #include <3ds/types.h>
 #include <citro2d.h>
+#include <string>
 
 enum class Align { Left, Center, Right };
 
@@ -55,9 +56,15 @@ public:
     float textWidth(const char* s, float scale);
     float lineHeight(float scale) const { return lineFeed_ * scale; }
 
+    // Fast width of one character / a byte range, from the font's glyph
+    // table (no text buffer used), calibrated to match text().
+    float charWidth(u32 codepoint, float scale) const;
+    float measure(const std::string& s, size_t from, size_t to, float scale) const;
+
 private:
     C2D_TextBuf buf_ = nullptr;
     float lineFeed_ = 30.0f;
+    float widthScale_ = 1.0f;   // charWidth units -> text() pixels at scale 1
     bool top_ = true;
     float eye_ = 0.0f;
     float depth_ = 0.0f;

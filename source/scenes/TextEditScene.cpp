@@ -1,0 +1,179 @@
+#include "scenes/TextEditScene.hpp"
+
+#include <3ds.h>
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
+#include "core/App.hpp"
+#include "core/Sound.hpp"
+#include "core/Utf8.hpp"
+#include "ui/Gfx.hpp"
+#include "ui/Theme.hpp"
+#include "ui/Widgets.hpp"
+
+using namespace theme;
+
+namespace {
+constexpr float kTextX = 26, kTextY = 52, kTextW = 348, kTextH = 172;
+constexpr float kScale = 0.62f;
+constexpr float kCancelX = 4, kDoneX = 236, kBarY = 4, kBarW = 80, kBarH = 28;
+}
+
+TextEditScene::TextEditScene(std::string title, std::string initial, Mode mode, size_t maxChars,
+                             Callback onClose)
+    : title_(std::move(title)), text_(std::move(initial)), mode_(mode), maxChars_(maxChars),
+      onClose_(std::move(onClose)), im_(createInputMethod(InputMethodId::Keyboard))
+{
+    if (mode_ == SingleLine) text_.erase(std::remove(text_.begin(), text_.end(), '\n'), text_.end());
+    cursor_ = text_.size();
+    updateAutoCaps();
+}
+
+void TextEditScene::updateAutoCaps()
+{
+    // Capitalize at the start, after a newline, or after ". " / "! " / "? ".
+    size_t i = cursor_;
+    while (i > 0 && text_[i - 1] == ' ') i--;
+    const bool afterSpace = i < cursor_;
+    bool cap = i == 0 || text_[i - 1] == '\n' ||
+               (afterSpace && (text_[i - 1] == '.' || text_[i - 1] == '!' || text_[i - 1] == '?'));
+    im_->setAutoCapitalize(cap);
+}
+
+void TextEditScene::insert(const std::string& s)
+{
+    if (utf8::length(text_) + utf8::length(s) > maxChars_) {
+        sound::play(Sfx::Error);
+        return;
+    }
+    text_.insert(cursor_, s);
+    cursor_ += s.size();
+}
+
+void TextEditScene::finish(App& app, bool save)
+{
+    if (closed_) return;
+    closed_ = true;
+    sound::play(save ? Sfx::Success : Sfx::Close);
+    app.pop();
+    if (onClose_) onClose_(app, save, text_);
+}
+
+void TextEditScene::moveVertical(const Gfx& g, int dir)
+{
+    layout_.update(g, text_, kTextW, kScale);
+    if (goalX_ < 0) goalX_ = layout_.xOf(g, text_, cursor_);
+    const int line = layout_.lineOf(cursor_) + dir;
+    if (line < 0) cursor_ = 0;
+    else if (line >= (int)layout_.lines().size()) cursor_ = text_.size();
+    else cursor_ = layout_.offsetAt(g, text_, line, goalX_);
+}
+
+void TextEditScene::apply(App& app, const TextEvent& e)
+{
+    switch (e.type) {
+    case TextEvent::Insert: insert(e.text); break;
+    case TextEvent::Backspace:
+        if (cursor_ > 0) {
+            size_t p = utf8::prev(text_, cursor_);
+            text_.erase(p, cursor_ - p);
+            cursor_ = p;
+        }
+        break;
+    case TextEvent::Enter:
+        if (mode_ == SingleLine) finish(app, true);
+        else insert("\n");
+        break;
+    case TextEvent::Left: cursor_ = utf8::prev(text_, cursor_); break;
+    case TextEvent::Right: cursor_ = utf8::next(text_, cursor_); break;
+    case TextEvent::Done: finish(app, true); return;
+    case TextEvent::Cancel: finish(app, false); return;
+    }
+    goalX_ = -1;
+    blink_ = 0;
+}
+
+void TextEditScene::update(App& app, const Input& in, float dt)
+{
+    blink_ += dt;
+
+    std::vector<TextEvent> events;
+    im_->update(in, dt, events);
+
+    // Physical buttons
+    if (in.repeated(KEY_LEFT)) events.push_back({TextEvent::Left, ""});
+    if (in.repeated(KEY_RIGHT)) events.push_back({TextEvent::Right, ""});
+    if (in.repeated(KEY_B)) events.push_back({TextEvent::Backspace, ""});
+    if (in.pressed(KEY_Y)) events.push_back({TextEvent::Insert, " "});
+    if (in.pressed(KEY_START)) events.push_back({TextEvent::Done, ""});
+    if (in.pressed(KEY_SELECT)) events.push_back({TextEvent::Cancel, ""});
+    if (in.pressed(KEY_A) && mode_ == SingleLine) events.push_back({TextEvent::Done, ""});
+
+    held_ = in.holdingIn(kCancelX, kBarY, kBarW, kBarH) ? 0 : in.holdingIn(kDoneX, kBarY, kBarW, kBarH) ? 1 : -1;
+    if (in.tappedIn(kCancelX, kBarY, kBarW, kBarH)) events.push_back({TextEvent::Cancel, ""});
+    if (in.tappedIn(kDoneX, kBarY, kBarW, kBarH)) events.push_back({TextEvent::Done, ""});
+
+    for (const TextEvent& e : events) {
+        apply(app, e);
+        if (closed_) return;
+    }
+
+    if (in.repeated(KEY_UP)) { moveVertical(app.gfx(), -1); blink_ = 0; }
+    if (in.repeated(KEY_DOWN)) { moveVertical(app.gfx(), 1); blink_ = 0; }
+    if (!events.empty()) updateAutoCaps();
+}
+
+void TextEditScene::drawTop(Gfx& g)
+{
+    g.setDepth(depth::kPanel);
+    g.rect(0, 0, Gfx::kTopW, Gfx::kH, hex(0xE8EEF4, 0xE0));   // hide the scene behind
+    drawPanel(g, 12, 24, 376, 210);
+    g.roundRect(13, 25, 374, 207, 9, hex(0xFFFFFF, 0xF0));
+    g.setDepth(depth::kContent);
+    g.text(title_.c_str(), 26, 30, 0.45f, kInkSoft);
+    char count[24];
+    snprintf(count, sizeof count, "%u / %u", (unsigned)utf8::length(text_), (unsigned)maxChars_);
+    g.text(count, 374, 30, 0.42f, kInkSoft, Align::Right);
+    g.rect(26, 47, 348, 1, hex(0x24303C, 0x14));
+
+    layout_.update(g, text_, kTextW, kScale);
+    const auto& lines = layout_.lines();
+    const float lh = g.lineHeight(kScale);
+    const int visible = (int)(kTextH / lh);
+    const int curLine = layout_.lineOf(cursor_);
+
+    // Keep the cursor line in view.
+    if (curLine < scroll_) scroll_ = (float)curLine;
+    if (curLine >= scroll_ + visible) scroll_ = (float)(curLine - visible + 1);
+    const int first = (int)scroll_;
+
+    if (text_.empty()) g.text(mode_ == MultiLine ? "Start typing..." : "Type here", kTextX, kTextY, kScale, fade(kInkSoft, 0.6f));
+    for (int i = first; i < (int)lines.size() && i < first + visible; i++) {
+        const auto& l = lines[i];
+        std::string s = text_.substr(l.start, l.end - l.start);
+        g.text(s.c_str(), kTextX, kTextY + (i - first) * lh, kScale, kInk);
+    }
+
+    // Cursor: solid while typing, blinking when idle.
+    if (fmodf(blink_, 1.0f) < 0.6f) {
+        const float cx = kTextX + layout_.xOf(g, text_, cursor_);
+        const float cy = kTextY + (curLine - first) * lh;
+        g.rect(cx, cy + 2, 2, lh - 2, kAccent);
+    }
+
+    if (lines.size() > (size_t)visible) {   // scroll indicator
+        const float barH = std::max(12.0f, kTextH * visible / lines.size());
+        const float barY = kTextY + (kTextH - barH) * (scroll_ / (lines.size() - visible));
+        g.roundRect(380, barY, 3, barH, 1.5f, hex(0x24303C, 0x40));
+    }
+}
+
+void TextEditScene::drawBottom(Gfx& g)
+{
+    g.rect(0, 0, Gfx::kBottomW, Gfx::kH, hex(0xD5DEE7, 0xF4));
+    drawChip(g, kCancelX, kBarY, kBarW, kBarH, "Cancel", false, held_ == 0, kAccentDeep);
+    drawChip(g, kDoneX, kBarY, kBarW, kBarH, "Done", true, held_ == 1, kAccentDeep);
+    g.text(im_->name(), 160, kBarY + 7, 0.42f, kInkSoft, Align::Center);
+    im_->draw(g);
+}

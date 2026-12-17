@@ -10,6 +10,7 @@
 #include "core/Settings.hpp"
 #include "core/Sound.hpp"
 #include "scenes/DialogScene.hpp"
+#include "scenes/TextEditScene.hpp"
 #include "ui/Gfx.hpp"
 #include "ui/Segment.hpp"
 #include "ui/Theme.hpp"
@@ -102,6 +103,13 @@ void AlarmEditScene::update(App& app, const Input& in, float dt)
         }
     }
 
+    if (in.pressed(KEY_X)) {
+        app.push(std::make_unique<TextEditScene>(
+            "Alarm label", alarm_.label, TextEditScene::SingleLine, 32,
+            [this](App&, bool saved, const std::string& text) { if (saved) alarm_.label = text; }));
+        return;
+    }
+
     const bool del = !isNew_;
     const Btn c = cancelBtn(del), s = saveBtn(del);
     held_ = in.holdingIn(c.x, kBtnY, c.w, kBtnH) ? 0
@@ -149,6 +157,7 @@ void AlarmEditScene::drawTop(Gfx& g)
     drawPanel(g, 40, 136, 320, 82);
     g.setDepth(depth::kContent);
     std::string days = services::describeDays(alarm_.days);
+    if (!alarm_.label.empty()) days = alarm_.label + "  ·  " + days;
     g.text(days.c_str(), 200, 146, 0.62f, kInk, Align::Center);
 
     // "Rings in 8 hours 12 minutes"
@@ -167,7 +176,7 @@ void AlarmEditScene::drawTop(Gfx& g)
         else snprintf(in, sizeof in, "Rings in %d min", mm);
     }
     g.text(in, 200, 174, 0.5f, kInkSoft, Align::Center);
-    g.text(" Choose    Save    Cancel", 200, 196, 0.42f, kInkSoft, Align::Center);
+    g.text(" Choose    Label    Save    Cancel", 200, 196, 0.42f, kInkSoft, Align::Center);
 }
 
 void AlarmEditScene::drawBottom(Gfx& g)

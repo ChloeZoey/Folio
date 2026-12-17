@@ -30,6 +30,7 @@ public:
     void toast(const char* message);
 
     const SystemStatus& status() const { return status_; }
+    Gfx& gfx() { return gfx_; }   // for text measuring outside of drawing
     float time() const { return time_; }   // seconds since launch, for animation
     size_t depth() const { return stack_.size(); }
 
