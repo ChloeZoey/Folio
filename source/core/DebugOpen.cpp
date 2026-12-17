@@ -8,6 +8,9 @@
 
 #include "apps/AppRegistry.hpp"
 #include "apps/DataStores.hpp"
+#include "apps/ExpenseStore.hpp"
+#include "apps/JournalStore.hpp"
+#include "apps/Services.hpp"
 #include "apps/SettingsScene.hpp"
 #include "apps/InkRecorderScene.hpp"
 #include "apps/FindScene.hpp"
@@ -157,6 +160,36 @@ void seedDemoData()
         }
     }
 }
+
+// More for the home screen's summary (launcher only, so the apps' own demo
+// data stays as it was): an alarm, a budget, a journal streak with today
+// still unwritten, and with "/focus" a focus session under way. In memory
+// only, like the rest.
+void seedGlanceDemo()
+{
+    const int today = date::today();
+    if (services::alarms().empty()) {
+        Alarm a;
+        a.id = services::newAlarmId();
+        a.hour = 6; a.minute = 45; a.days = 0x3E; a.label = "Wake up";
+        services::alarms().push_back(a);
+    }
+    expenses::seedDemo(today);
+    if (journal::all().empty()) {
+        for (int ago = 1; ago <= 4; ago++) {
+            JournalEntry e;
+            e.date = date::addDays(today, -ago);
+            e.mood = 4;
+            e.text = "A good day.";
+            journal::all().push_back(e);
+        }
+    }
+    if (debugFlag("/focus")) {
+        services::pomodoro().reset(services::pomodoroConfig());
+        services::pomodoro().done = 1;
+        services::pomodoro().start((s64)rtc::nowMs() - 7 * 60000);
+    }
+}
 } // namespace
 
 namespace {
@@ -219,6 +252,7 @@ void debugAutoOpen(App& app)
     strncpy(base, name, sizeof base - 1);
     base[sizeof base - 1] = 0;
     if (char* slash = strchr(base, '/')) *slash = 0;
+    if (base[0] == 0 && debugDemo()) seedGlanceDemo();
 
     if (strcmp(base, "glyphs") == 0) {
         app.push(std::make_unique<GlyphsScene>(0xE000));

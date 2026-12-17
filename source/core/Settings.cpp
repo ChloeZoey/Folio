@@ -18,6 +18,7 @@ void Settings::load()
     use24h = json::boolean(r, "use24h", use24h);
     sounds = json::boolean(r, "sounds", sounds);
     theme = (int)json::integer(r, "theme", theme);
+    homeGlance = json::boolean(r, "homeGlance", homeGlance);
     inputMethod = (int)json::integer(r, "inputMethod", inputMethod);
     wordSuggestions = json::boolean(r, "wordSuggestions", wordSuggestions);
     timerSound = (int)json::integer(r, "timerSound", timerSound);
@@ -40,6 +41,7 @@ bool Settings::save() const
     json::set(r, "use24h", use24h);
     json::set(r, "sounds", sounds);
     json::set(r, "theme", theme);
+    json::set(r, "homeGlance", homeGlance);
     json::set(r, "inputMethod", inputMethod);
     json::set(r, "wordSuggestions", wordSuggestions);
     json::set(r, "timerSound", timerSound);

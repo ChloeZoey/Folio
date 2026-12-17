@@ -8,6 +8,7 @@ struct Settings {
     bool use24h = false;
     bool sounds = true;
     int theme = 0;                 // 0 = light, 1 = dark, 2 = auto (dark 8 PM - 7 AM)
+    bool homeGlance = true;        // home screen top: today at a glance (alarm, events, to-dos...)
     int inputMethod = 0;           // text entry: 0 = keyboard, 1 = handwriting
     bool wordSuggestions = true;   // keyboard suggestion bar (learns your words)
     int timerSound = 0;            // ringtone for finished timers (sound::toneName); alarms pick their own
