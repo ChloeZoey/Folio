@@ -38,8 +38,10 @@ constexpr float kPresetY = 38, kPresetH = 24, kPresetW = 58, kPresetGap = 3.5f;
 
 // Number pad: 3 columns x 4 rows; right column holds Start.
 constexpr float kPadX = 8, kPadY = 68, kKeyW = 66, kKeyH = 40, kKeyGap = 3;
-const char* const kKeys[12] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "00", "0", "Del"};
-constexpr float kStartX = 216, kStartY = 68, kStartW = 96, kStartH = 4 * kKeyH + 3 * kKeyGap;
+const char* const kKeys[12] = {"7", "8", "9", "4", "5", "6", "1", "2", "3", "00", "0", "Del"};   // same layout as the Calculator
+constexpr float kStartX = 216, kStartY = 68, kStartW = 96, kStartH = 3 * kKeyH + 2 * kKeyGap;
+// Circle Pad typing on/off (SELECT), beside the bottom row of keys.
+constexpr float kStickX = kStartX, kStickY = kStartY + kStartH + kKeyGap, kStickW = kStartW, kStickH = kKeyH;
 
 // Timers tab controls
 constexpr float kListY = 38, kListH = 110;
@@ -140,12 +142,14 @@ void segText(char* out, size_t n, long long ms)
 TimerScene::TimerScene()
 {
     list_.setBounds(6, kListY, 308, kListH);
+    if (debugFlag("/stick")) stick_.setOn(true);   // screenshots
     list_.setRowHeight(36);
     list_.setCount((int)services::timers().size());
     // Open where something is happening: a focus phase under way, else running timers.
     if (services::pomodoro().running || debugFlag("/focus")) tab_ = 2;
     else if (!services::timers().empty()) tab_ = 1;
     else if (services::pomodoroActive()) tab_ = 2;
+    if (debugFlag("/stick") || debugFlag("/new")) tab_ = 0;   // screenshots
 }
 
 void TimerScene::onResume(App&)
@@ -206,8 +210,42 @@ void TimerScene::start(App& app, long long ms, const char* label)
     tab_ = 1;
 }
 
-void TimerScene::update(App& app, const Input& in, float dt)
+void TimerScene::update(App& app, const Input& input, float dt)
 {
+    // Circle Pad typing on the New tab, as in the Calculator: SELECT or the
+    // Stick button. The stick points at a digit on a 7-8-9-on-top pad (5 at
+    // rest); A types it, X 0, L 00, Y deletes, R starts, B turns it off.
+    Input in = input;
+    if (tab_ == 0) {
+        stickHeld_ = in.holdingIn(kStickX, kStickY, kStickW, kStickH);
+        if (in.pressed(KEY_SELECT) || in.tappedIn(kStickX, kStickY, kStickW, kStickH)) {
+            stick_.toggle();
+            sound::play(Sfx::Toggle);
+            app.toast(stick_.on() ? "Circle Pad typing: point at a digit, press A" : "Circle Pad typing off");
+        }
+    } else if (stick_.on()) {
+        stick_.setOn(false);
+    }
+    if (stick_.on()) {
+        const int digit = stick_.update();
+        StickPad::mask(in);
+        auto keyOf = [](const char* label) {
+            for (int i = 0; i < 12; i++) if (!strcmp(kKeys[i], label)) return i;
+            return -1;
+        };
+        const char d[2] = {(char)('0' + digit), 0};
+        if (in.pressed(KEY_A)) typeKey(keyOf(d));
+        if (in.pressed(KEY_X)) typeKey(keyOf("0"));
+        if (in.pressed(KEY_L)) typeKey(keyOf("00"));
+        if (in.repeated(KEY_Y)) typeKey(11);
+        if (in.pressed(KEY_R)) { start(app, entryMs(), nullptr); return; }
+        if (in.pressed(KEY_B)) { stick_.setOn(false); sound::play(Sfx::Toggle); }
+        const u32 used = KEY_A | KEY_X | KEY_Y | KEY_L | KEY_R | KEY_B;
+        in.down &= ~used;
+        in.held &= ~used;
+        in.repeat &= ~used;
+        dialWaitCenter_ = true;   // the dial ignores the stick until it's back at rest
+    }
     const bool backTap = back_.update(in);
     t_ += dt;
     int hit = segmentedHit(in, kTabX, kTabY, kTabW, kTabH, kTabCount);
@@ -226,7 +264,7 @@ void TimerScene::update(App& app, const Input& in, float dt)
         return;
     }
     if (tab_ == 0) {
-        updateDial(dt);
+        if (!stick_.on()) updateDial(dt);
         updateNew(app, in);
     } else if (tab_ == 1) {
         updateTimers(app, in, dt);
@@ -309,6 +347,18 @@ void TimerScene::updateFocus(App& app, const Input& in, float dt)
     if (changed) services::savePomodoro();
 }
 
+void TimerScene::typeKey(int i)
+{
+    sound::play(Sfx::Tap);
+    if (i == 11) {
+        if (!digits_.empty()) digits_.pop_back();
+    } else {
+        std::string add = kKeys[i];
+        for (char c : add)
+            if (digits_.size() < 6 && !(digits_.empty() && c == '0')) digits_ += c;
+    }
+}
+
 void TimerScene::updateNew(App& app, const Input& in)
 {
     held_ = None;
@@ -316,15 +366,7 @@ void TimerScene::updateNew(App& app, const Input& in)
         float x, y;
         keyRect(i, x, y);
         if (in.holdingIn(x, y, kKeyW, kKeyH)) held_ = i;
-        if (!in.tappedIn(x, y, kKeyW, kKeyH)) continue;
-        sound::play(Sfx::Tap);
-        if (i == 11) {
-            if (!digits_.empty()) digits_.pop_back();
-        } else {
-            std::string add = kKeys[i];
-            for (char c : add)
-                if (digits_.size() < 6 && !(digits_.empty() && c == '0')) digits_ += c;
-        }
+        if (in.tappedIn(x, y, kKeyW, kKeyH)) typeKey(i);
     }
     for (int i = 0; i < kPresetCount; i++) {
         float x = 8 + i * (kPresetW + kPresetGap);
@@ -461,6 +503,12 @@ void TimerScene::drawDial(Gfx& g)
     int u[3];
     entryUnits(u);
 
+    if (stick_.on()) {   // Circle Pad typing: the number pad instead of the dial
+        g.setDepth(depth::kPanel);
+        g.circle(kDialX, kDialY, kDialR, kPanel);
+        g.setDepth(depth::kContent);
+        stick_.draw(g, kDialX, kDialY, 44, kAccentTimer);
+    } else {
     // Face and tick marks
     g.setDepth(depth::kPanel);
     g.circle(kDialX, kDialY, kDialR, kPanel);
@@ -498,6 +546,7 @@ void TimerScene::drawDial(Gfx& g)
     char val[8];
     snprintf(val, sizeof val, unit == 0 ? "%d" : "%02d", u[unit]);   // as typed, even past the dial (e.g. 90 seconds)
     g.text(val, px, py - g.lineHeight(0.5f) * 0.5f, 0.5f, hex(0xFFFFFF), Align::Center);
+    }
 
     // Right side: the entry as h / m / s, the dial's unit highlighted.
     const float pcx = 318, boxW = 42, boxH = 52, gap = 8, by = 58;
@@ -532,9 +581,15 @@ void TimerScene::drawDial(Gfx& g)
         g.text(kUnitLetters[k], bx + boxW * 0.5f, by + 35, 0.38f, active ? kAccentTimer : kInkSoft, Align::Center);
     }
     g.text(digits_.empty() ? "Enter a time" : "Ready: press Start", pcx, 122, 0.45f, kInkSoft, Align::Center);
-    g.text("Circle Pad: point to set", pcx, 152, 0.4f, kInkSoft, Align::Center);
-    g.text("Let go: next unit", pcx, 168, 0.4f, kInkSoft, Align::Center);
-    g.text("Y: change unit", pcx, 184, 0.4f, kInkSoft, Align::Center);
+    if (stick_.on()) {
+        g.text("Point at a digit, A types", pcx, 144, 0.4f, kInkSoft, Align::Center);
+        g.text("X 0   L 00   Y delete", pcx, 160, 0.4f, kInkSoft, Align::Center);
+        g.text("R start   B dial", pcx, 176, 0.4f, kInkSoft, Align::Center);
+    } else {
+        g.text("Circle Pad: point to set", pcx, 144, 0.4f, kInkSoft, Align::Center);
+        g.text("Let go: next unit   Y: unit", pcx, 160, 0.4f, kInkSoft, Align::Center);
+        g.text("SELECT: type with the stick", pcx, 176, 0.4f, kInkSoft, Align::Center);
+    }
     const int running = (int)services::timers().size();
     if (running > 0) {
         char buf[24];
@@ -618,6 +673,8 @@ void TimerScene::drawNew(Gfx& g)
         keyRect(i, x, y);
         focus::add(x, y, kKeyW, kKeyH);
         const bool held = held_ == i;
+        if (stick_.on() && kKeys[i][0] == '0' + stick_.digit() && kKeys[i][1] == 0)   // the digit the stick points at
+            g.roundRect(x - 2, y - 2, kKeyW + 4, kKeyH + 4.5f, 12, kAccentTimer);
         g.roundRect(x, y + 1.5f, kKeyW, kKeyH, 10, kShadow);
         g.roundRectV(x, y + (held ? 1.5f : 0), kKeyW, kKeyH, 10,
                      held ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0xF4)), held ? ui(hex(0xCAD7E3)) : ui(hex(0xEAF0F5, 0xF4)));
@@ -625,6 +682,7 @@ void TimerScene::drawNew(Gfx& g)
                i == 11 ? kInkSoft : kInk, Align::Center);
     }
     drawButton(g, kStartX, kStartY, kStartW, kStartH, "Start", held_ == Start, kAccentTimer);
+    drawChip(g, kStickX, kStickY, kStickW, kStickH, "Stick", stick_.on(), stickHeld_, kAccentTimer);
 }
 
 void TimerScene::drawTimers(Gfx& g)

@@ -22,7 +22,7 @@ namespace {
 constexpr int kMinPin = 4, kMaxPin = 8, kMinDots = 4;
 // PIN pad
 constexpr float kKeyW = 86, kKeyH = 36, kKeyGap = 6, kPadX = (320 - 3 * kKeyW - 2 * kKeyGap) / 2, kPadY = 62;
-const char* const kKeys[12] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "Del", "0", "OK"};
+const char* const kKeys[12] = {"7", "8", "9", "4", "5", "6", "1", "2", "3", "Del", "0", "OK"};   // same layout as the Calculator
 // Pattern grid
 constexpr float kDotGap = 62, kGridCX = 160, kGridCY = 128, kHitR = 24;
 

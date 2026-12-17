@@ -10,6 +10,7 @@
 #include "core/Scene.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/ListView.hpp"
+#include "ui/StickPad.hpp"
 
 class TimerScene : public Scene {
 public:
@@ -20,7 +21,7 @@ public:
     void drawBottom(Gfx& g) override;
     const char* title() const override { return "Timer"; }
     // The keypad and the Focus tab's controls; the timer list uses the D-pad itself.
-    bool usesFocus() const override { return tab_ != 1; }
+    bool usesFocus() const override { return tab_ != 1 && !(tab_ == 0 && stick_.on()); }
     void onResume(App& app) override;
 
 private:
@@ -57,4 +58,7 @@ private:
     float lastTick_ = -1;
 
     float resetArm_ = 0;     // Focus tab: seconds left to confirm Reset
+    void typeKey(int key);         // a keypad key (0-11) pressed
+    StickPad stick_;               // Circle Pad typing on the New tab (SELECT)
+    bool stickHeld_ = false;
 };

@@ -172,6 +172,7 @@ CalculatorScene::CalculatorScene()
     tapeList_.setRowHeight(40);
     tapeList_.setDpadOnly(true);   // the D-pad is the keypad highlight; the Circle Pad scrolls the tape
     load();
+    if (debugFlag("/stick")) stick_.setOn(true);   // screenshots
     if (debugDemo()) {
         for (const char* t : {"2", "×", "(", "3", "+", "4", ")", "-", "sqrt(", "9", ")"}) tokens_.push_back(t);
         evaluateNow();
@@ -347,6 +348,9 @@ void CalculatorScene::update(App& app, const Input& input, float dt)
     second_ = (in.held & KEY_L) != 0 || secondLatch_;
     tapeList_.update(in, dt, ListView::kDpad, false);
     if (!stick_.on()) tapeList_.scrollBy(TopScroll::stickSpeed() * dt);
+    // The stick's number pad sits at the tape's left: keep the tape beside it.
+    if (stick_.on()) tapeList_.setBounds(134, 26, 242, 122);
+    else tapeList_.setBounds(24, 26, 352, 122);
 
     held_ = -1;
     for (int i = 0; i < kRows * kCols; i++) {
