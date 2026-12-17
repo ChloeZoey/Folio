@@ -99,6 +99,41 @@ bool occursOn(const Event& e, int packedDate);
 const char* repeatName(int r);
 }
 
+// ---------------------------------------------------------------- Countdowns
+struct Countdown {
+    int id = 0;
+    std::string title;
+    int date = 0;              // packed; the event (or the first time, for yearly)
+    bool hasTime = false;
+    int time = 9 * 60;         // minutes after midnight, if hasTime
+    bool yearly = false;       // birthdays, anniversaries: rolls to the next year
+    int color = 0;             // index into the Countdowns palette
+};
+
+namespace countdowns {
+std::vector<Countdown>& all();
+void save();
+int newId();
+Countdown* find(int id);
+}
+
+// ---------------------------------------------------------------- Habits
+struct Habit {
+    int id = 0;
+    std::string name;
+    int color = 0;             // index into the Habits palette
+    int perWeek = 0;           // 0 = daily, 1-6 = times a week
+    int created = 0;           // packed date
+    std::vector<long> days;    // completions, sorted day numbers (see apps/TrackerMath.hpp)
+};
+
+namespace habits {
+std::vector<Habit>& all();     // in the user's order
+void save();
+int newId();
+Habit* find(int id);
+}
+
 // ---------------------------------------------------------------- All data
 namespace datastores {
 // Loads every store and scribble file, runs `switchKeys` (which changes the

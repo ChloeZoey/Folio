@@ -7,6 +7,8 @@
 #include "apps/ClockScene.hpp"
 #include "apps/ContactsScene.hpp"
 #include "apps/LevelScene.hpp"
+#include "apps/CountdownsScene.hpp"
+#include "apps/HabitsScene.hpp"
 #include "apps/NotesScene.hpp"
 #include "apps/SettingsScene.hpp"
 #include "apps/StopwatchScene.hpp"
@@ -50,6 +52,12 @@ const AppInfo kApps[] = {
     {"Level", "A bubble level, an edge level and an angle finder.",
      IconId::Level, hex(0xC2E85A), hex(0x6FA819), 7,
      {"Bubble level, lying flat", "Edge level for pictures", "Angle between two surfaces", "Calibrate on a flat surface"}},
+    {"Countdowns", "Days until the next big thing, or since the last one.",
+     IconId::Countdowns, hex(0xF68DC4), hex(0xD1418F), 7,
+     {"Days until / days since", "Yearly birthdays, anniversaries", "Big 3D countdown on top", nullptr}},
+    {"Habits", "A daily habit tracker with streaks and a month heat map.",
+     IconId::Habits, hex(0x9AA8FF), hex(0x4A5BD8), 7,
+     {"Daily or N times a week", "Streaks and best streaks", "Month heat map", "Log yesterday too"}},
 };
 
 } // namespace
@@ -80,6 +88,8 @@ std::unique_ptr<Scene> create(int index)
     case IconId::Calendar: return std::make_unique<CalendarScene>();
     case IconId::Settings: return std::make_unique<SettingsScene>();
     case IconId::Level: return std::make_unique<LevelScene>();
+    case IconId::Countdowns: return std::make_unique<CountdownsScene>();
+    case IconId::Habits: return std::make_unique<HabitsScene>();
     default:
         return std::make_unique<PlaceholderScene>(info);
     }

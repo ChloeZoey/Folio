@@ -11,6 +11,7 @@ enum class IconId {
     Find, Lock, Back,
     Close, Check, Keyboard, Pen,   // text editor toolbar
     Level,
+    Countdowns, Habits,
 };
 
 // Glyph centered on (cx, cy), designed on a 32-unit grid scaled to `size`.

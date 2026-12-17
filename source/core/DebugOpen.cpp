@@ -91,6 +91,34 @@ void seedDemoData()
         }
         notes::sort();
     }
+    if (countdowns::all().empty()) {
+        const struct { const char* t; int date; bool yearly; bool hasTime; int time; int color; } cds[] = {
+            {"Vacation in Lisbon", date::addDays(today, 23), false, true, 7 * 60 + 30, 6},
+            {"Mom's birthday", date::addDays(date::addMonths(today, -12 * 58), 4), true, false, 0, 0},
+            {"Concert", date::addDays(today, 1), false, true, 20 * 60, 7},
+            {"Quit smoking", date::addDays(today, -120), false, false, 0, 4},
+            {"Wedding anniversary", date::addDays(date::addMonths(today, -12 * 6), 140), true, false, 0, 1},
+        };
+        for (auto& x : cds) {
+            Countdown c; c.id = countdowns::newId(); c.title = x.t; c.date = x.date; c.yearly = x.yearly;
+            c.hasTime = x.hasTime; c.time = x.time; c.color = x.color;
+            countdowns::all().push_back(c);
+        }
+    }
+    if (habits::all().empty()) {
+        const long t = date::diffDays(19700101, today);
+        const struct { const char* n; int perWeek; int color; int every; int streak; } hs[] = {
+            {"Read 20 pages", 0, 0, 1, 12}, {"Run", 3, 1, 2, 0}, {"Floss", 0, 4, 1, 3}, {"Call a friend", 1, 3, 6, 0},
+        };
+        for (auto& x : hs) {
+            Habit h; h.id = habits::newId(); h.name = x.n; h.perWeek = x.perWeek; h.color = x.color;
+            h.created = date::addDays(today, -70);
+            for (long d = t - 70; d < t - x.streak; d++)
+                if ((d * 7 + x.color) % 10 < 7 && d % x.every == 0) h.days.push_back(d);
+            for (long d = t - x.streak; d < t; d++) h.days.push_back(d);
+            habits::all().push_back(h);
+        }
+    }
 }
 } // namespace
 

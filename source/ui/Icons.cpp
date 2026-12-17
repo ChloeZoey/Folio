@@ -156,6 +156,23 @@ void drawIcon(Gfx& g, IconId id, float cx, float cy, float size, u32 fg, u32 bg)
         g.circle(X(5), Y(16), 1.2f * u, bg);   // end screws
         g.circle(X(27), Y(16), 1.2f * u, bg);
         break;
+
+    case IconId::Countdowns:   // a chequered finish flag: the day you're counting to
+        R(6, 3, 3, 26, fg);    // pole
+        R(4, 27, 7, 2, fg);    // foot
+        R(9, 4, 18, 15, fg);
+        for (int row = 0; row < 3; row++)
+            for (int col = 0; col < 3; col++)
+                if ((row + col) % 2) R(9 + col * 6, 4 + row * 5, 6, 5, bg);
+        break;
+
+    case IconId::Habits:   // a flame (keep the streak going) with a check cut out
+        g.circle(X(16), Y(20), 9 * u, fg);
+        g.tri(X(7.2f), Y(18.5f), X(24.8f), Y(18.5f), X(15), Y(2), fg);
+        g.tri(X(19), Y(12), X(25), Y(19), X(24.5f), Y(7), fg);   // a side flicker
+        g.line(X(11.5f), Y(20.5f), X(14.8f), Y(23.8f), 2.6f * u, bg);
+        g.line(X(14.8f), Y(23.8f), X(21), Y(16.5f), 2.6f * u, bg);
+        break;
     }
 }
 
