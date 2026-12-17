@@ -10,6 +10,8 @@
 #include "apps/Services.hpp"
 #include "core/App.hpp"
 #include "core/Clock.hpp"
+#include "core/DebugOpen.hpp"
+#include "core/Settings.hpp"
 #include "core/Sound.hpp"
 #include "ui/Focus.hpp"
 #include "ui/Gfx.hpp"
@@ -22,13 +24,14 @@ using namespace theme;
 namespace {
 const u32 kAccentTimer = hex(0xF0761C);
 constexpr int kMaxTimers = 8;
-const char* const kTabs[] = {"New", "Timers"};
+const char* const kTabs[] = {"New", "Timers", "Focus"};
+constexpr int kTabCount = 3;
 constexpr float kTabX = 42, kTabY = 6, kTabW = 270, kTabH = 26;
 
 struct Preset { const char* label; int seconds; const char* name; };
 const Preset kPresets[] = {
     {"1 min", 60, "1 minute"}, {"3 min", 180, "Tea"}, {"5 min", 300, "5 minutes"},
-    {"10 min", 600, "10 minutes"}, {"25 min", 1500, "Pomodoro"},
+    {"10 min", 600, "10 minutes"}, {"25 min", 1500, "25 minutes"},   // Pomodoro cycles: the Focus tab
 };
 constexpr int kPresetCount = 5;
 constexpr float kPresetY = 38, kPresetH = 24, kPresetW = 58, kPresetGap = 3.5f;
@@ -46,7 +49,31 @@ constexpr float kPlusX = 164, kPlusW = 72;
 constexpr float kResetX = 240, kResetW = 72;
 constexpr float kDelX = 8, kDelY = 198, kDelW = 304, kDelH = 34;
 
-enum Held { None = -1, Start = 100, Pause, Plus, Reset, Delete };
+enum Held { None = -1, Start = 100, Pause, Plus, Reset, Delete, FMain, FSkip, FReset, FAuto, FAdjust = 200 };
+
+// Focus (Pomodoro) tab controls
+constexpr float kFMainX = 8, kFMainY = 40, kFMainW = 196, kFMainH = 60;
+constexpr float kFSideX = 210, kFSideW = 102, kFSideH = 28;
+constexpr float kFSkipY = 40, kFResetY = 72;
+constexpr float kFCellW = 148, kFCellH = 38, kFStepW = 38;   // settings: 2 x 2 cells of [-] value [+]
+const float kFCellX[2] = {8, 164}, kFCellY[2] = {108, 152};
+constexpr float kFAutoX = 8, kFAutoY = 198, kFAutoW = 304, kFAutoH = 34;
+constexpr float kResetConfirmSec = 2.5f;
+const char* const kFieldNames[pomo::FieldCount] = {"Focus", "Short break", "Long break", "Long break after"};
+
+u32 phaseColor(int phase) { return hex(pomo::phaseRgb(phase)); }
+
+void fieldRect(int f, float& x, float& y)
+{
+    x = kFCellX[f % 2];
+    y = kFCellY[f / 2];
+}
+
+void fieldValue(char* out, size_t n, const pomo::Config& c, int f)
+{
+    if (f == pomo::FSessions) snprintf(out, n, "%d session%s", c.sessions, c.sessions == 1 ? "" : "s");
+    else snprintf(out, n, "%d min", f == pomo::FWork ? c.workMin : f == pomo::FShort ? c.shortMin : c.longMin);
+}
 
 void keyRect(int i, float& x, float& y)
 {
@@ -115,7 +142,10 @@ TimerScene::TimerScene()
     list_.setBounds(6, kListY, 308, kListH);
     list_.setRowHeight(36);
     list_.setCount((int)services::timers().size());
-    if (!services::timers().empty()) tab_ = 1;
+    // Open where something is happening: a focus phase under way, else running timers.
+    if (services::pomodoro().running || debugFlag("/focus")) tab_ = 2;
+    else if (!services::timers().empty()) tab_ = 1;
+    else if (services::pomodoroActive()) tab_ = 2;
 }
 
 void TimerScene::onResume(App&)
@@ -180,11 +210,12 @@ void TimerScene::update(App& app, const Input& in, float dt)
 {
     const bool backTap = back_.update(in);
     t_ += dt;
-    int hit = segmentedHit(in, kTabX, kTabY, kTabW, kTabH, 2);
-    if (in.pressed(KEY_L)) hit = 0;
-    if (in.pressed(KEY_R)) hit = 1;
+    int hit = segmentedHit(in, kTabX, kTabY, kTabW, kTabH, kTabCount);
+    if (in.pressed(KEY_L)) hit = (tab_ + kTabCount - 1) % kTabCount;
+    if (in.pressed(KEY_R)) hit = (tab_ + 1) % kTabCount;
     if (hit >= 0 && hit != tab_) {
         tab_ = hit;
+        resetArm_ = 0;
         dialEngaged_ = false;
         dialWaitCenter_ = true;   // a pad still held from the other tab doesn't set anything
         sound::play(Sfx::Toggle);
@@ -197,9 +228,85 @@ void TimerScene::update(App& app, const Input& in, float dt)
     if (tab_ == 0) {
         updateDial(dt);
         updateNew(app, in);
-    } else {
+    } else if (tab_ == 1) {
         updateTimers(app, in, dt);
+    } else {
+        updateFocus(app, in, dt);
     }
+}
+
+// Focus tab. A: Start / Pause (with the D-pad highlight showing, A taps the
+// highlighted control instead), X: skip to the next phase, Y twice: reset the
+// cycle. The -/+ settings apply to a phase that hasn't started yet, otherwise
+// from the next phase on.
+void TimerScene::updateFocus(App& app, const Input& in, float dt)
+{
+    pomo::Config& cfg = services::pomodoroConfig();
+    pomo::State& p = services::pomodoro();
+    const s64 now = (s64)rtc::nowMs();
+    resetArm_ = std::max(0.0f, resetArm_ - dt);
+
+    held_ = in.holdingIn(kFMainX, kFMainY, kFMainW, kFMainH) ? FMain
+          : in.holdingIn(kFSideX, kFSkipY, kFSideW, kFSideH) ? FSkip
+          : in.holdingIn(kFSideX, kFResetY, kFSideW, kFSideH) ? FReset
+          : in.holdingIn(kFAutoX, kFAutoY, kFAutoW, kFAutoH) ? FAuto : None;
+    for (int f = 0; f < pomo::FieldCount; f++) {
+        float x, y;
+        fieldRect(f, x, y);
+        if (in.holdingIn(x, y, kFStepW, kFCellH)) held_ = FAdjust + f * 2;
+        if (in.holdingIn(x + kFCellW - kFStepW, y, kFStepW, kFCellH)) held_ = FAdjust + f * 2 + 1;
+    }
+
+    bool changed = false;
+    if (in.pressed(KEY_A) || in.tappedIn(kFMainX, kFMainY, kFMainW, kFMainH)) {
+        p.toggle(now);
+        sound::play(p.running ? Sfx::Success : Sfx::Toggle);
+        resetArm_ = 0;
+        changed = true;
+    } else if (in.pressed(KEY_X) || in.tappedIn(kFSideX, kFSkipY, kFSideW, kFSideH)) {
+        const pomo::Transition t = p.skip(cfg, now);
+        char msg[48];
+        snprintf(msg, sizeof msg, "Skipped. Now: %s", pomo::phaseName(t.next));
+        app.toast(msg);
+        sound::play(Sfx::Tap);
+        resetArm_ = 0;
+        changed = true;
+    } else if (in.pressed(KEY_Y) || in.tappedIn(kFSideX, kFResetY, kFSideW, kFSideH)) {
+        if (p.pristine()) {
+            sound::play(Sfx::Error);
+        } else if (resetArm_ > 0) {   // second press confirms: losing a half-done session shouldn't be one slip
+            p.reset(cfg);
+            resetArm_ = 0;
+            sound::play(Sfx::Close);
+            app.toast("Focus cycle reset");
+            changed = true;
+        } else {
+            resetArm_ = kResetConfirmSec;
+            sound::play(Sfx::Tap);
+            if (in.pressed(KEY_Y)) app.toast("Press Y again to reset");
+        }
+    } else if (in.tappedIn(kFAutoX, kFAutoY, kFAutoW, kFAutoH)) {
+        cfg.autoStart = !cfg.autoStart;
+        sound::play(Sfx::Toggle);
+        changed = true;
+    } else {
+        for (int f = 0; f < pomo::FieldCount; f++) {
+            float x, y;
+            fieldRect(f, x, y);
+            const int dir = in.tappedIn(x, y, kFStepW, kFCellH) ? -1
+                          : in.tappedIn(x + kFCellW - kFStepW, y, kFStepW, kFCellH) ? 1 : 0;
+            if (!dir) continue;
+            const int before = pomo::field(cfg, (pomo::Field)f);
+            if (pomo::adjust(cfg, (pomo::Field)f, dir) == before) {
+                sound::play(Sfx::Error);
+            } else {
+                p.applyConfig(cfg);
+                sound::play(Sfx::Tap);
+                changed = true;
+            }
+        }
+    }
+    if (changed) services::savePomodoro();
 }
 
 void TimerScene::updateNew(App& app, const Input& in)
@@ -442,6 +549,10 @@ void TimerScene::drawTop(Gfx& g)
         drawDial(g);
         return;
     }
+    if (tab_ == 2) {
+        drawFocusTop(g);
+        return;
+    }
     const s64 now = (s64)rtc::nowMs();
     auto& timers = services::timers();
     const bool showTimer = tab_ == 1 && !timers.empty();
@@ -484,6 +595,15 @@ void TimerScene::drawTop(Gfx& g)
             const bool sel = t == &timers[i];
             g.text(buf, 312, y, 0.48f, sel ? kAccentTimer : (timers[i].running ? kInk : kInkSoft));
         }
+    }
+
+    // The focus cycle, if one is under way (it lives on the Focus tab).
+    if (services::pomodoroActive()) {
+        const pomo::State& p = services::pomodoro();
+        char buf[48];
+        pomo::formatStatus(buf, sizeof buf, p, now);
+        g.circle(14, 224, 4, phaseColor(p.phase));
+        g.text(buf, 24, 216, 0.45f, p.running ? kInk : kInkSoft);
     }
 }
 
@@ -541,8 +661,116 @@ void TimerScene::drawBottom(Gfx& g)
     back_.draw(g);
     char second[24];
     snprintf(second, sizeof second, "Timers (%d)", (int)services::timers().size());
-    const char* tabs[] = {kTabs[0], second};
-    drawSegmented(g, kTabX, kTabY, kTabW, kTabH, tabs, 2, tab_, kAccentTimer);
+    const char* tabs[] = {kTabs[0], second, kTabs[2]};
+    drawSegmented(g, kTabX, kTabY, kTabW, kTabH, tabs, kTabCount, tab_, kAccentTimer);
     if (tab_ == 0) drawNew(g);
-    else drawTimers(g);
+    else if (tab_ == 1) drawTimers(g);
+    else drawFocus(g);
+}
+
+void TimerScene::drawFocusTop(Gfx& g)
+{
+    const pomo::Config& cfg = services::pomodoroConfig();
+    const pomo::State& p = services::pomodoro();
+    const pomo::DayStats& stats = services::pomodoroStats();
+    const s64 now = (s64)rtc::nowMs();
+    const u32 col = phaseColor(p.phase);
+    const float cx = 200, cy = 122, r = 90;
+
+    // Progress ring: the time left in this phase, in the phase colour.
+    g.setDepth(depth::kPanel);
+    if (p.running) g.circle(cx, cy, r - 16, fade(col, 0.07f + 0.03f * sinf(t_ * 2.5f)));
+    drawRing(g, cx, cy, r, 14, 1 - p.progress(now), p.running ? col : fade(col, 0.5f));
+
+    g.setDepth(depth::kContent);
+    g.text(pomo::phaseName(p.phase), cx, cy - 62, 0.62f, col, Align::Center);
+
+    char text[32];
+    segText(text, sizeof text, p.remaining(now));
+    SegmentStyle st;
+    const bool longText = strlen(text) > 5;
+    st.digitW = longText ? 20 : 26; st.digitH = longText ? 40 : 50;
+    st.thickness = longText ? 5 : 6.5f; st.spacing = 5;
+    st.on = p.running ? kInk : kInkSoft; st.off = kInkGhost;
+    g.setDepth(depth::kHero);
+    segmentDraw(g, text, cx - segmentWidth(text, st) * 0.5f, cy - st.digitH * 0.5f - 6, st);
+
+    g.setDepth(depth::kContent);
+    char line[40];
+    if (p.running) {
+        char at[16];
+        rtc::formatTime(at, sizeof at, rtc::fromMs(p.endMs), settings().use24h);
+        snprintf(line, sizeof line, "Ends at %s", at);
+    } else {
+        snprintf(line, sizeof line, "%s", p.phaseFresh() ? "Press Start" : "Paused");
+    }
+    g.text(line, cx, cy + 28, 0.45f, kInkSoft, Align::Center);
+
+    // Session dots: filled for focus sessions done in this cycle, a ring for the current one.
+    const int n = cfg.sessions;
+    const float gap = 15, dotY = cy + 56, x0 = cx - (n - 1) * gap * 0.5f;
+    const u32 work = phaseColor(pomo::Work);
+    for (int k = 0; k < n; k++) {
+        const float x = x0 + k * gap;
+        if (k < p.done) g.circle(x, dotY, 5, work);
+        else if (k == p.done && p.phase == pomo::Work) g.ring(x, dotY, 3.5f, 5.5f, work, 20);
+        else g.ring(x, dotY, 3.5f, 5.5f, inkA(0x38), 20);
+    }
+
+    // Left: today's focus. Right: what comes next.
+    const s64 today = rtc::dayStart(now);
+    const int sessions = stats.sessionsOn(today);
+    char num[16];
+    g.text("Today", 54, 52, 0.45f, kInkSoft, Align::Center);
+    snprintf(num, sizeof num, "%d", sessions);
+    g.text(num, 54, 70, 1.1f, sessions ? work : kInkSoft, Align::Center);
+    g.text(sessions == 1 ? "session" : "sessions", 54, 106, 0.42f, kInkSoft, Align::Center);
+    snprintf(num, sizeof num, "%d min", stats.minutesOn(today));
+    g.text(num, 54, 134, 0.6f, kInk, Align::Center);
+    g.text("focused", 54, 156, 0.42f, kInkSoft, Align::Center);
+
+    const pomo::Phase next = p.upcoming(cfg);
+    g.text("Next", 346, 52, 0.45f, kInkSoft, Align::Center);
+    g.text(pomo::phaseName(next), 346, 72, 0.5f, phaseColor(next), Align::Center);
+    snprintf(num, sizeof num, "%d min", (int)(pomo::phaseMs(cfg, next) / rtc::kMinuteMs));
+    g.text(num, 346, 92, 0.5f, kInk, Align::Center);
+    g.text("Auto-start", 346, 134, 0.42f, kInkSoft, Align::Center);
+    g.text(cfg.autoStart ? "On" : "Off", 346, 152, 0.5f, kInk, Align::Center);
+
+    g.text(" Start/Pause    Skip    Reset   L/R Tabs", cx, 220, 0.4f, kInkSoft, Align::Center);
+}
+
+void TimerScene::drawFocus(Gfx& g)
+{
+    const pomo::Config& cfg = services::pomodoroConfig();
+    const pomo::State& p = services::pomodoro();
+    const u32 col = phaseColor(p.phase);
+
+    const char* main = p.running ? "Pause"
+                     : !p.phaseFresh() ? "Resume"
+                     : p.phase == pomo::Work ? "Start focus" : "Start break";
+    drawButton(g, kFMainX, kFMainY, kFMainW, kFMainH, main, held_ == FMain, col);
+    drawChip(g, kFSideX, kFSkipY, kFSideW, kFSideH, "Skip", false, held_ == FSkip, col);
+    drawChip(g, kFSideX, kFResetY, kFSideW, kFSideH, resetArm_ > 0 ? "Reset?" : "Reset", resetArm_ > 0,
+             held_ == FReset, kDanger);
+
+    for (int f = 0; f < pomo::FieldCount; f++) {
+        float x, y;
+        fieldRect(f, x, y);
+        drawChip(g, x, y, kFStepW, kFCellH, "−", false, held_ == FAdjust + f * 2, col);
+        drawChip(g, x + kFCellW - kFStepW, y, kFStepW, kFCellH, "+", false,
+                 held_ == FAdjust + f * 2 + 1, col);
+        char val[24];
+        fieldValue(val, sizeof val, cfg, f);
+        const float mx = x + kFCellW * 0.5f;
+        g.text(kFieldNames[f], mx, y + 2, 0.38f, kInkSoft, Align::Center);
+        g.text(val, mx, y + 17, 0.5f, kInk, Align::Center);
+    }
+
+    // Auto-start row: the whole row toggles.
+    focus::add(kFAutoX, kFAutoY, kFAutoW, kFAutoH);
+    g.roundRect(kFAutoX, kFAutoY + 1, kFAutoW, kFAutoH, 10, kShadow);
+    g.roundRect(kFAutoX, kFAutoY, kFAutoW, kFAutoH, 10, held_ == FAuto ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0xE8)));
+    g.text("Start the next phase by itself", kFAutoX + 12, kFAutoY + (kFAutoH - g.lineHeight(0.45f)) * 0.5f, 0.45f, kInk);
+    drawToggle(g, kFAutoX + kFAutoW - 50, kFAutoY + (kFAutoH - 22) * 0.5f, cfg.autoStart, col);
 }

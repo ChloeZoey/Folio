@@ -8,6 +8,7 @@
 
 #include "apps/AppRegistry.hpp"
 #include "apps/FindScene.hpp"
+#include "apps/Services.hpp"
 #include "core/App.hpp"
 #include "core/Clock.hpp"
 #include "core/Lock.hpp"
@@ -204,6 +205,13 @@ void LauncherScene::drawTop(Gfx& g)
     drawAppTile(g, app.icon, 26, 160, 54, app.colorTop, app.colorBottom);
     g.text(app.name, 94, 153, 0.75f, kInk);
     g.textWrapped(app.blurb, 94, 178, 0.48f, kInkSoft, 280);
+    if (app.icon == IconId::Timer && services::pomodoroActive()) {   // the focus cycle at a glance
+        const pomo::State& p = services::pomodoro();
+        char status[48];
+        pomo::formatStatus(status, sizeof status, p, (s64)rtc::nowMs());
+        g.circle(100, 218, 4, hex(pomo::phaseRgb(p.phase)));
+        g.text(status, 110, 210, 0.45f, p.running ? kInk : kInkSoft);
+    }
     g.text(" Open", 376, 211, 0.45f, kInkSoft, Align::Right);
 }
 

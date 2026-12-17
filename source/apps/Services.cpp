@@ -15,6 +15,9 @@ namespace {
 std::vector<Alarm> g_alarms;
 std::vector<CountdownTimer> g_timers;
 Stopwatch g_stopwatch;
+pomo::Config g_pomoConfig;
+pomo::State g_pomo;
+pomo::DayStats g_pomoStats;
 std::vector<WorldCity> g_cities;
 std::deque<Ring> g_pending;
 bool g_ringShowing = false;
@@ -27,6 +30,7 @@ const char* const kAlarmsFile = "alarms.json";
 const char* const kTimersFile = "timers.json";
 const char* const kStopwatchFile = "stopwatch.json";
 const char* const kCitiesFile = "worldclock.json";
+const char* const kPomodoroFile = "pomodoro.json";
 
 void loadAlarms()
 {
@@ -79,6 +83,37 @@ void loadStopwatch()
     json_t* v;
     json_array_foreach(json_object_get(r, "laps"), i, v) {
         if (json_is_integer(v)) g_stopwatch.laps.push_back(json_integer_value(v));
+    }
+}
+
+void loadPomodoro()
+{
+    g_pomo.reset(g_pomoConfig);
+    json::Ref root = json::load(storage::path(kPomodoroFile));
+    if (!root || !json_is_object(root.get())) return;
+    json_t* r = root.get();
+    if (json_t* c = json_object_get(r, "config")) {
+        g_pomoConfig.workMin = (int)json::integer(c, "workMin", g_pomoConfig.workMin);
+        g_pomoConfig.shortMin = (int)json::integer(c, "shortMin", g_pomoConfig.shortMin);
+        g_pomoConfig.longMin = (int)json::integer(c, "longMin", g_pomoConfig.longMin);
+        g_pomoConfig.sessions = (int)json::integer(c, "sessions", g_pomoConfig.sessions);
+        g_pomoConfig.autoStart = json::boolean(c, "autoStart", g_pomoConfig.autoStart);
+        g_pomoConfig.clamp();
+    }
+    g_pomo.reset(g_pomoConfig);
+    if (json_t* s = json_object_get(r, "state")) {
+        g_pomo.phase = (pomo::Phase)std::clamp((int)json::integer(s, "phase"), 0, 2);
+        g_pomo.done = std::clamp((int)json::integer(s, "done"), 0, g_pomoConfig.sessions);
+        g_pomo.running = json::boolean(s, "running");
+        g_pomo.endMs = json::integer(s, "endMs");
+        g_pomo.phaseLenMs = json::integer(s, "phaseLenMs", pomo::phaseMs(g_pomoConfig, g_pomo.phase));
+        g_pomo.remainingMs = json::integer(s, "remainingMs", g_pomo.phaseLenMs);
+        if (g_pomo.phaseLenMs <= 0) g_pomo.reset(g_pomoConfig);
+    }
+    if (json_t* st = json_object_get(r, "today")) {
+        g_pomoStats.day = json::integer(st, "day");
+        g_pomoStats.sessions = (int)json::integer(st, "sessions");
+        g_pomoStats.minutes = (int)json::integer(st, "minutes");
     }
 }
 
@@ -166,6 +201,20 @@ void checkTimers(s64 now)
     if (changed) services::saveTimers();
 }
 
+void checkPomodoro(s64 now)
+{
+    if (!g_pomo.due(now)) return;
+    const s64 endedAt = g_pomo.endMs;
+    const pomo::Transition t = g_pomo.finish(g_pomoConfig, now);
+    if (t.completedWork) g_pomoStats.credit(rtc::dayStart(endedAt), t.workMinutes);
+    services::savePomodoro();
+    Ring r{Ring::FocusRing, 0, pomo::ringTitle(g_pomoConfig, t), pomo::ringDetail(g_pomoConfig, g_pomo, t),
+           settings().timerSound};
+    r.phase = t.next;
+    r.autoStarted = t.started;
+    queueRing(r);
+}
+
 const CityInfo kCities[] = {
     {"Honolulu", -600}, {"Anchorage", -540}, {"Los Angeles", -480}, {"Vancouver", -480},
     {"Denver", -420}, {"Phoenix", -420}, {"Chicago", -360}, {"Mexico City", -360},
@@ -208,6 +257,7 @@ void init()
     loadTimers();
     loadStopwatch();
     loadCities();
+    loadPomodoro();
 }
 
 void tick(App& app)
@@ -215,6 +265,7 @@ void tick(App& app)
     const s64 now = (s64)rtc::nowMs();
     checkAlarms(now);
     checkTimers(now);
+    checkPomodoro(now);
 
     if (!g_ringShowing && !g_pending.empty()) {
         Ring r = g_pending.front();
@@ -332,6 +383,38 @@ const CountdownTimer* soonestTimer(s64 now)
     for (const CountdownTimer& t : g_timers)
         if (t.running && (!best || t.remaining(now) < best->remaining(now))) best = &t;
     return best;
+}
+
+pomo::Config& pomodoroConfig() { return g_pomoConfig; }
+pomo::State& pomodoro() { return g_pomo; }
+pomo::DayStats& pomodoroStats() { return g_pomoStats; }
+bool pomodoroActive() { return !g_pomo.pristine(); }
+
+void savePomodoro()
+{
+    json::Ref root(json_object());
+    json_t* r = root.get();
+    json_t* c = json_object();
+    json::set(c, "workMin", g_pomoConfig.workMin);
+    json::set(c, "shortMin", g_pomoConfig.shortMin);
+    json::set(c, "longMin", g_pomoConfig.longMin);
+    json::set(c, "sessions", g_pomoConfig.sessions);
+    json::set(c, "autoStart", g_pomoConfig.autoStart);
+    json_object_set_new(r, "config", c);
+    json_t* s = json_object();
+    json::set(s, "phase", (int)g_pomo.phase);
+    json::set(s, "done", g_pomo.done);
+    json::set(s, "running", g_pomo.running);
+    json::set(s, "endMs", (long long)g_pomo.endMs);
+    json::set(s, "remainingMs", (long long)g_pomo.remainingMs);
+    json::set(s, "phaseLenMs", (long long)g_pomo.phaseLenMs);
+    json_object_set_new(r, "state", s);
+    json_t* st = json_object();
+    json::set(st, "day", (long long)g_pomoStats.day);
+    json::set(st, "sessions", g_pomoStats.sessions);
+    json::set(st, "minutes", g_pomoStats.minutes);
+    json_object_set_new(r, "today", st);
+    json::save(storage::path(kPomodoroFile), r);
 }
 
 Stopwatch& stopwatch() { return g_stopwatch; }

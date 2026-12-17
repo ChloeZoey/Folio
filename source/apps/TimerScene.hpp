@@ -1,7 +1,9 @@
 #pragma once
 // Timer app: several countdown timers that keep running in the background.
 // "New" tab: number pad + presets, and a clock-face dial on the top screen
-// set with the Circle Pad.  "Timers" tab: control running timers.
+// set with the Circle Pad.  "Timers" tab: control running timers.  "Focus"
+// tab: the Pomodoro cycle (work / short break / long break, see Pomodoro.hpp),
+// which runs in Services like the timers.
 
 #include <string>
 
@@ -17,7 +19,8 @@ public:
     void drawTop(Gfx& g) override;
     void drawBottom(Gfx& g) override;
     const char* title() const override { return "Timer"; }
-    bool usesFocus() const override { return tab_ == 0; }   // the keypad; the timer list uses the D-pad
+    // The keypad and the Focus tab's controls; the timer list uses the D-pad itself.
+    bool usesFocus() const override { return tab_ != 1; }
     void onResume(App& app) override;
 
 private:
@@ -29,12 +32,15 @@ private:
     void drawTimers(Gfx& g);
     void updateDial(float dt);
     void drawDial(Gfx& g);
+    void updateFocus(App& app, const Input& in, float dt);
+    void drawFocusTop(Gfx& g);
+    void drawFocus(Gfx& g);
     // The entry as hours/minutes/seconds (each 0..99, as typed) and back.
     void entryUnits(int u[3]) const;
     void setEntryUnits(const int u[3]);
     float dialTargetAngle() const;
 
-    int tab_ = 0;            // 0 new, 1 timers
+    int tab_ = 0;            // 0 new, 1 timers, 2 focus
     std::string digits_;     // up to 6 digits, read as HHMMSS from the right
     ListView list_;
     int held_ = -1;          // id of the pressed control
@@ -49,4 +55,6 @@ private:
     float dialPush_ = 0;         // 0..1, eased: how far the knob is pushed out
     float dialSwitch_ = 0;       // 1 just after the unit changed, decays
     float lastTick_ = -1;
+
+    float resetArm_ = 0;     // Focus tab: seconds left to confirm Reset
 };

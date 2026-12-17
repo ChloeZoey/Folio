@@ -1,6 +1,6 @@
 #pragma once
 // Background services that keep running while other apps are open:
-// alarms, countdown timers and the stopwatch. State is persisted so it
+// alarms, countdown timers, the Pomodoro focus cycle and the stopwatch. State is persisted so it
 // survives closing PocketOS (times are stored as absolute clock values).
 //
 // The 3DS can't run homebrew in the background, so alarms and timers only
@@ -10,6 +10,8 @@
 #include <deque>
 #include <string>
 #include <vector>
+
+#include "apps/Pomodoro.hpp"
 
 class App;
 
@@ -58,11 +60,14 @@ struct CityInfo { const char* name; int utcOffset; };
 const CityInfo* cityCatalog(int* count);
 
 struct Ring {
-    enum Kind { AlarmRing, TimerRing } kind;
-    int id;              // alarm or timer id
+    enum Kind { AlarmRing, TimerRing, FocusRing } kind;
+    int id;              // alarm or timer id (0 for the focus timer)
     std::string title;
     std::string detail;
     int tone = 0;        // ringtone to play
+    // FocusRing: the phase that comes next, and whether it already started.
+    int phase = 0;
+    bool autoStarted = false;
 };
 
 namespace services {
@@ -84,6 +89,14 @@ std::vector<CountdownTimer>& timers();
 void saveTimers();
 int newTimerId();
 const CountdownTimer* soonestTimer(s64 now);   // running timer finishing first
+
+// Pomodoro focus timer (one, shared by the Timer app's Focus tab). Saved to
+// pomodoro.json with its settings and today's stats; rings at each phase end.
+pomo::Config& pomodoroConfig();
+pomo::State& pomodoro();
+pomo::DayStats& pomodoroStats();
+void savePomodoro();
+bool pomodoroActive();   // a cycle is under way (running, paused or waiting mid-cycle)
 
 // Stopwatch
 Stopwatch& stopwatch();
