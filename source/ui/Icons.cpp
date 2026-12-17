@@ -146,6 +146,35 @@ void drawIcon(Gfx& g, IconId id, float cx, float cy, float size, u32 fg, u32 bg)
         g.tri(X(9.7f), Y(18.7f), X(13.3f), Y(22.3f), X(7), Y(25), fg);
         R(14, 24, 12, 2, fg);
         break;
+
+    case IconId::Mic: {   // capsule on a U-shaped holder, stem and foot
+        g.roundRect(std::round(X(11)), std::round(Y(3)), std::round(10 * u), std::round(17 * u), 5 * u, fg);
+        const float r = 8.5f;
+        float px = 16 + r, py = 14;
+        for (int i = 1; i <= 10; i++) {   // lower half circle around the capsule
+            const float a = kPi * i / 10;
+            const float nx = 16 + cosf(a) * r, ny = 14 + sinf(a) * r;
+            g.line(X(px), Y(py), X(nx), Y(ny), 2.4f * u, fg);
+            px = nx;
+            py = ny;
+        }
+        R(15, 23, 2, 4, fg);
+        R(10, 27, 12, 2, fg);
+        break;
+    }
+
+    case IconId::Play:
+        g.tri(X(10), Y(6.5f), X(10), Y(25.5f), X(25.5f), Y(16), fg);
+        break;
+
+    case IconId::Pause:
+        R(9, 7, 5, 18, fg);
+        R(18, 7, 5, 18, fg);
+        break;
+
+    case IconId::Stop:
+        g.roundRect(std::round(X(8)), std::round(Y(8)), std::round(16 * u), std::round(16 * u), 2 * u, fg);
+        break;
     }
 }
 

@@ -10,6 +10,7 @@ enum class IconId {
     Clock, Timer, Stopwatch, Calculator, Contacts, Notes, Calendar, Todo, Settings,
     Find, Lock, Back,
     Close, Check, Keyboard, Pen,   // text editor toolbar
+    Mic, Play, Pause, Stop,        // Voice Memos (Stop is the transport square)
 };
 
 // Glyph centered on (cx, cy), designed on a 32-unit grid scaled to `size`.

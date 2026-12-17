@@ -6,6 +6,7 @@
 #include "apps/CalendarScene.hpp"
 #include "apps/ClockScene.hpp"
 #include "apps/ContactsScene.hpp"
+#include "apps/MemosScene.hpp"
 #include "apps/NotesScene.hpp"
 #include "apps/SettingsScene.hpp"
 #include "apps/StopwatchScene.hpp"
@@ -46,6 +47,9 @@ const AppInfo kApps[] = {
     {"Settings", "Themes, clock format, and the password lock.",
      IconId::Settings, hex(0xB9C4CF), hex(0x7F8C99), 6,
      {"PIN or pattern lock", "Light / dark themes", "12 / 24-hour clock", nullptr}},
+    {"Voice", "Voice memos recorded with the microphone.",
+     IconId::Mic, hex(0xFF7AB6), hex(0xD63384), 7,
+     {"Up to 10 minutes each", "Waveform and scrubbing", "Encrypted with your data", nullptr}},
 };
 
 } // namespace
@@ -75,6 +79,7 @@ std::unique_ptr<Scene> create(int index)
     case IconId::Notes: return std::make_unique<NotesScene>();
     case IconId::Calendar: return std::make_unique<CalendarScene>();
     case IconId::Settings: return std::make_unique<SettingsScene>();
+    case IconId::Mic: return std::make_unique<MemosScene>();
     default:
         return std::make_unique<PlaceholderScene>(info);
     }

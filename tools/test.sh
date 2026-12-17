@@ -12,3 +12,5 @@ $CXX -Itests/stubs -Isource tests/date_test.cpp source/core/Date.cpp -o "$out/da
 "$out/date_test"
 $CXX -O2 -Isource tests/handwriting_test.cpp source/hw/Handwriting.cpp -o "$out/handwriting_test"
 "$out/handwriting_test"
+$CXX -Isource tests/memo_test.cpp source/apps/MemoFormat.cpp -o "$out/memo_test"
+"$out/memo_test"

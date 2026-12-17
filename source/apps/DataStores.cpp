@@ -5,6 +5,8 @@
 #include <cstdio>
 #include <cstdlib>
 
+#include "apps/MemoStore.hpp"
+#include "core/Crypto.hpp"
 #include "core/Date.hpp"
 #include "core/Json.hpp"
 #include "core/PrivateStore.hpp"
@@ -565,8 +567,10 @@ std::string scribbleFile(int noteId) { return "scribbles/" + std::to_string(note
 
 bool rekey(void (*switchKeys)(void* ctx, const Progress& progress), void* ctx, const Progress& progress)
 {
-    // Progress: reading 0-30%, switching keys 30-70%, writing 70-100%.
-    const Progress reading = progress.part(0.0f, 0.3f), writing = progress.part(0.7f, 1.0f);
+    // Progress: reading 0-30%, switching keys 30-70%, writing 70-100% (the
+    // last quarter of it for voice memo audio, if there is any).
+    const float memoShare = memos::all().empty() ? 0.0f : 0.25f;
+    const Progress reading = progress.part(0.0f, 0.3f), writing = progress.part(0.7f, 1.0f - memoShare);
     int scribbles = 0;
     for (const Note& n : notes::all()) scribbles += n.scribble ? 1 : 0;
     const int files = 4 + scribbles + 1;
@@ -596,7 +600,12 @@ bool rekey(void (*switchKeys)(void* ctx, const Progress& progress), void* ctx, c
         if (r == secure::Read::Ok) blobs.emplace_back("handwriting.json", std::move(data));
         else if (r != secure::Read::Missing) return false;
     }
+    // Voice memo audio is too big to hold: check it now, convert it file by
+    // file (with the old key) once the new key is in place.
+    if (!memos::checkBeforeRekey()) return false;
     reading.set(1.0f);
+    std::vector<uint8_t> oldKey;
+    if (crypto::hasDataKey()) oldKey = crypto::dataKey();
 
     switchKeys(ctx, progress.part(0.3f, 0.7f));
 
@@ -614,6 +623,9 @@ bool rekey(void (*switchKeys)(void* ctx, const Progress& progress), void* ctx, c
         ok = secure::write(blobs[i].first, blobs[i].second) && ok;
         writing.step(5 + (int)i, writes);
     }
+    memos::save();
+    ok = memos::convertAfterRekey(oldKey, progress.part(1.0f - memoShare, 1.0f)) && ok;
+    std::fill(oldKey.begin(), oldKey.end(), 0);
     return ok;
 }
 

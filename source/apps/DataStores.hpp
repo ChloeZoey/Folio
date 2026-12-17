@@ -103,8 +103,10 @@ const char* repeatName(int r);
 namespace datastores {
 // Loads every store and scribble file, runs `switchKeys` (which changes the
 // encryption setting or key), then writes everything back. Fails without
-// writing anything if some file can't be read first. Slow: run it with
-// App::runBusy (switchKeys gets its share of the progress bar).
+// writing anything if some file can't be read first. Voice memo audio is
+// checked first and rewritten afterwards, file by file (see
+// memos::convertAfterRekey). Slow: run it with App::runBusy (switchKeys gets
+// its share of the progress bar).
 bool rekey(void (*switchKeys)(void* ctx, const Progress& progress), void* ctx, const Progress& progress = Progress());
 std::string scribbleFile(int noteId);   // "scribbles/<id>.bin"
 }
