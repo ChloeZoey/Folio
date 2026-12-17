@@ -152,11 +152,12 @@ void ContactsScene::menu(App& app)
             }
             int n = 0;
             char msg[80];
+            bool ok = false;
             if (choice - base == 0) {
-                bool ok = contacts::exportVcf(&n);
+                a.runBusy("Exporting contacts", [&](const Progress& p) { ok = contacts::exportVcf(&n, p); });
                 snprintf(msg, sizeof msg, ok ? "Exported %d contacts" : "Export failed", n);
             } else {
-                bool ok = contacts::importVcf(&n);
+                a.runBusy("Importing contacts", [&](const Progress& p) { ok = contacts::importVcf(&n, p); });
                 snprintf(msg, sizeof msg, ok ? "Imported %d new contacts" : "No contacts.vcf found", n);
                 refresh();
             }

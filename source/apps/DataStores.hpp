@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+#include "core/Busy.hpp"
+
 // ---------------------------------------------------------------- To-Do
 struct Task {
     int id = 0;
@@ -47,8 +49,8 @@ void sort();
 int newId();
 Contact* find(int id);
 // vCard 3.0 interchange with sdmc:/3ds/PocketOS/contacts.vcf
-bool exportVcf(int* count);
-bool importVcf(int* count);           // adds contacts not already present
+bool exportVcf(int* count, const Progress& progress = Progress());
+bool importVcf(int* count, const Progress& progress = Progress());   // adds contacts not already present
 std::string vcfPath();
 }
 
@@ -101,7 +103,8 @@ const char* repeatName(int r);
 namespace datastores {
 // Loads every store and scribble file, runs `switchKeys` (which changes the
 // encryption setting or key), then writes everything back. Fails without
-// writing anything if some file can't be read first.
-bool rekey(void (*switchKeys)(void* ctx), void* ctx);
+// writing anything if some file can't be read first. Slow: run it with
+// App::runBusy (switchKeys gets its share of the progress bar).
+bool rekey(void (*switchKeys)(void* ctx, const Progress& progress), void* ctx, const Progress& progress = Progress());
 std::string scribbleFile(int noteId);   // "scribbles/<id>.bin"
 }

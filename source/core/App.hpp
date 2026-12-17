@@ -9,6 +9,7 @@
 #include <3ds.h>
 #include <citro2d.h>
 
+#include "core/Busy.hpp"
 #include "core/Input.hpp"
 #include "core/Scene.hpp"
 #include "core/SystemStatus.hpp"
@@ -29,6 +30,14 @@ public:
 
     // Brief message at the bottom of the touch screen.
     void toast(const char* message);
+
+    // Runs slow work on a worker thread and returns when it's done. Meanwhile
+    // a popup with `title` (and a progress bar once the work reports any)
+    // animates on both screens; it only appears if the work takes over
+    // ~150 ms. Scenes neither update nor draw until it returns, so the work
+    // may change any data. Call from a scene's update or a callback, not
+    // while drawing. busy::run does the same without an App at hand.
+    void runBusy(const char* title, const busy::Work& work);
 
     // Shows the lock screen (if a lock is set and it isn't already up).
     void lockNow();
@@ -60,6 +69,7 @@ private:
     void drawScene(Scene& scene, bool top);
     void drawLayer(size_t index, bool top);   // scene + whatever it overlays
     void drawDim(float amount);
+    void drawBusy();
 
     C3D_RenderTarget* topLeft_ = nullptr;
     C3D_RenderTarget* topRight_ = nullptr;
@@ -75,6 +85,17 @@ private:
 
     std::string toast_;
     float toastTime_ = 0.0f;
+
+    struct Busy {
+        bool active = false;   // the popup is up (scenes are frozen)
+        const char* title = "";
+        float shown = 0.0f;    // seconds since it appeared
+        float bar = -1.0f;     // shown fraction, easing toward the reported one; < 0: none reported
+    };
+    Busy busy_;
+    bool working_ = false;     // runBusy is running (busy work may call it again)
+    bool rendering_ = false;
+    bool popupOnScreen_ = false;   // the last frame drawn was the busy popup
 
     aptHookCookie aptHook_;
     u64 awayStartMs_ = 0;        // when the console slept / went to HOME

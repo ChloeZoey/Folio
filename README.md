@@ -124,7 +124,8 @@ In handwriting: B undoes the last stroke (or deletes), Y space, START done.
 
 ## Code layout
 
-    source/core/    App (main loop, scene stack, transitions), Input, Clock, Date, Storage,
+    source/core/    App (main loop, scene stack, transitions, the "please wait" popup that
+                    slow work runs behind: see Busy.hpp), Input, Clock, Date, Storage,
                     Settings, Sound, Lock, Crypto, PrivateStore (encrypted files), Backup
     source/ui/      Gfx (drawing + stereo depth), Theme (light/dark), Widgets, Icons,
                     ListView, Wheel, BigClock, TextLayout, input methods (KeyboardIM,

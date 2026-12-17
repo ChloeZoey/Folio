@@ -2,6 +2,8 @@
 
 #include <3ds.h>
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
 
 #include "apps/Services.hpp"
 #include "core/Backlight.hpp"
@@ -26,8 +28,40 @@ constexpr float kToastSeconds = 1.8f;
 constexpr int kMaxDrawObjects = 8192;
 constexpr float kOverlayDim = 0.45f;
 
+constexpr s64 kBusyDelayNs = 150 * 1000000LL;   // quicker work shows no popup
+
 float smoothstep(float t) { return t * t * (3.0f - 2.0f * t); }
+
+struct BusyJob {
+    const busy::Work* work;
+    Progress progress;
+    LightEvent done;
+};
+
+void busyMain(void* p)
+{
+    BusyJob* job = (BusyJob*)p;
+    (*job->work)(job->progress);
+    LightEvent_Signal(&job->done);
 }
+
+busy::Runner g_busyRunner = nullptr;
+void* g_busyCtx = nullptr;
+}
+
+namespace busy {
+void run(const char* title, const Work& work)
+{
+    if (g_busyRunner) g_busyRunner(g_busyCtx, title, work);
+    else work(Progress());
+}
+
+void setRunner(Runner runner, void* ctx)
+{
+    g_busyRunner = runner;
+    g_busyCtx = ctx;
+}
+} // namespace busy
 
 bool App::init()
 {
@@ -52,6 +86,7 @@ bool App::init()
     services::init();
     status_.init();
     gfx_.init();
+    busy::setRunner([](void* app, const char* title, const busy::Work& work) { ((App*)app)->runBusy(title, work); }, this);
     hidSetRepeatParameters(18, 5);   // frames before repeat, frames between repeats
 
     stack_.push_back(std::make_unique<LauncherScene>());
@@ -66,6 +101,7 @@ bool App::init()
 void App::fini()
 {
     aptUnhook(&aptHook_);
+    busy::setRunner(nullptr, nullptr);
     tr_.leaving.reset();
     ops_.clear();
     stack_.clear();   // scenes may save as they close
@@ -122,6 +158,50 @@ void App::toast(const char* message)
 {
     toast_ = message;
     toastTime_ = kToastSeconds;
+}
+
+void App::runBusy(const char* title, const busy::Work& work)
+{
+    // Called by busy work itself (it's already behind the popup), or while
+    // drawing (a frame can't start inside another): just run it.
+    if (working_ || rendering_) { work(Progress()); return; }
+
+    std::atomic<int> permille{-1};
+    BusyJob job{&work, Progress(&permille), {}};
+    LightEvent_Init(&job.done, RESET_STICKY);
+    s32 prio = 0x30;
+    svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
+    // Lower priority than the UI, same core (like the SD writer): it runs
+    // whenever the popup waits for the next frame.
+    Thread thread = threadCreate(busyMain, &job, 64 * 1024, prio + 1, -2, false);
+    if (!thread) { work(job.progress); return; }
+    working_ = true;
+
+    if (LightEvent_WaitTimeout(&job.done, kBusyDelayNs) != 0) {
+        busy_ = Busy{};
+        busy_.active = true;
+        busy_.title = title;
+        if (popupOnScreen_) busy_.shown = 1.0f;   // straight after another one: don't fade in again
+        u64 last = rtc::nowMs();
+        while (!LightEvent_TryWait(&job.done)) {
+            const u64 now = rtc::nowMs();
+            const float dt = std::clamp((float)(now - last) / 1000.0f, 0.0f, 0.1f);
+            last = now;
+            time_ += dt;
+            busy_.shown += dt;
+            const int p = permille.load();
+            if (p >= 0) {
+                const float target = p / 1000.0f;
+                busy_.bar = busy_.bar < 0 ? target : busy_.bar + (target - busy_.bar) * std::min(1.0f, dt * 12.0f);
+            }
+            input_.scan();   // presses made meanwhile are dropped, not replayed afterwards
+            render();
+        }
+        busy_ = Busy{};
+    }
+    threadJoin(thread, U64_MAX);
+    threadFree(thread);
+    working_ = false;
 }
 
 void App::aptCallback(APT_HookType hook, void* param)
@@ -211,9 +291,10 @@ void App::startNextOp()
 
 void App::render()
 {
+    rendering_ = true;
     C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
     gfx_.beginFrame();
-    for (auto& s : stack_) s->drawOffscreen(gfx_);
+    if (!busy_.active) for (auto& s : stack_) s->drawOffscreen(gfx_);
 
     const float slider = osGet3DSliderState();
     gfx_.beginScreen(topLeft_, true, slider, theme::kBgTop1);
@@ -227,6 +308,8 @@ void App::render()
     drawScreen(false);
 
     C3D_FrameEnd(0);
+    popupOnScreen_ = busy_.active;
+    rendering_ = false;
 }
 
 void App::drawScene(Scene& scene, bool top)
@@ -255,6 +338,47 @@ void App::drawDim(float amount)
     gfx_.rect(0, 0, gfx_.width(), gfx_.height(), theme::fade(theme::hex(0x0E1A26, 0xFF), amount));
 }
 
+void App::drawBusy()
+{
+    using namespace theme;
+    const float a = std::min(1.0f, busy_.shown / 0.2f);   // fades in
+    const float w = 264, h = 92;
+    const float x = (gfx_.width() - w) * 0.5f, y = (gfx_.height() - h) * 0.5f;
+    gfx_.setDepth(depth::kPanel);
+    gfx_.roundRect(x, y + 3, w, h, 16, fade(kShadow, a));
+    gfx_.roundRectV(x, y, w, h, 16, fade(ui(hex(0xFFFFFF, 0xF6)), a), fade(ui(hex(0xEEF3F8, 0xF6)), a));
+    gfx_.setDepth(depth::kContent);
+
+    // Spinner: a ring of dots with a bright head going round.
+    constexpr int kDots = 10;
+    const float cx = x + 36, cy = y + h * 0.5f, head = time_ * 1.2f * kDots;
+    for (int i = 0; i < kDots; i++) {
+        const float ang = (float)i / kDots * 2.0f * (float)M_PI - (float)M_PI * 0.5f;
+        float behind = fmodf(head - i, (float)kDots);
+        if (behind < 0) behind += kDots;
+        gfx_.circle(cx + cosf(ang) * 14, cy + sinf(ang) * 14, 2.8f,
+                    fade(kAccentDeep, a * (1.0f - 0.85f * behind / kDots)));
+    }
+
+    const float tx = x + 64, avail = w - 64 - 16;
+    const bool hasBar = busy_.bar >= 0;
+    float scale = 0.55f;
+    const float tw = gfx_.textWidth(busy_.title, scale);
+    if (tw > avail) scale *= avail / tw;
+    const float ty = hasBar ? y + 14 : y + 24;
+    gfx_.text(busy_.title, tx, ty, scale, fade(kInk, a));
+    if (!hasBar) {
+        gfx_.text("Please wait...", tx, ty + 24, 0.45f, fade(kInkSoft, a));
+        return;
+    }
+    char pct[16];
+    snprintf(pct, sizeof pct, "%d%%", (int)(busy_.bar * 100.0f + 0.5f));
+    gfx_.text(pct, tx, ty + 24, 0.45f, fade(kInkSoft, a));
+    const float by = y + h - 24;
+    gfx_.roundRect(tx, by, avail, 8, 4, fade(inkA(0x1C), a));
+    gfx_.roundRect(tx, by, std::max(8.0f, avail * std::min(1.0f, busy_.bar)), 8, 4, fade(kAccentDeep, a));
+}
+
 void App::drawLayer(size_t index, bool top)
 {
     Scene& s = *stack_[index];
@@ -270,6 +394,10 @@ void App::drawScreen(bool top)
     gfx_.setDepth(theme::depth::kBackground);
     drawBackdrop(gfx_, time_);
     gfx_.setDepth(0.0f);
+    if (busy_.active) {   // scenes may be mid-change: only the popup is drawn
+        drawBusy();
+        return;
+    }
 
     if (tr_.active && tr_.overlay) {
         // Overlay slides up from below while the scene underneath dims.
