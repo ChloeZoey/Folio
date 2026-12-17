@@ -19,8 +19,19 @@ void init();
 void fini();
 void play(Sfx s);
 
-// Repeating alarm pattern until stopAlarm().
-void startAlarm();
+// Ringtones (see core/Synth): tone 0 is "Classic". Names for pickers.
+int toneCount();
+const char* toneName(int tone);
+
+// Repeats ringtone `tone` until stopAlarm(). It starts at about 45% volume and
+// swells to full over the first six seconds; call updateAlarm() every frame
+// while ringing to drive that. Rings even with UI sounds turned off.
+void startAlarm(int tone = 0);
+void updateAlarm();
 void stopAlarm();
 bool alarmPlaying();
+
+// Plays one loop of a ringtone (for pickers), cutting off any earlier preview.
+void preview(int tone);
+void stopPreview();
 }

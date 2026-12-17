@@ -20,6 +20,7 @@ struct Alarm {
     bool enabled = true;
     std::string label;
     s64 snoozeUntil = 0;     // console-clock ms; 0 = not snoozed
+    int sound = 0;           // ringtone (sound::toneName); 0 = Classic
 };
 
 struct CountdownTimer {
@@ -61,6 +62,7 @@ struct Ring {
     int id;              // alarm or timer id
     std::string title;
     std::string detail;
+    int tone = 0;        // ringtone to play
 };
 
 namespace services {

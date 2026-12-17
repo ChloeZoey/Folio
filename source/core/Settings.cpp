@@ -20,6 +20,7 @@ void Settings::load()
     theme = (int)json::integer(r, "theme", theme);
     inputMethod = (int)json::integer(r, "inputMethod", inputMethod);
     wordSuggestions = json::boolean(r, "wordSuggestions", wordSuggestions);
+    timerSound = (int)json::integer(r, "timerSound", timerSound);
     homeZoneSet = json::boolean(r, "homeZoneSet", homeZoneSet);
     homeUtcOffset = (int)json::integer(r, "homeUtcOffset", homeUtcOffset);
     homeDst = json::boolean(r, "homeDst", homeDst);
@@ -41,6 +42,7 @@ bool Settings::save() const
     json::set(r, "theme", theme);
     json::set(r, "inputMethod", inputMethod);
     json::set(r, "wordSuggestions", wordSuggestions);
+    json::set(r, "timerSound", timerSound);
     json::set(r, "homeZoneSet", homeZoneSet);
     json::set(r, "homeUtcOffset", homeUtcOffset);
     json::set(r, "homeDst", homeDst);

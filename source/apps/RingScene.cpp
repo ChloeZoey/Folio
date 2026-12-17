@@ -27,7 +27,7 @@ constexpr float kSnoozeX = 20, kSnoozeY = 150, kSnoozeW = 280, kSnoozeH = 52;
 RingScene::RingScene(Ring ring) : ring_(std::move(ring))
 {
     backlight::setBottom(true);
-    sound::startAlarm();
+    sound::startAlarm(ring_.tone);
 }
 
 RingScene::~RingScene()
@@ -54,6 +54,7 @@ void RingScene::update(App& app, const Input& in, float dt)
 {
     t_ += dt;
     if (t_ > kAutoSilenceSec) sound::stopAlarm();
+    else sound::updateAlarm();   // the gentle swell to full volume
 
     const bool canSnooze = ring_.kind == Ring::AlarmRing;
     held_ = in.holdingIn(kStopX, kStopY, kStopW, kStopH) ? 0
