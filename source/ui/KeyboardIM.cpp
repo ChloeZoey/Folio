@@ -3,18 +3,27 @@
 //  - A balloon shows the key under the stylus.
 //  - Shift: tap for one capital, double-tap for caps lock.  "?123" for symbols.
 //  - Holding Del repeats.  L = shift, R = symbols.
+//  - Word suggestions (Settings): a bar above the keys completes the word
+//    being typed, or offers a fix for a typo; tapping one replaces the word
+//    and adds a space. Learns the words you save (shared with handwriting).
 
 #include <3ds.h>
+#include <algorithm>
+#include <cctype>
 #include <cstring>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "core/Input.hpp"
+#include "core/Settings.hpp"
 #include "core/Sound.hpp"
+#include "hw/Handwriting.hpp"
+#include "hw/HandwritingStore.hpp"
 #include "ui/Gfx.hpp"
 #include "ui/InputMethod.hpp"
 #include "ui/Theme.hpp"
+#include "ui/Widgets.hpp"
 
 using namespace theme;
 
@@ -30,7 +39,8 @@ struct KeySpec {
 
 constexpr int kRows = 5;
 constexpr float kTop = 36, kGap = 3;
-constexpr float kRowH = (240 - kTop - 2) / kRows;
+constexpr float kSuggY = 36, kSuggH = 22;   // suggestion bar; keys start below it
+constexpr int kSuggestions = 3;
 constexpr float kUnit = (320 - 6) / 10.0f;
 
 using Row = std::vector<KeySpec>;
@@ -58,16 +68,26 @@ struct Hit { int row = -1, col = -1; };
 
 class KeyboardIM : public InputMethod {
 public:
+    KeyboardIM()
+    {
+        if (settings().wordSuggestions) lex_ = &hwstore::recognizer().lexicon();
+        top_ = lex_ ? kSuggY + kSuggH + 2 : kTop;
+        rowH_ = (240 - top_ - 2) / kRows;
+    }
     void update(const Input& in, float dt, std::vector<TextEvent>& out) override;
     void draw(Gfx& g) override;
     const char* name() const override { return "Keyboard"; }
     void setAutoCapitalize(bool on) override { if (!capsLock_) autoShift_ = on; }
+    void setTextBefore(const std::string& text) override;
+    void finished(const std::string& text, bool saved) override;
 
 private:
     Hit hitAt(int x, int y) const;
     void keyRect(int row, int col, float& x, float& y, float& w, float& h) const;
     void activate(const KeySpec& k, std::vector<TextEvent>& out);
     bool upper() const { return shift_ || capsLock_ || autoShift_; }
+    int suggestionAt(float x) const;
+    void pickSuggestion(int i, std::vector<TextEvent>& out);
 
     int layer_ = 0;
     bool shift_ = false, capsLock_ = false, autoShift_ = false;
@@ -75,7 +95,72 @@ private:
     float time_ = 0;
     Hit pressed_;
     float delHeld_ = 0, delRepeat_ = 0;
+
+    float top_ = kTop, rowH_ = 40;
+    hw::Lexicon* lex_ = nullptr;          // null when suggestions are off
+    std::string before_;                  // text before the cursor
+    std::string partial_;                 // the word being typed (end of before_)
+    std::vector<std::string> sugg_;
+    int suggHeld_ = -1;
+    bool autoSpaced_ = false;             // a suggestion just added a space
 };
+
+std::string matchCase(std::string word, const std::string& typed)
+{
+    bool allUpper = typed.size() >= 2;
+    for (char c : typed) if (!isupper((unsigned char)c) && c != '\'') allUpper = false;
+    if (allUpper) { for (char& c : word) c = (char)toupper((unsigned char)c); }
+    else if (!typed.empty() && isupper((unsigned char)typed[0])) word[0] = (char)toupper((unsigned char)word[0]);
+    return word;
+}
+
+void KeyboardIM::setTextBefore(const std::string& text)
+{
+    before_ = text;
+    sugg_.clear();
+    size_t i = text.size();
+    while (i > 0 && (isalpha((unsigned char)text[i - 1]) || text[i - 1] == '\'')) i--;
+    partial_ = text.substr(i);
+    if (!lex_ || partial_.empty() || (i > 0 && isdigit((unsigned char)text[i - 1]))) return;
+
+    std::string lower = partial_;
+    for (char& c : lower) c = (char)tolower((unsigned char)c);
+    std::vector<std::string> words;
+    // A typo first (when what's typed isn't a word), then completions.
+    if (lower.size() >= 2 && !lex_->contains(lower))
+        for (const std::string& w : lex_->corrections(lower, 2)) words.push_back(w);
+    for (const std::string& w : lex_->complete(lower, kSuggestions)) words.push_back(w);
+    for (const std::string& w : words) {
+        const std::string shown = matchCase(w, partial_);
+        if (shown != partial_ && std::find(sugg_.begin(), sugg_.end(), shown) == sugg_.end()) sugg_.push_back(shown);
+        if ((int)sugg_.size() == kSuggestions) break;
+    }
+}
+
+void KeyboardIM::finished(const std::string& text, bool saved)
+{
+    if (!lex_ || !saved) return;
+    lex_->learnText(text);   // your words (names, jargon) are suggested next time
+    hwstore::markDirty();
+    hwstore::save();
+}
+
+int KeyboardIM::suggestionAt(float x) const
+{
+    const float w = (320 - 8) / (float)kSuggestions;
+    const int i = (int)((x - 4) / w);
+    return i >= 0 && i < (int)sugg_.size() ? i : -1;
+}
+
+void KeyboardIM::pickSuggestion(int i, std::vector<TextEvent>& out)
+{
+    for (size_t k = 0; k < partial_.size(); k++) out.push_back({TextEvent::Backspace, ""});
+    out.push_back({TextEvent::Insert, sugg_[i] + " "});
+    autoSpaced_ = true;
+    shift_ = false;
+    autoShift_ = false;
+    sound::play(Sfx::Tap);
+}
 
 void KeyboardIM::keyRect(int row, int col, float& x, float& y, float& w, float& h) const
 {
@@ -83,16 +168,16 @@ void KeyboardIM::keyRect(int row, int col, float& x, float& y, float& w, float& 
     float units = 0;
     for (int i = 0; i < col; i++) units += r[i].units;
     x = 3 + units * kUnit;
-    y = kTop + row * kRowH;
+    y = top_ + row * rowH_;
     w = r[col].units * kUnit - kGap;
-    h = kRowH - kGap;
+    h = rowH_ - kGap;
 }
 
 Hit KeyboardIM::hitAt(int px, int py) const
 {
     Hit h;
-    if (py < kTop) return h;
-    int row = (int)((py - kTop) / kRowH);
+    if (py < top_) return h;
+    int row = (int)((py - top_) / rowH_);
     if (row < 0 || row >= kRows) return h;
     const Row& r = rowFor(layer_, row);
     for (int c = 0; c < (int)r.size(); c++) {
@@ -109,6 +194,9 @@ Hit KeyboardIM::hitAt(int px, int py) const
 
 void KeyboardIM::activate(const KeySpec& k, std::vector<TextEvent>& out)
 {
+    const bool autoSpaced = autoSpaced_;
+    autoSpaced_ = false;
+    if (k.special == Shift || k.special == Sym) autoSpaced_ = autoSpaced;   // still pending
     switch (k.special) {
     case Shift:
         if (layer_ == 1) break;
@@ -140,6 +228,11 @@ void KeyboardIM::activate(const KeySpec& k, std::vector<TextEvent>& out)
     case None: {
         std::string t = k.label;
         if (layer_ == 0 && upper() && t.size() == 1 && t[0] >= 'a' && t[0] <= 'z') t[0] = (char)(t[0] - 32);
+        // "word " + "." -> "word. " after picking a suggestion
+        if (autoSpaced && t.size() == 1 && strchr(".,!?;:", t[0]) && !before_.empty() && before_.back() == ' ') {
+            out.push_back({TextEvent::Backspace, ""});
+            t += " ";
+        }
         out.push_back({TextEvent::Insert, t});
         shift_ = false;
         autoShift_ = false;
@@ -152,6 +245,15 @@ void KeyboardIM::activate(const KeySpec& k, std::vector<TextEvent>& out)
 void KeyboardIM::update(const Input& in, float dt, std::vector<TextEvent>& out)
 {
     time_ += dt;
+    suggHeld_ = -1;
+    if (lex_) {
+        if (in.touching && in.startedIn(0, kSuggY, 320, kSuggH) && in.touchIn(0, kSuggY, 320, kSuggH))
+            suggHeld_ = suggestionAt(in.x);
+        if (in.tappedIn(0, kSuggY, 320, kSuggH)) {
+            const int i = suggestionAt(in.x);
+            if (i >= 0) pickSuggestion(i, out);
+        }
+    }
     if (in.pressed(KEY_L)) activate({"", 1, Shift}, out);
     if (in.pressed(KEY_R)) activate({"", 1, Sym}, out);
 
@@ -165,7 +267,7 @@ void KeyboardIM::update(const Input& in, float dt, std::vector<TextEvent>& out)
         }
         pressed_ = h;
         // Held Del repeats after a short delay.
-        if (h.row >= 0 && rowFor(layer_, h.row)[h.col].special == Del && in.startedIn(0, kTop, 320, 240)) {
+        if (h.row >= 0 && rowFor(layer_, h.row)[h.col].special == Del && in.startedIn(0, top_, 320, 240)) {
             delHeld_ += dt;
             if (delHeld_ > 0.45f) {
                 delRepeat_ += dt;
@@ -178,7 +280,7 @@ void KeyboardIM::update(const Input& in, float dt, std::vector<TextEvent>& out)
     }
     if (in.touchUp) {
         Hit h = hitAt(in.x, in.y);
-        if (h.row >= 0 && in.startedIn(0, kTop, 320, 240)) {
+        if (h.row >= 0 && in.startedIn(0, top_, 320, 240)) {
             const KeySpec& k = rowFor(layer_, h.row)[h.col];
             if (k.special != Del) activate(k, out);
         }
@@ -213,6 +315,11 @@ void drawEnterIcon(Gfx& g, float cx, float cy, u32 color)
 
 void KeyboardIM::draw(Gfx& g)
 {
+    if (lex_) {
+        const float w = (320 - 8) / (float)kSuggestions;
+        for (int i = 0; i < (int)sugg_.size(); i++)
+            drawChip(g, 4 + i * w, kSuggY, w - 4, kSuggH, sugg_[i].c_str(), false, suggHeld_ == i, kAccentDeep);
+    }
     for (int r = 0; r < kRows; r++) {
         const Row& row = rowFor(layer_, r);
         for (int c = 0; c < (int)row.size(); c++) {

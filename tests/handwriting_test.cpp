@@ -116,6 +116,33 @@ int main()
         printf("  'it' with late dot -> \"%s\"\n", r.text.c_str());
     }
 
+    // --- Keyboard suggestions -------------------------------------------------
+    {
+        auto show = [](const char* label, const std::vector<std::string>& v) {
+            printf("  %-14s", label);
+            for (auto& w : v) printf(" %s", w.c_str());
+            printf("\n");
+        };
+        const auto th = rec.lexicon().complete("th", 3);
+        const auto wo = rec.lexicon().complete("wo", 3);
+        const auto ap = rec.lexicon().complete("appoi", 3);
+        const auto teh = rec.lexicon().corrections("teh", 3);
+        const auto freind = rec.lexicon().corrections("freind", 3);
+        show("th ->", th);
+        show("wo ->", wo);
+        show("appoi ->", ap);
+        show("teh ~>", teh);
+        show("freind ~>", freind);
+        check(th.size() == 3 && th[0] == "the", "'th' completes to 'the' first");
+        check(!ap.empty() && ap[0] == "appointment", "'appoi' completes to 'appointment'");
+        check(std::find(teh.begin(), teh.end(), "the") != teh.end(), "'teh' corrects to 'the'");
+        check(std::find(freind.begin(), freind.end(), "friend") != freind.end(), "'freind' corrects to 'friend'");
+        Lexicon lx;
+        lx.learnText("Zorblax zorblax zorblax");
+        check(!lx.complete("zo", 1).empty() && lx.complete("zo", 1)[0] == "zorblax", "learned words are suggested");
+        check(lx.complete("zorblax", 3).empty(), "a complete word isn't suggested as its own completion");
+    }
+
     // --- Learning a personal letter shape -----------------------------------
     {
         // Someone's personal 'k' happens to look like a triangle with a tail.

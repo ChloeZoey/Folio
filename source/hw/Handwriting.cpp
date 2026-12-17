@@ -75,6 +75,39 @@ std::string lowerStr(std::string s)
     return s;
 }
 
+// Most frequent English words, roughly most frequent first (for ranking
+// keyboard suggestions; also counted as common words).
+const char* const kFrequentWords =
+    "the of and to a in is it you that he was for on are with as i his they be at one have this from or had by "
+    "not word but what some we can out other were all there when up use your how said an each she which do their "
+    "time if will way about many then them write would like so these her long make thing see him two has look "
+    "more day could go come did number sound no most people my over know water than call first who may down side "
+    "been now find any new work part take get place made live where after back little only round man year came "
+    "show every good me give our under name very through just form sentence great think say help low line differ "
+    "turn cause much mean before move right boy old too same tell does set three want air well also play small "
+    "end put home read hand port large spell add even land here must big high such follow act why ask men change "
+    "went light kind off need house picture try us again animal point mother world near build self earth father "
+    "head stand own page should country found answer school grow study still learn plant cover food sun four "
+    "between state keep eye never last let thought city tree cross farm hard start might story saw far sea draw "
+    "left late run don't while press close night real life few north open seem together next white children "
+    "begin got walk example ease paper group always music those both mark often letter until mile river car feet "
+    "care second book carry took science eat room friend began idea fish mountain stop once base hear horse cut "
+    "sure watch color face wood main enough plain girl usual young ready above ever red list though feel talk "
+    "bird soon body dog family direct pose leave song measure door product black short numeral class wind "
+    "question happen complete ship area half rock order fire south problem piece told knew pass since top whole "
+    "king space heard best hour better true during hundred five remember step early hold west ground interest "
+    "reach fast verb sing listen six table travel less morning ten simple several toward war lay against pattern "
+    "slow center love person money serve appear road map rain rule govern pull cold notice voice unit power town "
+    "fine certain fly fall lead dark machine note wait plan figure star box noun field rest correct able pound "
+    "done beauty drive stood contain front teach week final gave green oh quick develop ocean warm free minute "
+    "strong special mind behind clear tail produce fact street inch multiply nothing course stay wheel full "
+    "force blue object decide surface deep moon island foot system busy test record boat common gold possible "
+    "plane age dry wonder laugh thousand ago ran check game shape yes hot miss brought heat snow tire bring "
+    "distant fill east paint language among thanks thank please today tomorrow tonight yesterday hello hi okay "
+    "ok meeting call email text buy milk eggs bread coffee dinner lunch breakfast birthday doctor appointment "
+    "monday tuesday wednesday thursday friday saturday sunday i'm it's can't won't didn't isn't that's i'll "
+    "you're we're they're let's i've";
+
 const char* const kCommonWords =
     "a about above after again against all almost also always am an and another any are around as ask at away "
     "back bad be because been before being best better between big both bring but buy by call came can car "
@@ -103,6 +136,12 @@ Lexicon::Lexicon()
     std::istringstream in(kCommonWords);
     std::string w;
     while (in >> w) common_.insert(w);
+    std::istringstream fin(kFrequentWords);
+    int rank = 0;
+    while (fin >> w) {
+        common_.insert(w);
+        frequent_.emplace(w, rank++);
+    }
 }
 
 int Lexicon::rank(const std::string& w) const
@@ -174,6 +213,80 @@ void Lexicon::load(const std::string& data)
     std::string w;
     int n;
     while (in >> w >> n) learned_[w] = n;
+}
+
+std::vector<std::string> Lexicon::complete(const std::string& prefix, size_t max) const
+{
+    // Score: frequent words by rank, the user's words by how often they used
+    // them, other dictionary words by shortness. Higher is better.
+    std::map<std::string, float> score;
+    auto consider = [&](const std::string& w, float sc) {
+        if (w.size() <= prefix.size()) return;
+        auto it = score.find(w);
+        if (it == score.end() || it->second < sc) score[w] = sc;
+    };
+    auto inRange = [&](const std::string& w) { return w.compare(0, prefix.size(), prefix) == 0; };
+    for (auto it = common_.lower_bound(prefix); it != common_.end() && inRange(*it); ++it) {
+        auto f = frequent_.find(*it);
+        consider(*it, f != frequent_.end() ? 3.0f - f->second / 400.0f : 1.5f);
+    }
+    for (auto it = learned_.lower_bound(prefix); it != learned_.end() && inRange(it->first); ++it) {
+        auto f = frequent_.find(it->first);
+        const float base = f != frequent_.end() ? 3.0f - f->second / 400.0f : 1.5f;
+        consider(it->first, base + std::min(it->second, 8) * 0.4f);
+    }
+    // Dictionary: the shortest few completions (short words are usually the common ones).
+    size_t lo = 0, hi = dictIndex_.size();
+    while (lo < hi) {
+        const size_t mid = (lo + hi) / 2;
+        const char* e = dict_.c_str() + dictIndex_[mid];
+        if (std::string(e, strcspn(e, "\n")) < prefix) lo = mid + 1;   // first entry >= prefix
+        else hi = mid;
+    }
+    std::vector<std::string> dictWords;
+    for (size_t i = lo; i < dictIndex_.size() && dictWords.size() < 600; i++) {
+        const char* e = dict_.c_str() + dictIndex_[i];
+        if (strncmp(e, prefix.c_str(), prefix.size()) != 0) break;
+        dictWords.emplace_back(e, strcspn(e, "\n"));
+    }
+    std::stable_sort(dictWords.begin(), dictWords.end(), [](const std::string& a, const std::string& b) { return a.size() < b.size(); });
+    for (size_t i = 0; i < dictWords.size() && i < max * 2; i++) consider(dictWords[i], 1.0f - 0.05f * (float)dictWords[i].size());
+
+    std::vector<std::pair<std::string, float>> ranked(score.begin(), score.end());
+    std::stable_sort(ranked.begin(), ranked.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+    std::vector<std::string> out;
+    for (size_t i = 0; i < ranked.size() && out.size() < max; i++) out.push_back(ranked[i].first);
+    return out;
+}
+
+std::vector<std::string> Lexicon::corrections(const std::string& w, size_t max) const
+{
+    // Known words one edit away (a missing, extra, swapped or wrong letter).
+    if (w.size() < 2 || w.size() > 20) return {};
+    std::map<std::string, float> found;
+    auto tryWord = [&](const std::string& c) {
+        if (c == w || c.empty() || found.count(c)) return;
+        const int r = rank(c);
+        if (r == 0) return;
+        auto f = frequent_.find(c);
+        auto l = learned_.find(c);
+        found[c] = (f != frequent_.end() ? 3.0f - f->second / 400.0f : r == 2 ? 1.5f : 0.5f) +
+                   (l != learned_.end() ? std::min(l->second, 8) * 0.4f : 0.0f);
+    };
+    const char* const kLetters = "abcdefghijklmnopqrstuvwxyz'";
+    for (size_t i = 0; i <= w.size(); i++) {
+        if (i < w.size()) tryWord(w.substr(0, i) + w.substr(i + 1));                              // deletion
+        if (i + 1 < w.size()) tryWord(w.substr(0, i) + w[i + 1] + w[i] + w.substr(i + 2));        // swap
+        for (const char* c = kLetters; *c; c++) {
+            if (i < w.size()) tryWord(w.substr(0, i) + *c + w.substr(i + 1));                     // substitution
+            tryWord(w.substr(0, i) + *c + w.substr(i));                                           // insertion
+        }
+    }
+    std::vector<std::pair<std::string, float>> ranked(found.begin(), found.end());
+    std::stable_sort(ranked.begin(), ranked.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+    std::vector<std::string> out;
+    for (size_t i = 0; i < ranked.size() && out.size() < max; i++) out.push_back(ranked[i].first);
+    return out;
 }
 
 // =============================================================== Recognizer

@@ -58,6 +58,10 @@ public:
     bool contains(const std::string& lowerWord) const { return rank(lowerWord) > 0; }
     void setDictionary(std::string sortedWords);
     size_t dictionarySize() const { return dictIndex_.size(); }
+    // Keyboard suggestions (all lowercase): words starting with `prefix`, best
+    // first; and known words one typo away from `word`.
+    std::vector<std::string> complete(const std::string& prefix, size_t max) const;
+    std::vector<std::string> corrections(const std::string& word, size_t max) const;
     void learn(const std::string& word);           // any case; stored lowercase
     void learnText(const std::string& text);       // every word in it
     std::string save() const;
@@ -66,6 +70,7 @@ public:
 
 private:
     std::set<std::string> common_;
+    std::map<std::string, int> frequent_;   // word -> frequency rank (0 = most frequent)
     std::map<std::string, int> learned_;
     std::string dict_;
     std::vector<uint32_t> dictIndex_;   // line starts in dict_

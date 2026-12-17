@@ -26,7 +26,7 @@ using namespace theme;
 
 namespace {
 const u32 kAccentSet = hex(0x5E6E86);
-enum Row { Clock24, Sounds, Appearance, Zone, LockRow, LockAfter, BackupRow, AdvancedRow, About, kRows };
+enum Row { Clock24, Sounds, Suggest, Appearance, Zone, LockRow, LockAfter, BackupRow, AdvancedRow, About, kRows };
 const int kLockAfterChoices[] = {0, 1, 5, 15, 60};
 
 const char* lockName()
@@ -151,6 +151,7 @@ void SettingsScene::activate(App& app, int row)
     switch (row) {
     case Clock24: s.use24h = !s.use24h; s.save(); sound::play(Sfx::Toggle); break;
     case Sounds: s.sounds = !s.sounds; s.save(); sound::play(Sfx::Toggle); break;
+    case Suggest: s.wordSuggestions = !s.wordSuggestions; s.save(); sound::play(Sfx::Toggle); break;
     case Appearance: s.theme = (s.theme + 1) % 3; s.save(); sound::play(Sfx::Toggle); break;
     case Zone: sound::play(Sfx::Open); app.push(std::make_unique<ZonePickerScene>(ZonePickerScene::HomeZone)); break;
     case LockRow: lockMenu(app); break;
@@ -184,6 +185,8 @@ void SettingsScene::drawTop(Gfx& g)
     static const Help kHelp[kRows] = {
         {"24-hour clock", "Show times as 18:30 instead of 6:30 PM, everywhere in PocketOS."},
         {"Sounds", "Taps, clicks and chimes. Alarms and timers always ring, even with sounds off."},
+        {"Word suggestions", "A bar above the keyboard that finishes the word you're typing or fixes a typo. "
+                             "It learns the words you save, kept with your other data."},
         {"Appearance", "Light, Dark, or Auto: dark from 8 PM to 7 AM, easier on the eyes at night."},
         {"Your time zone", "The console clock doesn't know its time zone. Set it so the World clock can show other cities correctly."},
         {"Password lock", "Ask for a PIN or pattern when PocketOS starts, when you press Lock (or SELECT on the home screen), and after sleep."},
@@ -223,7 +226,7 @@ void SettingsScene::drawBottom(Gfx& g)
     const Settings& s = settings();
     const int pressed = list_.pressedRow();
     list_.draw(g, [&](Gfx& g, int i, float x, float y, float w, float h, bool sel) {
-        static const char* const kLabels[kRows] = {"24-hour clock", "Sounds", "Appearance", "Your time zone", "Password lock",
+        static const char* const kLabels[kRows] = {"24-hour clock", "Sounds", "Word suggestions", "Appearance", "Your time zone", "Password lock",
                                                    "Lock after sleep", "Backup & restore", "Advanced", "About PocketOS"};
         g.roundRect(x + 2, y + 2, w - 10, h - 4, 9,
                     sel ? ui(hex(0xFFFFFF, 0xF0)) : (i == pressed ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0x90))));
@@ -232,6 +235,7 @@ void SettingsScene::drawBottom(Gfx& g)
         switch (i) {
         case Clock24: drawToggle(g, x + w - 58, y + 6, s.use24h, kAccentSet); break;
         case Sounds: drawToggle(g, x + w - 58, y + 6, s.sounds, kAccentSet); break;
+        case Suggest: drawToggle(g, x + w - 58, y + 6, s.wordSuggestions, kAccentSet); break;
         case Appearance: {
             static const char* const kThemes[] = {"Light", "Dark", "Auto"};
             g.text(kThemes[s.theme % 3], x + w - 18, vy, 0.46f, kInkSoft, Align::Right);

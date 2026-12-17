@@ -85,7 +85,7 @@ app names (`calendar`, `to-do`...) or `editor`, `dialog`, `pin`, `pattern`, `scr
 `find`, `advanced`, `selftest` (crypto checks), `backuptest`, `hand` (handwriting pad).
 Flags: `/demo` (sample data, kept in memory), `/dark`, `/week`, `/agenda`, `/ink`
 (pre-written words on the handwriting pad; also writes the recognition time to
-`hw-timing.txt`), `/hold` (keep the ink unread).
+`hw-timing.txt`), `/hold` (keep the ink unread), `/typing` and `/typo` (editor with a half-typed word).
 
 `tools/test.sh` runs the host unit tests, including the handwriting recognizer against a
 synthetic messy writer. `tools/gen_glyphs.py --sheet out.png` regenerates the built-in
@@ -104,7 +104,9 @@ letter shapes (and a proof sheet); `tools/gen_words.py` regenerates the dictiona
 | SELECT | Lock (on the launcher) |
 | START | Back to the launcher; exits from the launcher |
 
-In the keyboard: B backspace, Y space, L shift, R symbols, START done.
+In the keyboard: B backspace, Y space, L shift, R symbols, START done. The bar above the
+keys suggests how to finish the word you're typing (or fixes a typo); tap one to use it.
+It learns the words you save. Turn it off in Settings → Word suggestions.
 In handwriting: B undoes the last stroke (or deletes), Y space, START done.
 
 ## Code layout

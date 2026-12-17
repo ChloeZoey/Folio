@@ -9,6 +9,7 @@ struct Settings {
     bool sounds = true;
     int theme = 0;                 // 0 = light, 1 = dark, 2 = auto (dark 8 PM - 7 AM)
     int inputMethod = 0;           // text entry: 0 = keyboard, 1 = handwriting
+    bool wordSuggestions = true;   // keyboard suggestion bar (learns your words)
 
     // Time zone of the console clock, for world clocks (minutes from UTC).
     bool homeZoneSet = false;

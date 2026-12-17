@@ -159,6 +159,12 @@ void debugAutoOpen(App& app)
         app.push(std::make_unique<TextEditScene>("New note", "Groceries:\n", TextEditScene::MultiLine, 2000, nullptr));
         return;
     }
+    if (strcmp(base, "editor") == 0 && (debugFlag("/typing") || debugFlag("/typo"))) {   // keyboard suggestions
+        app.push(std::make_unique<TextEditScene>(
+            "New note", debugFlag("/typo") ? "Dinner with my freind" : "Pick up groceries and call the dent",
+            TextEditScene::MultiLine, 2000, nullptr));
+        return;
+    }
     if (strcmp(base, "editor") == 0) {
         app.push(std::make_unique<TextEditScene>(
             "New note", "Shopping list for Saturday. Remember to pick up the dry cleaning before noon,\nand call about the dentist appointment.",
