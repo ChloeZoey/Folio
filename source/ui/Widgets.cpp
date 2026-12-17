@@ -140,11 +140,16 @@ void drawBackdrop(Gfx& g, float timeSec, float alpha)
     g.rectV(0, 0, W, H, fade(c0, alpha), fade(c1, alpha));
 
     // A slowly drifting grid gives the "futuristic" feel without distraction.
+    // Each direction wraps on its own (a shared wrap made the horizontal
+    // lines jump half a cell every few seconds), and lines sit on whole
+    // pixels so they keep a constant brightness as they move.
     const float cell = 24.0f;
-    const float drift = fmodf(timeSec * 4.0f, cell);
+    const float t = fmodf(timeSec, 12.0f);   // one full cycle of both drifts; keeps floats small
+    const float dx = std::floor(fmodf(t * 4.0f, cell));
+    const float dy = std::floor(fmodf(t * 2.0f, cell));
     const u32 grid = fade(kGrid, alpha);
-    for (float x = -cell + drift; x < W; x += cell) g.rect(x, 0, 1, H, grid);
-    for (float y = -cell + drift * 0.5f; y < H; y += cell) g.rect(0, y, W, 1, grid);
+    for (float x = -cell + dx; x < W; x += cell) g.rect(x, 0, 1, H, grid);
+    for (float y = -cell + dy; y < H; y += cell) g.rect(0, y, W, 1, grid);
 
     // Soft light bloom in the upper corner.
     g.circle(W * 0.82f, H * 0.08f, 90, fade(ui(hex(0xFFFFFF, 0x50)), alpha));
