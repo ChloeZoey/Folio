@@ -1,0 +1,71 @@
+#pragma once
+// Calendar: month / week / agenda views on the touch screen; the selected
+// day's schedule on top. Shows events, to-dos due that day and birthdays.
+
+#include <cstdint>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "core/Scene.hpp"
+#include "ui/ListView.hpp"
+
+struct DayItem {
+    enum Kind { EventItem, TaskItem, BirthdayItem } kind;
+    int id;
+    std::string title;
+    std::string sub;
+    uint32_t color;
+    int sortKey;
+    bool done;
+};
+
+uint32_t eventColor(int index);
+constexpr int kEventColorCount = 6;
+
+class CalendarScene : public Scene {
+public:
+    CalendarScene();
+    void update(App& app, const Input& in, float dt) override;
+    void drawTop(Gfx& g) override;
+    void drawBottom(Gfx& g) override;
+    const char* title() const override { return "Calendar"; }
+    void onResume(App& app) override { (void)app; refresh(); }
+
+private:
+    void refresh();
+    void select(int date);
+    void buildAgenda();
+    const std::vector<DayItem>& itemsOn(int date);
+    void openDay(App& app);
+    void openItem(App& app, const DayItem& item);
+    void newEvent(App& app);
+
+    void drawMonth(Gfx& g);
+    void drawWeek(Gfx& g);
+    void drawAgenda(Gfx& g);
+
+    int view_ = 0;              // 0 month, 1 week, 2 agenda
+    int selected_;
+    int cachedToday_ = 0;
+    std::map<int, std::vector<DayItem>> cache_;
+    struct AgendaRow { int date; int index; bool firstOfDay; };
+    std::vector<AgendaRow> agenda_;
+    ListView list_;
+    int held_ = -1;
+};
+
+class EventEditScene : public Scene {
+public:
+    EventEditScene(int eventId, bool isNew);
+    void update(App& app, const Input& in, float dt) override;
+    void drawTop(Gfx& g) override;
+    void drawBottom(Gfx& g) override;
+    const char* title() const override { return isNew_ ? "New Event" : "Edit Event"; }
+
+private:
+    void close(App& app);
+    int id_;
+    bool isNew_;
+    int held_ = -1;
+};

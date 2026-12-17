@@ -73,3 +73,26 @@ int newId();
 Note* find(int id);
 const std::vector<std::string>& categories();   // "Unfiled", "Personal", "Business", "Ideas"
 }
+
+// ---------------------------------------------------------------- Calendar
+struct Event {
+    int id = 0;
+    std::string title;
+    std::string notes;
+    int date = 0;              // packed; first occurrence
+    bool allDay = false;
+    int start = 9 * 60;        // minutes after midnight
+    int end = 10 * 60;
+    int repeat = 0;            // see events::Repeat
+    int color = 3;             // index into the calendar palette
+};
+
+namespace events {
+enum Repeat { None, Daily, Weekly, Monthly, Yearly, kRepeatCount };
+std::vector<Event>& all();
+void save();
+int newId();
+Event* find(int id);
+bool occursOn(const Event& e, int packedDate);
+const char* repeatName(int r);
+}

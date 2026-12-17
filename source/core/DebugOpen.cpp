@@ -52,6 +52,21 @@ void seedDemoData()
         contacts::all()[0].notes = "First programmer. Ask about the Bernoulli numbers.";
         contacts::sort();
     }
+    if (events::all().empty()) {
+        const struct { const char* t; int day; bool allDay; int start, end, repeat, color; } evs[] = {
+            {"Team standup", 0, false, 9 * 60 + 30, 9 * 60 + 45, events::Weekly, 3},
+            {"Lunch with Sam", 0, false, 12 * 60 + 30, 13 * 60 + 30, events::None, 2},
+            {"Yoga", 1, false, 18 * 60, 19 * 60, events::Weekly, 4},
+            {"Dentist", 2, false, 10 * 60, 11 * 60, events::None, 0},
+            {"Holiday party", 5, false, 19 * 60, 23 * 60, events::None, 1},
+            {"Winter break", 9, true, 0, 0, events::None, 5},
+        };
+        for (auto& x : evs) {
+            Event e; e.id = events::newId(); e.title = x.t; e.date = date::addDays(today, x.day);
+            e.allDay = x.allDay; e.start = x.start; e.end = x.end; e.repeat = x.repeat; e.color = x.color;
+            events::all().push_back(e);
+        }
+    }
     if (notes::all().empty()) {
         const long long now = (long long)rtc::nowMs();
         const struct { const char* b; int cat; bool pin; long long ago; } ns[] = {
@@ -99,7 +114,13 @@ bool debugDemo()
     const std::string name = POCKETOS_AUTOOPEN;
     return name.find("/demo") != std::string::npos;
 }
+
+bool debugFlag(const char* flag)
+{
+    return std::string(POCKETOS_AUTOOPEN).find(flag) != std::string::npos;
+}
 #else
+bool debugFlag(const char*) { return false; }
 void debugAutoOpen(App&) {}
 bool debugDemo() { return false; }
 #endif

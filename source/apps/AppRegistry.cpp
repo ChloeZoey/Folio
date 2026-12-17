@@ -3,6 +3,7 @@
 #include <strings.h>
 
 #include "apps/CalculatorScene.hpp"
+#include "apps/CalendarScene.hpp"
 #include "apps/ClockScene.hpp"
 #include "apps/ContactsScene.hpp"
 #include "apps/NotesScene.hpp"
@@ -71,6 +72,7 @@ std::unique_ptr<Scene> create(int index)
     case IconId::Todo: return std::make_unique<TodoScene>();
     case IconId::Contacts: return std::make_unique<ContactsScene>();
     case IconId::Notes: return std::make_unique<NotesScene>();
+    case IconId::Calendar: return std::make_unique<CalendarScene>();
     default:
         return std::make_unique<PlaceholderScene>(info);
     }

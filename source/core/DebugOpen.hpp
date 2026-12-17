@@ -8,3 +8,6 @@ void debugAutoOpen(App& app);
 // True when the debug build was asked for "<scene>/demo": scenes may then
 // fill themselves with sample data for screenshots.
 bool debugDemo();
+
+// True when the debug AUTOOPEN string contains `flag` (e.g. "/week").
+bool debugFlag(const char* flag);

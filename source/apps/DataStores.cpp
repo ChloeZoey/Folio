@@ -435,3 +435,87 @@ const std::vector<std::string>& categories()
 }
 
 } // namespace notes
+
+// ================================================================= events
+namespace {
+std::vector<Event> g_events;
+bool g_eventsLoaded = false;
+
+void loadEvents()
+{
+    g_eventsLoaded = true;
+    json::Ref root = json::load(storage::path("events.json"));
+    if (!root || !json_is_array(root.get())) return;
+    size_t i;
+    json_t* v;
+    json_array_foreach(root.get(), i, v) {
+        Event e;
+        e.id = (int)json::integer(v, "id");
+        e.title = json::str(v, "title");
+        e.notes = json::str(v, "notes");
+        e.date = (int)json::integer(v, "date");
+        e.allDay = json::boolean(v, "allDay");
+        e.start = (int)json::integer(v, "start", 9 * 60);
+        e.end = (int)json::integer(v, "end", 10 * 60);
+        e.repeat = (int)json::integer(v, "repeat");
+        e.color = (int)json::integer(v, "color", 3);
+        g_events.push_back(e);
+    }
+}
+} // namespace
+
+namespace events {
+
+std::vector<Event>& all()
+{
+    if (!g_eventsLoaded) loadEvents();
+    return g_events;
+}
+
+void save()
+{
+    json::Ref root(json_array());
+    for (const Event& e : all()) {
+        json_t* o = json_object();
+        json::set(o, "id", e.id);
+        json::set(o, "title", e.title);
+        json::set(o, "notes", e.notes);
+        json::set(o, "date", e.date);
+        json::set(o, "allDay", e.allDay);
+        json::set(o, "start", e.start);
+        json::set(o, "end", e.end);
+        json::set(o, "repeat", e.repeat);
+        json::set(o, "color", e.color);
+        json_array_append_new(root.get(), o);
+    }
+    json::save(storage::path("events.json"), root.get());
+}
+
+int newId() { return nextId(all()); }
+
+Event* find(int id)
+{
+    for (Event& e : all()) if (e.id == id) return &e;
+    return nullptr;
+}
+
+bool occursOn(const Event& e, int d)
+{
+    if (!e.date || d < e.date) return false;
+    const date::Ymd a = date::unpack(e.date), b = date::unpack(d);
+    switch (e.repeat) {
+    case Daily: return true;
+    case Weekly: return date::diffDays(e.date, d) % 7 == 0;
+    case Monthly: return a.d == b.d;                    // skips months that are too short
+    case Yearly: return a.m == b.m && a.d == b.d;       // Feb 29 only in leap years
+    default: return d == e.date;
+    }
+}
+
+const char* repeatName(int r)
+{
+    static const char* const k[] = {"Never", "Daily", "Weekly", "Monthly", "Yearly"};
+    return (r >= 0 && r < kRepeatCount) ? k[r] : k[0];
+}
+
+} // namespace events
