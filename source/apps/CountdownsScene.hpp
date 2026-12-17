@@ -22,6 +22,7 @@ public:
     void drawBottom(Gfx& g) override;
     const char* title() const override { return "Countdowns"; }
     void onResume(App& app) override { (void)app; refresh(); }
+    void startNew(App& app) { newCountdown(app); }   // launcher quick action
 
 private:
     void refresh();                    // re-sorts, keeping the selection

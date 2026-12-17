@@ -32,6 +32,7 @@ public:
     bool usesFocus() const override { return true; }
 
     enum Mode { Surface, Edge, Angle, kModes };
+    void showMode(int mode) { setMode(mode); }   // launcher quick action
 
 private:
     void load();

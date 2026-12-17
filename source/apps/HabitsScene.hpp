@@ -21,6 +21,7 @@ public:
     void drawBottom(Gfx& g) override;
     const char* title() const override { return "Habits"; }
     void onResume(App& app) override { (void)app; list_.setCount(count()); }
+    void startNew(App& app) { newHabit(app); }   // launcher quick action
 
 private:
     static int count();
