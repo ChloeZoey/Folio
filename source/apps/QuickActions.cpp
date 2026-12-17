@@ -9,6 +9,7 @@
 #include "apps/ContactsScene.hpp"
 #include "apps/CountdownsScene.hpp"
 #include "apps/DataStores.hpp"
+#include "apps/ExpensesScene.hpp"
 #include "apps/HabitsScene.hpp"
 #include "apps/LevelScene.hpp"
 #include "apps/MemosScene.hpp"
@@ -141,6 +142,10 @@ std::vector<Action> actionsFor(int appIndex)
         if (lock::enabled()) a.push_back({Id::LockNow, "Lock now", false});
         a.push_back({Id::Advanced, "Advanced", false});
         break;
+    case IconId::Expenses:
+        a.push_back({Id::NewExpense, "Add expense", true});
+        a.push_back({Id::ExpensesThisMonth, "This month", false});
+        break;
     default: break;
     }
     return a;
@@ -200,6 +205,8 @@ void run(App& app, Id id)
         openApp<SettingsScene>(app);
         app.push(std::make_unique<AdvancedScene>());
         break;
+    case Id::NewExpense: openApp<ExpensesScene>(app)->startNew(app); break;
+    case Id::ExpensesThisMonth: openApp<ExpensesScene>(app)->showThisMonth(); break;
     }
 }
 

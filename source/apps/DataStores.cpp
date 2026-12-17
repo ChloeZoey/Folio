@@ -727,6 +727,12 @@ bool rekey(void (*switchKeys)(void* ctx, const Progress& progress), void* ctx, c
         if (r == secure::Read::Ok) blobs.emplace_back("handwriting.json", std::move(data));
         else if (r != secure::Read::Missing) return false;
     }
+    {   // the Expenses app's file (see apps/ExpenseStore)
+        std::string data;
+        secure::Read r = secure::read("expenses.json", data);
+        if (r == secure::Read::Ok) blobs.emplace_back("expenses.json", std::move(data));
+        else if (r != secure::Read::Missing) return false;
+    }
     // Voice memo audio is too big to hold: check it now, convert it file by
     // file (with the old key) once the new key is in place.
     if (!memos::checkBeforeRekey()) return false;

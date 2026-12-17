@@ -1,0 +1,184 @@
+#include "apps/ExpenseStore.hpp"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+
+#include "core/Date.hpp"
+#include "core/Json.hpp"
+#include "core/PrivateStore.hpp"
+#include "core/Storage.hpp"
+
+namespace expenses {
+
+namespace {
+
+const char* const kFile = "expenses.json";
+const char* const kDefaults[kExpenseCategories] = {"Food", "Transport", "Shopping", "Bills", "Fun", "Health", "Other"};
+
+struct Data {
+    bool loaded = false;
+    bool blocked = false;   // the file exists but couldn't be read: refuse to save over it
+    bool demo = false;      // sample data for screenshots: never saved
+    std::vector<Expense> entries;
+    std::string currency = "$";
+    long long budget = 0;
+    std::string names[kExpenseCategories];
+};
+Data g;
+
+void load()
+{
+    g.loaded = true;
+    std::string text;
+    const secure::Read r = secure::read(kFile, text);
+    g.blocked = r == secure::Read::Locked || r == secure::Read::Corrupt;
+    if (r != secure::Read::Ok) return;
+    json_error_t err;
+    json::Ref root(json_loadb(text.data(), text.size(), 0, &err));
+    if (!root || !json_is_object(root.get())) {
+        g.blocked = true;
+        return;
+    }
+    json_t* o = root.get();
+    g.currency = json::str(o, "currency", "$");
+    if (g.currency.empty()) g.currency = "$";
+    g.budget = std::max(0LL, json::integer(o, "budget"));
+    size_t i;
+    json_t* v;
+    json_array_foreach(json_object_get(o, "categories"), i, v) {
+        if (i < (size_t)kExpenseCategories && json_is_string(v)) g.names[i] = json_string_value(v);
+    }
+    json_array_foreach(json_object_get(o, "entries"), i, v) {
+        Expense e;
+        e.id = (int)json::integer(v, "id");
+        e.date = (int)json::integer(v, "date");
+        e.cents = json::integer(v, "cents");
+        e.category = std::clamp((int)json::integer(v, "cat"), 0, kExpenseCategories - 1);
+        e.income = json::boolean(v, "income");
+        e.note = json::str(v, "note");
+        if (e.date && e.cents > 0) g.entries.push_back(std::move(e));
+    }
+}
+
+} // namespace
+
+std::vector<Expense>& all()
+{
+    if (!g.loaded) load();
+    return g.entries;
+}
+
+bool save()
+{
+    all();
+    if (g.blocked || g.demo) return false;
+    json::Ref root(json_object());
+    json::set(root.get(), "currency", g.currency);
+    json::set(root.get(), "budget", g.budget);
+    json_t* cats = json_array();
+    for (const std::string& n : g.names) json_array_append_new(cats, json_string(n.c_str()));
+    json_object_set_new(root.get(), "categories", cats);
+    json_t* arr = json_array();
+    for (const Expense& e : g.entries) {
+        json_t* o = json_object();
+        json::set(o, "id", e.id);
+        json::set(o, "date", e.date);
+        json::set(o, "cents", e.cents);
+        json::set(o, "cat", e.category);
+        json::set(o, "income", e.income);
+        json::set(o, "note", e.note);
+        json_array_append_new(arr, o);
+    }
+    json_object_set_new(root.get(), "entries", arr);
+    char* text = json_dumps(root.get(), JSON_INDENT(1) | JSON_PRESERVE_ORDER);
+    if (!text) return false;
+    const bool ok = secure::write(kFile, text);
+    free(text);
+    return ok;
+}
+
+int newId()
+{
+    int id = 1;
+    for (const Expense& e : all()) id = std::max(id, e.id + 1);
+    return id;
+}
+
+Expense* find(int id)
+{
+    for (Expense& e : all()) if (e.id == id) return &e;
+    return nullptr;
+}
+
+void remove(int id)
+{
+    auto& v = all();
+    v.erase(std::remove_if(v.begin(), v.end(), [id](const Expense& e) { return e.id == id; }), v.end());
+}
+
+std::string& currency() { all(); return g.currency; }
+long long& budget() { all(); return g.budget; }
+
+const char* defaultCategoryName(int c) { return kDefaults[std::clamp(c, 0, kExpenseCategories - 1)]; }
+
+std::string categoryName(int c)
+{
+    all();
+    c = std::clamp(c, 0, kExpenseCategories - 1);
+    return g.names[c].empty() ? kDefaults[c] : g.names[c];
+}
+
+void setCategoryName(int c, const std::string& name)
+{
+    all();
+    if (c < 0 || c >= kExpenseCategories) return;
+    g.names[c] = name == kDefaults[c] ? "" : name;
+}
+
+std::vector<std::string> categoryNames()
+{
+    std::vector<std::string> v;
+    for (int c = 0; c < kExpenseCategories; c++) v.push_back(categoryName(c));
+    return v;
+}
+
+bool exportCsv(int year, int month, std::string& file, int* count)
+{
+    char name[48];
+    snprintf(name, sizeof name, "exports/expenses-%04d-%02d.csv", year, month);
+    file = name;
+    if (count) *count = money::totalsFor(all(), year, month).entries;
+    storage::makeDir(storage::path("exports"));
+    return storage::writeTextAtomic(storage::path(file), money::toCsv(all(), year, month, categoryNames()));
+}
+
+void seedDemo(int today)
+{
+    if (!all().empty()) return;
+    g.demo = true;
+    g.budget = 120000;
+    const struct { int daysAgo; long long cents; int cat; bool income; const char* note; } k[] = {
+        {0, 1250, 0, false, "Lunch with Sam"}, {0, 450, 0, false, "Coffee"}, {0, 275, 1, false, "Bus"},
+        {1, 6499, 2, false, "Winter boots (sale)"}, {1, 1890, 4, false, "Movie night"},
+        {2, 8420, 0, false, "Groceries"}, {3, 250000, 0, true, "Paycheck"}, {3, 4500, 1, false, "Gas"},
+        {4, 12000, 3, false, "Phone + internet"}, {5, 2350, 5, false, "Pharmacy"},
+        {6, 3999, 4, false, "Concert tickets"}, {8, 6300, 0, false, "Groceries"}, {9, 1500, 6, false, "Gift wrap"},
+        {12, 95000, 3, false, "Rent share"},
+        {35, 78000, 3, false, ""}, {38, 21000, 0, false, ""}, {40, 9000, 2, false, ""},
+        {66, 70000, 3, false, ""}, {70, 30000, 0, false, ""}, {96, 82000, 3, false, ""}, {100, 41000, 4, false, ""},
+        {128, 69000, 3, false, ""}, {130, 25000, 0, false, ""}, {160, 72000, 3, false, ""}, {161, 9000, 5, false, ""},
+    };
+    for (const auto& x : k) {
+        Expense e;
+        e.id = newId();
+        e.date = date::addDays(today, -x.daysAgo);
+        e.cents = x.cents;
+        e.category = x.cat;
+        e.income = x.income;
+        e.note = x.note;
+        g.entries.push_back(e);
+    }
+}
+
+} // namespace expenses
