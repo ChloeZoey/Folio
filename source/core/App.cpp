@@ -210,6 +210,7 @@ void App::aptCallback(APT_HookType hook, void* param)
     if (hook == APTHOOK_ONSUSPEND || hook == APTHOOK_ONSLEEP || hook == APTHOOK_ONEXIT) {
         // The console may be switched off from here: get saves onto the card.
         storage::flush();
+        backlight::suspend();   // HOME and other apps get the user's brightness
         if (!app->awayStartMs_) app->awayStartMs_ = rtc::nowMs();
     } else if (hook == APTHOOK_ONRESTORE || hook == APTHOOK_ONWAKEUP) {
         app->backFromAway_ = true;
@@ -226,6 +227,9 @@ void App::lockNow()
 void App::update(float dt)
 {
     time_ += dt;
+    // Lowest brightness while nightstand is on top (an alarm over it, or
+    // leaving it, brings the user's brightness back).
+    backlight::setDim(!stack_.empty() && stack_.back()->dimsScreens());
     {
         int want = settings().theme;
         if (want == 2) {

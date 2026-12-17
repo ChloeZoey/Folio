@@ -10,6 +10,7 @@
 #include "apps/SettingsScene.hpp"
 #include "apps/InkRecorderScene.hpp"
 #include "apps/FindScene.hpp"
+#include "apps/NightstandScene.hpp"
 #include "apps/ScribbleScene.hpp"
 #include "scenes/LockScene.hpp"
 #include "core/Crypto.hpp"
@@ -183,6 +184,10 @@ void debugAutoOpen(App& app)
     base[sizeof base - 1] = 0;
     if (char* slash = strchr(base, '/')) *slash = 0;
 
+    if (strcmp(base, "nightstand") == 0) {
+        app.push(std::make_unique<NightstandScene>());
+        return;
+    }
     if (strcmp(base, "advanced") == 0) { app.push(std::make_unique<AdvancedScene>()); return; }
     if (strcmp(base, "samples") == 0) { app.push(std::make_unique<InkRecorderScene>()); return; }
     if (strcmp(base, "hand") == 0) {   // handwriting pad; "/ink" seeds writing, "/hold" keeps it unread
@@ -245,6 +250,10 @@ void debugAutoOpen(App& app)
         auto sc = std::make_unique<ScribbleScene>(-1, true);   // id -1: never saved
         sc->debugSeed();
         app.push(std::move(sc));
+        return;
+    }
+    if (strcmp(base, "nightstand") == 0) {
+        app.push(std::make_unique<NightstandScene>());
         return;
     }
     if (strcmp(base, "advanced") == 0) {

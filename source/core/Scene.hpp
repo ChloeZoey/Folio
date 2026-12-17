@@ -37,6 +37,9 @@ public:
     // it (see ui/Focus.hpp). For scenes that don't use the D-pad themselves.
     virtual bool usesFocus() const { return false; }
 
+    // Screens at their lowest brightness while this scene is on top (nightstand).
+    virtual bool dimsScreens() const { return false; }
+
     // Called every frame before the screens are drawn, for scenes that paint
     // into their own render targets (e.g. the scribble canvas).
     virtual void drawOffscreen(Gfx& g) { (void)g; }

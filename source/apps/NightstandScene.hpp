@@ -11,6 +11,7 @@ public:
     ~NightstandScene() override;
 
     void update(App& app, const Input& in, float dt) override;
+    bool dimsScreens() const override { return true; }
     void drawTop(Gfx& g) override;
     void drawBottom(Gfx& g) override;
     bool handlesStart() const override { return true; }
