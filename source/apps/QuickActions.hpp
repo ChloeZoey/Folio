@@ -25,6 +25,7 @@ enum class Id {
     Appearance, LockNow, Advanced,                 // Settings
     WriteJournal,                                  // Journal
     NewList, RecentList,                           // Lists
+    NewExpense, ExpensesThisMonth,                 // Expenses
 };
 
 struct Action {

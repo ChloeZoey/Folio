@@ -15,6 +15,7 @@ enum class IconId {
     Mic, Play, Pause, Stop,        // Voice Memos (Stop is the transport square)
     Journal,
     Lists,                         // a clipboard checklist
+    Expenses,
 };
 
 // Glyph centered on (cx, cy), designed on a 32-unit grid scaled to `size`.

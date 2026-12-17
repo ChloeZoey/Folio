@@ -8,6 +8,7 @@
 #include "apps/ContactsScene.hpp"
 #include "apps/LevelScene.hpp"
 #include "apps/CountdownsScene.hpp"
+#include "apps/ExpensesScene.hpp"
 #include "apps/HabitsScene.hpp"
 #include "apps/JournalScene.hpp"
 #include "apps/ListsScene.hpp"
@@ -70,6 +71,9 @@ const AppInfo kApps[] = {
     {"Lists", "Checklists for groceries, packing and shopping.",
      IconId::Lists, hex(0x86A8E0), hex(0x3E5F9E), 7,
      {"Several named lists", "Check off, sinks to Done", "Quantities and reordering", "Uncheck all to reuse"}},
+    {"Expenses", "Track spending against a monthly budget, by category.",
+     IconId::Expenses, hex(0xE48FA0), hex(0xA03A55), 7,
+     {"Quick add with a keypad", "Monthly budget, left per day", "Categories and 6-month chart", "CSV export"}},
 };
 
 } // namespace
@@ -105,6 +109,7 @@ std::unique_ptr<Scene> create(int index)
     case IconId::Mic: return std::make_unique<MemosScene>();
     case IconId::Journal: return std::make_unique<JournalScene>();
     case IconId::Lists: return std::make_unique<ListsScene>();
+    case IconId::Expenses: return std::make_unique<ExpensesScene>();
     default:
         return std::make_unique<PlaceholderScene>(info);
     }

@@ -9,6 +9,7 @@
 #include "apps/ContactsScene.hpp"
 #include "apps/CountdownsScene.hpp"
 #include "apps/DataStores.hpp"
+#include "apps/ExpensesScene.hpp"
 #include "apps/HabitsScene.hpp"
 #include "apps/JournalScene.hpp"
 #include "apps/LevelScene.hpp"
@@ -149,6 +150,10 @@ std::vector<Action> actionsFor(int appIndex)
         a.push_back({Id::NewList, "New list", true});
         if (const CheckList* l = lists::mostRecent()) a.push_back({Id::RecentList, "Open " + (l->name.empty() ? std::string("last list") : l->name), false});
         break;
+    case IconId::Expenses:
+        a.push_back({Id::NewExpense, "Add expense", true});
+        a.push_back({Id::ExpensesThisMonth, "This month", false});
+        break;
     default: break;
     }
     return a;
@@ -211,6 +216,8 @@ void run(App& app, Id id)
         break;
     case Id::NewList: openApp<ListsScene>(app)->newList(app); break;
     case Id::RecentList: openApp<ListsScene>(app)->openRecent(app); break;
+    case Id::NewExpense: openApp<ExpensesScene>(app)->startNew(app); break;
+    case Id::ExpensesThisMonth: openApp<ExpensesScene>(app)->showThisMonth(); break;
     }
 }
 

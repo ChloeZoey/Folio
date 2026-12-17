@@ -227,6 +227,13 @@ void drawIcon(Gfx& g, IconId id, float cx, float cy, float size, u32 fg, u32 bg)
             R(15, y, i == 1 ? 6 : 8, 2, bg);
         }
         break;
+    case IconId::Expenses:   // a wallet with a coin going in
+        g.circle(X(17), Y(7.5f), 5.5f * u, fg);
+        R(16, 4.5f, 2, 6, bg);   // the coin's mark
+        g.roundRect(std::round(X(3)), std::round(Y(14)), std::round(24 * u), std::round(15 * u), 3 * u, fg);
+        g.roundRect(std::round(X(19)), std::round(Y(18)), std::round(11 * u), std::round(7 * u), 2 * u, fg);   // clasp tab
+        g.circle(X(24), Y(21.5f), 1.7f * u, bg);
+        break;
     }
 }
 

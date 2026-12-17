@@ -28,3 +28,5 @@ $CXX -Itests/stubs -Isource tests/journal_test.cpp source/apps/JournalMath.cpp s
 "$out/journal_test"
 $CXX -Isource tests/lists_test.cpp source/apps/ListMath.cpp -o "$out/lists_test"
 "$out/lists_test"
+$CXX -Itests/stubs -Isource tests/expense_test.cpp source/apps/ExpenseMath.cpp source/core/Date.cpp -o "$out/expense_test"
+"$out/expense_test"
