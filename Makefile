@@ -166,7 +166,11 @@ ifneq ($(ROMFS),)
 	export _3DSXFLAGS += --romfs=$(CURDIR)/$(ROMFS)
 endif
 
-.PHONY: all clean
+.PHONY: all clean cia
+
+# Installable .cia (optional). Needs makerom and bannertool on the PATH; they
+# are not part of devkitPro. Unique ID is in the homebrew range (0xF0000-0xFFFFF).
+APP_UNIQUE_ID	:=	0xF7C3A
 
 #---------------------------------------------------------------------------------
 all: $(BUILD) $(GFXBUILD) $(DEPSDIR) $(ROMFS_T3XFILES) $(T3XHFILES)
@@ -188,7 +192,18 @@ endif
 #---------------------------------------------------------------------------------
 clean:
 	@echo clean ...
-	@rm -fr $(BUILD) $(TARGET).3dsx $(OUTPUT).smdh $(TARGET).elf $(GFXBUILD)
+	@rm -fr $(BUILD) $(TARGET).3dsx $(OUTPUT).smdh $(TARGET).elf $(TARGET).cia $(GFXBUILD)
+
+#---------------------------------------------------------------------------------
+cia: all
+	@command -v makerom >/dev/null && command -v bannertool >/dev/null || { \
+		echo "make cia needs makerom (github.com/3DSGuy/Project_CTR) and bannertool on the PATH"; exit 1; }
+	@bannertool makebanner -i meta/banner.png -a meta/banner.wav -o $(BUILD)/banner.bnr
+	@bannertool makesmdh -s "$(APP_TITLE)" -l "$(APP_DESCRIPTION)" -p "$(APP_AUTHOR)" -i icon.png -o $(BUILD)/icon.icn
+	@makerom -f cia -o $(TARGET).cia -target t -exefslogo -elf $(TARGET).elf -rsf meta/cia.rsf \
+		-icon $(BUILD)/icon.icn -banner $(BUILD)/banner.bnr \
+		-DAPP_ROMFS=$(ROMFS) -DAPP_UNIQUE_ID=$(APP_UNIQUE_ID)
+	@echo built ... $(TARGET).cia
 
 #---------------------------------------------------------------------------------
 $(GFXBUILD)/%.t3x	$(BUILD)/%.h	:	%.t3s
