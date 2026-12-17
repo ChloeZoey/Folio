@@ -55,6 +55,8 @@ private:
     float dialAngle_ = 0;        // needle, drawn (radians clockwise from 12)
     float dialPush_ = 0;         // 0..1, eased: how far the knob is pushed out
     float dialSwitch_ = 0;       // 1 just after the unit changed, decays
+    int dialKept_ = -1;          // the value before the latest change (undone if it was the spring-back)
+    float dialChangedAt_ = -1;   // when the value last changed
     float lastTick_ = -1;
 
     float resetArm_ = 0;     // Focus tab: seconds left to confirm Reset

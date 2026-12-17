@@ -31,7 +31,7 @@ const AppInfo kApps[] = {
      {"Several timers at once", "Quick presets", "Pomodoro focus cycles", "Progress ring"}},
     {"Stopwatch", "Precise timing with laps, best and worst highlighted.",
      IconId::Stopwatch, hex(0x63D98F), hex(0x23A257), 2,
-     {"1/100 s readout", "Lap list with best/worst", "Big touch buttons + L/R", nullptr}},
+     {"1/100 s readout", "Lap list with best/worst", "Big touch buttons +  ", nullptr}},
     {"Calculator", "A printing-tape calculator with a scientific mode.",
      IconId::Calculator, hex(0x7E8DA3), hex(0x46536A), 2,
      {"Proper order of operations", "Scrollable tape history", "Scientific functions", nullptr}},

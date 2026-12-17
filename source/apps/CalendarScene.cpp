@@ -581,7 +581,7 @@ void EventEditScene::drawTop(Gfx& g)
     g.text(rep.c_str(), 38, 120, 0.5f, kInkSoft);
     g.textWrapped(e->notes.empty() ? "Press  to add notes" : e->notes.c_str(), 38, 146, 0.45f,
                   e->notes.empty() ? fade(kInkSoft, 0.7f) : kInk, 330);
-    g.text(" Done   L color   R repeat   D-pad time", 200, 206, 0.4f, kInkSoft, Align::Center);
+    g.text(" Done    Color    Repeat    Time", 200, 206, 0.4f, kInkSoft, Align::Center);
 }
 
 void EventEditScene::drawBottom(Gfx& g)

@@ -105,5 +105,5 @@ void NightstandScene::drawTop(Gfx& g)
 void NightstandScene::drawBottom(Gfx& g)
 {
     g.rect(0, 0, Gfx::kBottomW, Gfx::kH, hex(0x05080C));
-    g.text("Hold A, B, X or Y to exit", 160, 110, 0.5f, hex(0xFF7A45, 0x60), Align::Center);
+    g.text("Hold    or  to exit", 160, 110, 0.5f, hex(0xFF7A45, 0x60), Align::Center);
 }

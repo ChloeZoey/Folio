@@ -376,7 +376,7 @@ void InkRecorderScene::drawTop(Gfx& g)
                       "Everyone gets their own file in the hw-samples folder of the PocketOS "
                       "folder on the SD card (not encrypted) and picks up where they stopped.",
                       36, 76, 0.45f, kInkSoft, 330);
-        g.textWrapped("D-pad and A, or tap, to choose. X adds a writer, L/R turn the page, B leaves.",
+        g.textWrapped(" and , or tap, to choose.  adds a writer,   turn the page,  leaves.",
                       36, 180, 0.42f, kInkSoft, 330);
         return;
     }
@@ -384,7 +384,7 @@ void InkRecorderScene::drawTop(Gfx& g)
         snprintf(buf, sizeof buf, "New writer: %s", display(pending_).c_str());
         g.text(buf, 200, 44, 0.6f, kInk, Align::Center);
         g.textWrapped("Which hand do you write with? It's saved with the samples so left- and "
-                      "right-handed writing can be compared. L = left, R = right, B = back.",
+                      "right-handed writing can be compared.  Left,  Right,  Back.",
                       36, 84, 0.45f, kInkSoft, 330);
         return;
     }
@@ -392,7 +392,7 @@ void InkRecorderScene::drawTop(Gfx& g)
     g.text("Write this:", 200, 40, 0.5f, kInkSoft, Align::Center);
     g.text(prompt(), 200, 60, 1.1f, kInk, Align::Center);
     g.textWrapped("Write it the way you normally would, any size, on one line. "
-                  "A saves, Y undoes a stroke, X skips, B stops (you'll resume here next time).",
+                  " saves,  undoes a stroke,  skips,  stops (you'll resume here next time).",
                   36, 108, 0.42f, kInkSoft, 330);
 
     // Progress through the session.

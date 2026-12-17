@@ -561,11 +561,11 @@ void LevelScene::drawBottom(Gfx& g)
     if (calibrating_) status = "Calibrating: keep it still…";
     else if (msg_) { status = msg_; statusColor = msgError_ ? kDanger : kInk; }
     else if (!ready_) status = "Waiting for the motion sensor…";
-    else if (hold_) { status = "Reading held (Y to release)"; statusColor = kHoldColor; }
+    else if (hold_) { status = "Reading held ( to release)"; statusColor = kHoldColor; }
     else if (!flatEnough()) status = mode_ == Surface ? "Lay the console flat, screens up" : "Stand the console on an edge";
     else if (std::fabs(rawG_ - 1.0f) > 0.08f) status = "Hold it still…";
     else if (on) { status = mode_ == Angle ? "Right on a mark" : "Level"; statusColor = kGood; }
-    else if (mode_ == Angle && !hasZero_) status = "A: set zero to measure between two surfaces";
+    else if (mode_ == Angle && !hasZero_) status = " Set zero to measure between two surfaces";
     if (status) g.text(status, 160, 130, 0.48f, statusColor, Align::Center);
     if (calibrating_) {
         const float w = 200, f = std::min(1.0f, calTime_ / kCalSeconds);

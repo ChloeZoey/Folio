@@ -209,7 +209,7 @@ void SettingsScene::drawTop(Gfx& g)
     static const Help kHelp[kRows] = {
         {"24-hour clock", "Show times as 18:30 instead of 6:30 PM, everywhere in PocketOS."},
         {"Sounds", "Taps, clicks and chimes. Alarms and timers always ring, even with sounds off."},
-        {"Timer sound", "What a finished timer plays. Tap or press A to hear the next one. "
+        {"Timer sound", "What a finished timer plays. Tap or press  to hear the next one. "
                         "Rings start a little softer and swell to full volume within a few seconds. "
                         "Each alarm has its own sound: pick it when you edit the alarm."},
         {"Word suggestions", "A bar above the keyboard that finishes the word you're typing or fixes a typo. "

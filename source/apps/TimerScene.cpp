@@ -105,6 +105,11 @@ void drawRing(Gfx& g, float cx, float cy, float r, float thick, float progress, 
 // each axis; it engages past kDialEngage and lets go below kDialRelease.
 constexpr float kTwoPi = 6.2831853f;
 constexpr float kDialEngage = 48, kDialRelease = 32;
+// The value only follows the pad while it's pushed well out: on release it
+// springs back through the middle, which mustn't pick a new number.
+constexpr float kDialSet = 90;
+// A change in the last moments before letting go is the spring-back too: undo it.
+constexpr float kDialSettle = 0.09f;
 constexpr float kDialX = 124, kDialY = 130, kDialR = 98, kDialLabelR = 72;
 const char* const kUnitNames[3] = {"hours", "minutes", "seconds"};
 const char* const kUnitLetters[3] = {"h", "m", "s"};
@@ -221,7 +226,7 @@ void TimerScene::update(App& app, const Input& input, float dt)
         if (in.pressed(KEY_SELECT) || in.tappedIn(kStickX, kStickY, kStickW, kStickH)) {
             stick_.toggle();
             sound::play(Sfx::Toggle);
-            app.toast(stick_.on() ? "Circle Pad typing: point at a digit, press A" : "Circle Pad typing off");
+            app.toast(stick_.on() ? " typing: point at a digit, press " : " typing off");
         }
     } else if (stick_.on()) {
         stick_.setOn(false);
@@ -321,7 +326,7 @@ void TimerScene::updateFocus(App& app, const Input& in, float dt)
         } else {
             resetArm_ = kResetConfirmSec;
             sound::play(Sfx::Tap);
-            if (in.pressed(KEY_Y)) app.toast("Press Y again to reset");
+            if (in.pressed(KEY_Y)) app.toast("Press  again to reset");
         }
     } else if (in.tappedIn(kFAutoX, kFAutoY, kFAutoW, kFAutoH)) {
         cfg.autoStart = !cfg.autoStart;
@@ -375,7 +380,7 @@ void TimerScene::updateNew(App& app, const Input& in)
             return;
         }
     }
-    if (in.pressed(KEY_Y) && !dialEngaged_) {   // pick the dial's unit by hand
+    if (in.pressed(KEY_Y)) {   // next unit: hours -> minutes -> seconds
         dialUnit_ = (dialUnit_ + 1) % 3;
         dialSwitch_ = 1;
         sound::play(Sfx::Toggle);
@@ -403,26 +408,37 @@ void TimerScene::updateDial(float dt)
     if (dialWaitCenter_ && mag < kDialRelease) dialWaitCenter_ = false;
     const bool pushed = !dialWaitCenter_ && mag >= (dialEngaged_ ? kDialRelease : kDialEngage);
     if (pushed) {
-        float a = atan2f((float)cp.dx, (float)cp.dy);   // clockwise from up; dy is positive up
-        if (a < 0) a += kTwoPi;
-        int u[3];
-        entryUnits(u);
-        const int steps = dialSteps(dialUnit_);
-        const int v = dialPick(a, steps, u[dialUnit_] < steps ? u[dialUnit_] : -1);
-        if (v != u[dialUnit_] || !dialEngaged_) {
-            u[dialUnit_] = v;
-            setEntryUnits(u);
-            if (t_ - lastTick_ > 0.03f) {   // a tick per step, but not a buzz on fast sweeps
-                sound::play(Sfx::Tap);
-                lastTick_ = t_;
+        if (!dialEngaged_) { dialKept_ = -1; dialChangedAt_ = -1; }
+        if (mag >= kDialSet) {
+            float a = atan2f((float)cp.dx, (float)cp.dy);   // clockwise from up; dy is positive up
+            if (a < 0) a += kTwoPi;
+            int u[3];
+            entryUnits(u);
+            const int steps = dialSteps(dialUnit_);
+            const int v = dialPick(a, steps, u[dialUnit_] < steps ? u[dialUnit_] : -1);
+            if (v != u[dialUnit_]) {
+                // Remember what it was, in case this turns out to be the spring-back.
+                if (t_ - dialChangedAt_ > kDialSettle) dialKept_ = u[dialUnit_];
+                dialChangedAt_ = t_;
+                u[dialUnit_] = v;
+                setEntryUnits(u);
+                if (t_ - lastTick_ > 0.03f) {   // a tick per step, but not a buzz on fast sweeps
+                    sound::play(Sfx::Tap);
+                    lastTick_ = t_;
+                }
             }
         }
         dialEngaged_ = true;
     } else if (dialEngaged_) {
+        // Let go: keep the value (Y moves to the next unit), unless it only
+        // just changed, which was the pad springing back.
         dialEngaged_ = false;
-        dialUnit_ = (dialUnit_ + 1) % 3;
-        dialSwitch_ = 1;
-        sound::play(Sfx::Toggle);
+        if (dialKept_ >= 0 && t_ - dialChangedAt_ <= kDialSettle) {
+            int u[3];
+            entryUnits(u);
+            u[dialUnit_] = dialKept_;
+            setEntryUnits(u);
+        }
     }
 
     // The needle eases the shorter way round to the value.
@@ -503,12 +519,7 @@ void TimerScene::drawDial(Gfx& g)
     int u[3];
     entryUnits(u);
 
-    if (stick_.on()) {   // Circle Pad typing: the number pad instead of the dial
-        g.setDepth(depth::kPanel);
-        g.circle(kDialX, kDialY, kDialR, kPanel);
-        g.setDepth(depth::kContent);
-        stick_.draw(g, kDialX, kDialY, 44, kAccentTimer);
-    } else {
+    {
     // Face and tick marks
     g.setDepth(depth::kPanel);
     g.circle(kDialX, kDialY, kDialR, kPanel);
@@ -581,14 +592,16 @@ void TimerScene::drawDial(Gfx& g)
         g.text(kUnitLetters[k], bx + boxW * 0.5f, by + 35, 0.38f, active ? kAccentTimer : kInkSoft, Align::Center);
     }
     g.text(digits_.empty() ? "Enter a time" : "Ready: press Start", pcx, 122, 0.45f, kInkSoft, Align::Center);
+    // Button prompts (system-font button symbols).
     if (stick_.on()) {
-        g.text("Point at a digit, A types", pcx, 144, 0.4f, kInkSoft, Align::Center);
-        g.text("X 0   L 00   Y delete", pcx, 160, 0.4f, kInkSoft, Align::Center);
-        g.text("R start   B dial", pcx, 176, 0.4f, kInkSoft, Align::Center);
+        g.text("Typing with \uE077", pcx, 140, 0.42f, kAccentTimer, Align::Center);
+        g.text("Point at a digit, \uE000 types", pcx, 156, 0.4f, kInkSoft, Align::Center);
+        g.text("\uE002 0   \uE004 00   \uE003 Delete", pcx, 172, 0.4f, kInkSoft, Align::Center);
+        g.text("\uE005 Start   \uE001 Dial", pcx, 188, 0.4f, kInkSoft, Align::Center);
     } else {
-        g.text("Circle Pad: point to set", pcx, 144, 0.4f, kInkSoft, Align::Center);
-        g.text("Let go: next unit   Y: unit", pcx, 160, 0.4f, kInkSoft, Align::Center);
-        g.text("SELECT: type with the stick", pcx, 176, 0.4f, kInkSoft, Align::Center);
+        g.text("\uE077 Point to set", pcx, 144, 0.4f, kInkSoft, Align::Center);
+        g.text("\uE003 Next unit   \uE000 Start", pcx, 160, 0.4f, kInkSoft, Align::Center);
+        g.text("SELECT: type with \uE077", pcx, 176, 0.4f, kInkSoft, Align::Center);
     }
     const int running = (int)services::timers().size();
     if (running > 0) {
@@ -795,7 +808,7 @@ void TimerScene::drawFocusTop(Gfx& g)
     g.text("Auto-start", 346, 134, 0.42f, kInkSoft, Align::Center);
     g.text(cfg.autoStart ? "On" : "Off", 346, 152, 0.5f, kInk, Align::Center);
 
-    g.text(" Start/Pause    Skip    Reset   L/R Tabs", cx, 220, 0.4f, kInkSoft, Align::Center);
+    g.text(" Start/Pause    Skip    Reset    Tabs", cx, 220, 0.4f, kInkSoft, Align::Center);
 }
 
 void TimerScene::drawFocus(Gfx& g)

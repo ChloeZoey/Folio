@@ -38,8 +38,10 @@ int Navigator::step(int from, int dx, int dy) const
         if (along <= 2) continue;
         // Overlap on the other axis counts as aligned.
         float side;
-        if (dx) side = std::max(0.0f, std::max(b.y - (a.y + a.h), a.y - (b.y + b.h)));
-        else side = std::max(0.0f, std::max(b.x - (a.x + a.w), a.x - (b.x + b.w)));
+        // plus how far its center is off our line, so a staggered key row
+        // (the keyboard's) doesn't beat the next key along the same row.
+        if (dx) side = std::max(0.0f, std::max(b.y - (a.y + a.h), a.y - (b.y + b.h))) + 0.6f * std::fabs(by - ay);
+        else side = std::max(0.0f, std::max(b.x - (a.x + a.w), a.x - (b.x + b.w))) + 0.6f * std::fabs(bx - ax);
         const float d = along + 2.5f * side;
         if (d < bd) { bd = d; best = (int)i; }
     }
@@ -69,7 +71,17 @@ Input Navigator::filter(const Input& in, bool enabled, u32 dirs)
     if (!enabled || rects_.empty()) { visible_ = false; return in; }
     if (in.touchDown) { visible_ = false; return in; }
     Input out = in;
-    const u32 moved = in.repeat & dirs;
+    u32 moved = in.repeat & dirs;
+    // A Circle Pad pushed a little off straight sets both axes' bits: keep
+    // only the axis it's pushed furthest along, so "right" never becomes
+    // "down" (which this code would otherwise check first).
+    constexpr u32 kH = KEY_LEFT | KEY_RIGHT, kV = KEY_UP | KEY_DOWN;
+    if ((in.held & dirs & kH) && (in.held & dirs & kV) && (dirs & (KEY_CPAD_LEFT | KEY_CPAD_RIGHT | KEY_CPAD_UP | KEY_CPAD_DOWN))) {
+        circlePosition c;
+        hidCircleRead(&c);
+        if (std::abs(c.dx) >= std::abs(c.dy)) moved &= ~kV;
+        else moved &= ~kH;
+    }
     if (moved) {
         if (!visible_ || index_ < 0) {
             visible_ = true;

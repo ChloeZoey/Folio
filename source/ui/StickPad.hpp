@@ -6,7 +6,6 @@
 
 #include <3ds/types.h>
 
-class Gfx;
 struct Input;
 
 class StickPad {
@@ -23,14 +22,10 @@ public:
     // the stick is typing (so lists and dials don't also move).
     static void mask(Input& in);
 
-    // A 3 x 3 pad with the pointed digit lit, centered on (cx, cy).
-    void draw(Gfx& g, float cx, float cy, float cell, u32 accent) const;
-
     // Digit for a stick position (dy positive up); `current` gives hysteresis.
     static int digitAt(int dx, int dy, int current);
 
 private:
     bool on_ = false;
     int digit_ = 5;
-    float flash_ = 0.0f;   // brief glow when the digit changes
 };

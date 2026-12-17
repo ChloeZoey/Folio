@@ -319,7 +319,7 @@ void CalculatorScene::update(App& app, const Input& input, float dt)
     if (input.pressed(KEY_SELECT) || input.tappedIn(kStickX, kChipY, kStickW, kChipH)) {
         stick_.toggle();
         sound::play(Sfx::Toggle);
-        app.toast(stick_.on() ? "Circle Pad typing: point at a digit, press A" : "Circle Pad typing off");
+        app.toast(stick_.on() ? " typing: point at a digit, press " : " typing off");
     }
     Input in = input;
     if (stick_.on()) {
@@ -349,7 +349,7 @@ void CalculatorScene::update(App& app, const Input& input, float dt)
     tapeList_.update(in, dt, ListView::kDpad, false);
     if (!stick_.on()) tapeList_.scrollBy(TopScroll::stickSpeed() * dt);
     // The stick's number pad sits at the tape's left: keep the tape beside it.
-    if (stick_.on()) tapeList_.setBounds(134, 26, 242, 122);
+    if (stick_.on()) tapeList_.setBounds(200, 26, 176, 122);
     else tapeList_.setBounds(24, 26, 352, 122);
 
     held_ = -1;
@@ -412,12 +412,16 @@ void CalculatorScene::drawTop(Gfx& g)
     g.setDepth(depth::kContent);
     g.text(degrees_ ? "DEG" : "RAD", 26, 164, 0.4f, kAccentCalc);
     if (second_) g.text("2nd", 60, 164, 0.4f, kOpColor);
-    if (stick_.on()) {
-        g.text("STICK  A type  X 0  L .  D-pad + - × ÷  R =  B off", 374, 164, 0.4f, kAccentDeep, Align::Right);
+    if (stick_.on()) {   // button prompts beside the tape (system-font button symbols)
         g.setDepth(depth::kPanel);
-        drawPanel(g, 22, 36, 104, 104);
+        drawPanel(g, 22, 32, 172, 112);
         g.setDepth(depth::kContent);
-        stick_.draw(g, 74, 88, 28, kAccentDeep);
+        const float x = 34;
+        g.text("Typing with \uE077", x, 38, 0.45f, kAccentDeep);
+        g.text("Point at a digit, \uE000 types", x, 60, 0.42f, kInk);
+        g.text("\uE002 0    \uE004 .    \uE003 Delete", x, 80, 0.42f, kInk);
+        g.text("\uE079 +   \uE07A -   \uE07B \u00D7   \uE07C \u00F7", x, 100, 0.42f, kInk);
+        g.text("\uE005 =    \uE001 Done", x, 120, 0.42f, kInk);
     }
 
     std::string expr = expression();

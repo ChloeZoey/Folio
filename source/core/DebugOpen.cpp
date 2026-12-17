@@ -1,6 +1,7 @@
 #include "core/DebugOpen.hpp"
 
 #ifdef POCKETOS_AUTOOPEN
+#include <cstdio>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -24,7 +25,39 @@
 #include "scenes/DialogScene.hpp"
 #include "scenes/TextEditScene.hpp"
 
+#include "ui/Gfx.hpp"
+#include "ui/Theme.hpp"
+
 namespace {
+// Every private-use character of the system font, to see which button
+// symbols exist (debug only: AUTOOPEN=glyphs).
+class GlyphsScene : public Scene {
+public:
+    GlyphsScene(int base) : base_(base) {}
+    void update(App&, const Input&, float) override {}
+    const char* title() const override { return "Glyphs"; }
+    bool showsStatusBar() const override { return false; }
+    void drawTop(Gfx& g) override { grid(g, base_, 400); }
+    void drawBottom(Gfx& g) override { grid(g, base_ + 0x40, 320); }
+private:
+    void grid(Gfx& g, int from, float w)
+    {
+        g.rect(0, 0, w, 240, theme::hex(0xFFFFFF));
+        const int cols = w > 350 ? 10 : 8;
+        for (int i = 0; i < 0x40; i++) {
+            const int cp = from + i;
+            char s[8];
+            s[0] = (char)(0xE0 | (cp >> 12)); s[1] = (char)(0x80 | ((cp >> 6) & 0x3F)); s[2] = (char)(0x80 | (cp & 0x3F)); s[3] = 0;
+            char lab[8];
+            snprintf(lab, sizeof lab, "%02X", cp & 0xFF);
+            const float x = 4 + (i % cols) * (w / cols), y = 4 + (i / cols) * 34;
+            g.text(lab, x, y + 18, 0.35f, theme::hex(0x888888));
+            g.text(s, x + 2, y, 0.7f, theme::hex(0x000000));
+        }
+    }
+    int base_;
+};
+
 // In-memory sample data for screenshots (only saved if the scene edits it).
 void seedDemoData()
 {
@@ -184,6 +217,14 @@ void debugAutoOpen(App& app)
     base[sizeof base - 1] = 0;
     if (char* slash = strchr(base, '/')) *slash = 0;
 
+    if (strcmp(base, "glyphs") == 0) {
+        app.push(std::make_unique<GlyphsScene>(0xE000));
+        return;
+    }
+    if (strcmp(base, "glyphs2") == 0) {
+        app.push(std::make_unique<GlyphsScene>(0xE070));
+        return;
+    }
     if (strcmp(base, "nightstand") == 0) {
         app.push(std::make_unique<NightstandScene>());
         return;
@@ -250,6 +291,14 @@ void debugAutoOpen(App& app)
         auto sc = std::make_unique<ScribbleScene>(-1, true);   // id -1: never saved
         sc->debugSeed();
         app.push(std::move(sc));
+        return;
+    }
+    if (strcmp(base, "glyphs") == 0) {
+        app.push(std::make_unique<GlyphsScene>(0xE000));
+        return;
+    }
+    if (strcmp(base, "glyphs2") == 0) {
+        app.push(std::make_unique<GlyphsScene>(0xE070));
         return;
     }
     if (strcmp(base, "nightstand") == 0) {
