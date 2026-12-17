@@ -16,6 +16,7 @@ enum class Id {
     NewAlarm, Nightstand, WorldClocks,             // Clock
     NewTimer, FiveMinutes, Focus, Timers,          // Timer
     StopwatchStartStop, Lap, StopwatchReset,       // Stopwatch
+    CalcTip, CalcUnits,                            // Calculator
     NewContact,                                    // Contacts
     NewNote, NewScribble,                          // Notes
     NewEvent, Agenda,                              // Calendar

@@ -11,6 +11,7 @@
 #include "core/Json.hpp"
 #include "core/Sound.hpp"
 #include "core/Storage.hpp"
+#include "scenes/ActionSheetScene.hpp"
 #include "ui/Focus.hpp"
 #include "ui/Gfx.hpp"
 #include "ui/Theme.hpp"
@@ -34,6 +35,9 @@ constexpr float kChipY = 6, kChipH = 26;
 constexpr float kSecondX = 44, kSecondW = 64;
 constexpr float kAngleX = 114, kAngleW = 64;
 constexpr float kStickX = 184, kStickW = 72;   // Circle Pad typing on/off (SELECT)
+constexpr float kModesX = 262, kModesW = 54;   // Standard: the list of modes
+constexpr float kModeX = 44, kModeW = 134;     // other modes: their name, opens the list
+constexpr float kResetX = 262, kResetW = 54;   // other modes: fields back to their defaults
 
 // The key that types `digit` (0-9), or "." for -1.
 int keyFor(int digit);
@@ -166,6 +170,11 @@ std::string toExpression(const std::string& formatted)
 
 } // namespace
 
+bool drawCalcKeySymbol(Gfx& g, const char* label, float cx, float cy, u32 color)
+{
+    return drawOpSymbol(g, label, cx, cy, color);
+}
+
 CalculatorScene::CalculatorScene()
 {
     tapeList_.setBounds(24, 26, 352, 122);
@@ -173,6 +182,8 @@ CalculatorScene::CalculatorScene()
     tapeList_.setDpadOnly(true);   // the D-pad is the keypad highlight; the Circle Pad scrolls the tape
     load();
     if (debugFlag("/stick")) stick_.setOn(true);   // screenshots
+    for (int m = 1; m < CalcModesView::kModes; m++)   // "/tip", "/units"...
+        if (debugFlag((std::string("/") + CalcModesView::key(m)).c_str())) modes_.setMode(m);
     if (debugDemo()) {
         for (const char* t : {"2", "×", "(", "3", "+", "4", ")", "-", "sqrt(", "9", ")"}) tokens_.push_back(t);
         evaluateNow();
@@ -202,6 +213,7 @@ void CalculatorScene::applyLoaded(const std::string& text)
     json::Ref root(json_loadb(text.data(), text.size(), 0, &err));
     if (!root) return;
     const bool untouched = tape_.empty() && tokens_.empty();
+    modes_.load(json_object_get(root.get(), "modes"), untouched);
     if (untouched) {
         degrees_ = json::boolean(root.get(), "degrees", true);
         ans_ = json::real(root.get(), "ans", 0);
@@ -232,6 +244,7 @@ void CalculatorScene::save() const
         json_array_append_new(arr, o);
     }
     json_object_set_new(root.get(), "tape", arr);
+    json_object_set_new(root.get(), "modes", modes_.save());
     json::save(storage::path(kFile), root.get());
 }
 
@@ -321,6 +334,10 @@ void CalculatorScene::update(App& app, const Input& input, float dt)
         sound::play(Sfx::Toggle);
         app.toast(stick_.on() ? " typing: point at a digit, press " : " typing off");
     }
+    if (modes_.mode() != CalcModesView::Standard) {
+        updateMode(app, input);
+        return;
+    }
     Input in = input;
     if (stick_.on()) {
         const int digit = stick_.update();
@@ -369,6 +386,11 @@ void CalculatorScene::update(App& app, const Input& input, float dt)
         sound::play(Sfx::Toggle);
     }
     const bool angleTap = in.tappedIn(kAngleX, kChipY, kAngleW, kChipH);
+    modeHeld_ = in.holdingIn(kModesX, kChipY, kModesW, kChipH);
+    if (in.tappedIn(kModesX, kChipY, kModesW, kChipH)) {
+        chooseMode(app);
+        return;
+    }
 
     if (in.pressed(KEY_A)) evaluateNow();
     if (in.pressed(KEY_R) || angleTap) {
@@ -387,8 +409,66 @@ void CalculatorScene::update(App& app, const Input& input, float dt)
     }
 }
 
+void CalculatorScene::chooseMode(App& app)
+{
+    std::vector<std::string> names;
+    for (int m = 0; m < CalcModesView::kModes; m++) names.push_back(CalcModesView::name(m));
+    sound::play(Sfx::Open);
+    app.push(std::make_unique<ActionSheetScene>("Calculator", names, modes_.mode(), [this](App&, int pick) {
+        if (pick >= 0) modes_.setMode(pick);
+    }));
+}
+
+void CalculatorScene::stepMode(App& app, int step)
+{
+    modes_.setMode((modes_.mode() + step + CalcModesView::kModes) % CalcModesView::kModes);
+    sound::play(Sfx::Toggle);
+    app.toast(CalcModesView::name(modes_.mode()));
+}
+
+// Tip, discount, percent, units, dates and loans. The Circle Pad typing works
+// as in Standard (SELECT, handled before this); B turns it off.
+void CalculatorScene::updateMode(App& app, const Input& input)
+{
+    Input in = input;
+    if (stick_.on()) {
+        const int digit = stick_.update();
+        StickPad::mask(in);
+        const u32 used = modes_.stickKeys(in, digit) | KEY_B;
+        if (in.pressed(KEY_B)) {
+            stick_.setOn(false);
+            sound::play(Sfx::Toggle);
+        }
+        in.down &= ~used;
+        in.held &= ~used;
+        in.repeat &= ~used;
+    }
+    const bool backTap = back_.update(in);
+    modeHeld_ = in.holdingIn(kModeX, kChipY, kModeW, kChipH);
+    resetHeld_ = in.holdingIn(kResetX, kChipY, kResetW, kChipH);
+    if (in.tappedIn(kModeX, kChipY, kModeW, kChipH)) {
+        chooseMode(app);
+        return;
+    }
+    if (in.tappedIn(kResetX, kChipY, kResetW, kChipH)) {
+        modes_.reset();
+        sound::play(Sfx::Close);
+    }
+    if (in.pressed(KEY_L)) { stepMode(app, -1); return; }
+    if (in.pressed(KEY_R)) { stepMode(app, 1); return; }
+    modes_.update(app, in);
+    if (in.pressed(KEY_B) || backTap) {
+        sound::play(Sfx::Close);
+        app.pop();
+    }
+}
+
 void CalculatorScene::drawTop(Gfx& g)
 {
+    if (modes_.mode() != CalcModesView::Standard) {
+        modes_.drawTop(g, stick_.on());
+        return;
+    }
     // Tape
     g.setDepth(depth::kPanel);
     drawPanel(g, 14, 24, 372, 128);
@@ -461,9 +541,19 @@ void CalculatorScene::drawTop(Gfx& g)
 void CalculatorScene::drawBottom(Gfx& g)
 {
     back_.draw(g);
+    if (modes_.mode() != CalcModesView::Standard) {
+        drawChip(g, kModeX, kChipY, kModeW, kChipH, CalcModesView::name(modes_.mode()), false, modeHeld_, kAccentCalc);
+        const float tx = kModeX + kModeW - 14, ty = kChipY + kChipH * 0.5f;   // "opens a list"
+        g.tri(tx - 4, ty - 2, tx + 4, ty - 2, tx, ty + 3, kInkSoft);
+        drawChip(g, kStickX, kChipY, kStickW, kChipH, "Stick", stick_.on(), stickHeld_, kAccentDeep);
+        drawChip(g, kResetX, kChipY, kResetW, kChipH, "Reset", false, resetHeld_, kAccentCalc);
+        modes_.drawBottom(g, stick_);
+        return;
+    }
     drawChip(g, kSecondX, kChipY, kSecondW, kChipH, "2nd", second_, secondHeld_, kOpColor);
     drawChip(g, kAngleX, kChipY, kAngleW, kChipH, degrees_ ? "DEG" : "RAD", false, angleHeld_, kAccentCalc);
     drawChip(g, kStickX, kChipY, kStickW, kChipH, "Stick", stick_.on(), stickHeld_, kAccentDeep);
+    drawChip(g, kModesX, kChipY, kModesW, kChipH, "Modes", false, modeHeld_, kAccentCalc);
     for (int i = 0; i < kRows * kCols; i++) {
         const Key& k = kKeys[i];
         float x, y;
