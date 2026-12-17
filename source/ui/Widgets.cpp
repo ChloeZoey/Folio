@@ -240,12 +240,31 @@ void drawHints(Gfx& g, const char* hints)
     g.text(hints, g.width() - 8, g.height() - g.lineHeight(scale) - 3, scale, kInkSoft, Align::Right);
 }
 
+namespace {
+// Keys with no system-font symbol (START, SELECT) are spelled out on a small key cap.
+bool isWordKey(const char* button) { return button[0] && (unsigned char)button[0] < 0x80; }
+}
+
+float promptWidth(Gfx& g, const char* button, const char* label, float scale)
+{
+    const float bw = isWordKey(button) ? g.textWidth(button, scale * 0.72f) + 8 : g.textWidth(button, scale * 1.3f);
+    return bw + 4 + g.textWidth(label, scale);
+}
+
 float drawPrompt(Gfx& g, float x, float y, const char* button, const char* label, u32 color, float scale)
 {
-    const float bs = scale * 1.3f;
-    const float bw = g.textWidth(button, bs);
-    // Center the bigger symbol on the label's line.
-    g.text(button, x, std::round(y - (g.lineHeight(bs) - g.lineHeight(scale)) * 0.5f), bs, color);
+    float bw;
+    if (isWordKey(button)) {
+        const float ks = scale * 0.72f, h = g.lineHeight(scale);
+        bw = g.textWidth(button, ks) + 8;
+        g.roundRect(x, y + 1, bw, h - 2, 4, fade(color, 0.18f));
+        g.text(button, x + 4, y + (h - g.lineHeight(ks)) * 0.5f, ks, color);
+    } else {
+        const float bs = scale * 1.3f;
+        bw = g.textWidth(button, bs);
+        // Center the bigger symbol on the label's line.
+        g.text(button, x, std::round(y - (g.lineHeight(bs) - g.lineHeight(scale)) * 0.5f), bs, color);
+    }
     g.text(label, x + bw + 4, y, scale, color);
     return bw + 4 + g.textWidth(label, scale);
 }

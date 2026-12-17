@@ -656,11 +656,7 @@ void TimerScene::drawDial(Gfx& g)
         drawPrompt(g, c1, 144, "\uE077", "Set", kInkSoft);
         drawPrompt(g, c2, 144, "\uE003", "Next unit", kInkSoft);
         drawPrompt(g, c1, 163, "\uE000", "Start", kInkSoft);
-        // SELECT has no symbol: a small key cap in its place, then the label as drawPrompt lays it out.
-        const float s = 0.46f, ks = s * 0.72f, kw = g.textWidth("SELECT", ks) + 8, h = g.lineHeight(s);
-        g.roundRect(c2, 163 + 1, kw, h - 2, 4, fade(kInkSoft, 0.18f));
-        g.text("SELECT", c2 + 4, 163 + (h - g.lineHeight(ks)) * 0.5f, ks, kInkSoft);
-        g.text("Type", c2 + kw + 4, 163, s, kInkSoft);
+        drawPrompt(g, c2, 163, "SELECT", "Type", kInkSoft);   // no symbol: drawn as a key cap
     }
     const int running = (int)services::timers().size();
     if (running > 0) {

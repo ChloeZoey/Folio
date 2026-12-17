@@ -218,8 +218,7 @@ void NotesScene::drawTop(Gfx& g)
     {
         float px = 24;
         px += drawPrompt(g, px, kPromptY, "\uE002", "New note", kInkSoft, 0.4f) + 12;
-        px += g.text("SELECT", px, kPromptY + 1, 0.34f, kInkSoft) + 4;
-        px += g.text("Scribble", px, kPromptY, 0.4f, kInkSoft) + 12;
+        px += drawPrompt(g, px, kPromptY, "SELECT", "Scribble", kInkSoft, 0.4f) + 12;
         if (sel >= 0) px += drawPrompt(g, px, kPromptY, "\uE003", "Options", kInkSoft, 0.4f) + 12;
         drawPrompt(g, px, kPromptY, "\uE004\uE005", "Category", kInkSoft, 0.4f);
     }

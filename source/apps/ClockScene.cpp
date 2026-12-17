@@ -54,38 +54,18 @@ void cityRelation(char* out, size_t n, const WorldCity& c, s64 now)
     else snprintf(out, n, "%s, %d h %s", day, a / 60, diff > 0 ? "ahead" : "behind");
 }
 
-// Top-screen button prompts. A key that has no system-font symbol (SELECT)
-// is drawn as a small key cap, so it lines up with the drawPrompt items.
+// Top-screen button prompts (drawPrompt draws SELECT, which has no symbol, as a key cap).
 struct Prompt { const char* key; const char* label; };
-
-bool isWordKey(const char* key) { return (unsigned char)key[0] < 0x80; }
-
-float keyCapWidth(Gfx& g, const char* key, float scale) { return g.textWidth(key, scale * 0.72f) + 8; }
-
-float promptWidth(Gfx& g, const Prompt& p, float scale)
-{
-    const float kw = isWordKey(p.key) ? keyCapWidth(g, p.key, scale) : g.textWidth(p.key, scale * 1.3f);
-    return kw + 4 + g.textWidth(p.label, scale);
-}
 
 // A row of prompts centered on cx.
 void drawPromptRow(Gfx& g, float cx, float y, const Prompt* ps, int n, u32 color, float scale = 0.42f)
 {
     constexpr float kGap = 14;
     float total = kGap * (n - 1);
-    for (int i = 0; i < n; i++) total += promptWidth(g, ps[i], scale);
+    for (int i = 0; i < n; i++) total += promptWidth(g, ps[i].key, ps[i].label, scale);
     float x = cx - total * 0.5f;
-    for (int i = 0; i < n; i++) {
-        if (isWordKey(ps[i].key)) {
-            const float ks = scale * 0.72f, kw = keyCapWidth(g, ps[i].key, scale), h = g.lineHeight(scale);
-            g.roundRect(x, y + 1, kw, h - 2, 4, fade(color, 0.18f));
-            g.text(ps[i].key, x + 4, y + (h - g.lineHeight(ks)) * 0.5f, ks, color);
-            g.text(ps[i].label, x + kw + 4, y, scale, color);
-        } else {
-            drawPrompt(g, x, y, ps[i].key, ps[i].label, color, scale);
-        }
-        x += promptWidth(g, ps[i], scale) + kGap;
-    }
+    for (int i = 0; i < n; i++)
+        x += drawPrompt(g, x, y, ps[i].key, ps[i].label, color, scale) + kGap;
 }
 } // namespace
 

@@ -54,6 +54,9 @@ void drawHints(Gfx& g, const char* hints);
 // One button prompt: a system-font button symbol (e.g. "\uE000") drawn a
 // size up so it reads at a glance, then its label. Returns the width used.
 float drawPrompt(Gfx& g, float x, float y, const char* button, const char* label, u32 color, float scale = 0.46f);
+// Width drawPrompt will use. A button spelled in letters (START, SELECT: no
+// system-font symbol) is drawn as a small key cap.
+float promptWidth(Gfx& g, const char* button, const char* label, float scale = 0.46f);
 
 // Touch "back" button for the top-left of the bottom screen (the touch twin
 // of the B button). Call update() each frame; it returns true when tapped.
