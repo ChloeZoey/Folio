@@ -23,6 +23,10 @@ The touch screen is for doing (keyboard, lists, drawing); the top screen shows t
 
 **Find** (launcher, or Y) searches tasks, contacts, notes, events, countdowns and habits at once (tap a result to see it on top, double tap or A to open it).
 
+**Quick actions:** hold an app on the launcher (or press X on it) for shortcuts into it: New alarm, Nightstand, start a 5-minute timer or a focus session, start/stop the stopwatch, new note or scribble, new event, task, countdown or habit, record a memo, a level mode, Appearance or Lock now. Slide onto one and let go, or tap it; B or a tap elsewhere closes the menu.
+
+**Rearranging apps:** choose *Rearrange apps* in that menu. The apps wobble; drag one by its icon to a new place (hold it at a side of the screen, or press L/R, for another page), or pick it up with A, move it with the D-Pad and put it down with A (B puts it back). Y or *Reset order* restores the original order; B, START or Done finish. The order is kept in `launcher.json`.
+
 ## Handwriting
 
 Every text field can take handwriting instead of the keyboard: tap the pen button next to
@@ -127,12 +131,12 @@ letter shapes (and a proof sheet); `tools/gen_words.py` regenerates the dictiona
 
 | Input | Action |
 |---|---|
-| Stylus | In lists of tasks, contacts, notes, alarms, cities and agenda items: tap to select (details on the top screen), double-tap to open, hold for the item's menu. Elsewhere tap to open. Drag lists to scroll, draw in scribbles |
+| Stylus | In lists of tasks, contacts, notes, alarms, cities and agenda items: tap to select (details on the top screen), double-tap to open, hold for the item's menu. Hold an app on the launcher for its quick actions. Elsewhere tap to open. Drag lists to scroll, draw in scribbles |
 | D-Pad | Move the selection (on keypads and forms: move a highlight; A presses it) |
 | Circle Pad | Scroll what the top screen shows when it doesn't fit (a note, contact card, task, day, calculator tape, laps); set the time on the Timer dial; elsewhere it moves the selection like the D-Pad |
 | C-stick (New 3DS) | Quick menu from any screen: push toward an action and let go (see below) |
 | A / B | Open or confirm / back |
-| X | New item (task, contact, note, event, alarm) |
+| X | New item (task, contact, note, event, alarm); on the launcher, the selected app's quick actions |
 | Y | Secondary action: the selected item's menu in lists (same as holding it; in the Calendar agenda too, where D-pad left goes to Today), Find on the launcher |
 | L / R | Switch tabs or pages (launcher pages too: or swipe the grid) |
 | SELECT | Lock (on the launcher), Nightstand (Clock), new scribble (Notes); elsewhere as labelled on screen (e.g. Level's Reset) |
@@ -194,7 +198,7 @@ Done saves the text and what was learned from it; if that takes a moment, a smal
     source/scenes/  Launcher, Lock, TextEdit, Dialog, ActionSheet, DatePicker
     source/hw/      handwriting recognizer (no 3DS dependencies; unit-tested on the PC)
                     and HandwritingStore (what it learned, stored privately)
-    source/apps/    one scene per app, DataStores (tasks/contacts/notes/events), Services
+    source/apps/    one scene per app, DataStores (tasks/contacts/notes/events), Services, QuickActions, AppOrder
                     (alarms, timers, stopwatch in the background), AppRegistry
     tests/          host-side unit tests
     meta/           .cia banner and settings
