@@ -99,6 +99,7 @@ private:
     static constexpr float kSizeAdjust = 1.1f;   // Noto's letters are smaller than the 3DS font's at the same cell size
 
     C2D_TextBuf buf_ = nullptr;
+    C2D_TextBuf measureBuf_ = nullptr;   // for textWidth: cleared on every measurement
     float lineFeed_ = 30.0f;
     float widthScale_ = 1.0f;   // charWidth units -> text() pixels at scale 1
     bool top_ = true;

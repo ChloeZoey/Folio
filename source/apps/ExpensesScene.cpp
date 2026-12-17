@@ -589,8 +589,8 @@ void ExpensesScene::drawTop(Gfx& g)
 void ExpensesScene::drawBottom(Gfx& g)
 {
     back_.draw(g);
-    drawChip(g, kPrevX, kArrowY, kArrowW, kArrowH, "\uE004", false, held_ == 0, kAccentExp);
-    drawChip(g, kNextX, kArrowY, kArrowW, kArrowH, "\uE005", false, held_ == 1, kAccentExp);
+    drawChip(g, kPrevX, kArrowY, kArrowW, kArrowH, "<", false, held_ == 0, kAccentExp);
+    drawChip(g, kNextX, kArrowY, kArrowW, kArrowH, ">", false, held_ == 1, kAccentExp);
     const std::string m = std::string(date::monthShort(month_)) + " " + std::to_string(year_);
     g.text(m.c_str(), (kPrevX + kArrowW + kNextX) * 0.5f, kArrowY + (kArrowH - g.lineHeight(0.55f)) * 0.5f, 0.55f, kInk,
            Align::Center);

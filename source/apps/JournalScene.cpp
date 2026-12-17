@@ -11,6 +11,7 @@
 #include "core/App.hpp"
 #include "core/Clock.hpp"
 #include "core/Date.hpp"
+#include "core/DebugOpen.hpp"
 #include "core/Input.hpp"
 #include "core/Sound.hpp"
 #include "scenes/ActionSheetScene.hpp"
@@ -108,6 +109,24 @@ JournalScene::JournalScene(int showDate) : selDate_(date::today()), today_(date:
     list_.setRowHeight(kRowH);
     list_.setSelectFirst(true);
     list_.setDpadOnly(true);   // the Circle Pad scrolls the entry on top
+    if (debugDemo() && journal::all().empty()) {   // screenshots: sample entries, not saved
+        static const char* const kText[] = {
+            "Long walk by the river after work. The leaves have almost all fallen now, and the light was gold for "
+            "about ten minutes before it went. Called Mom on the way back; she sounds better.",
+            "Busy day. Shipped the beta at last, then pizza with the team.",
+            "Rainy and slow. Read most of a book and made soup.",
+            "Couldn't sleep, tired all day.",
+        };
+        const int moods[] = {5, 4, 3, 2};
+        const int ago[] = {0, 1, 3, 365};
+        for (int i = 0; i < 4; i++) {
+            JournalEntry e;
+            e.date = date::addDays(today_, -ago[i]);
+            e.mood = moods[i];
+            e.text = kText[i];
+            journal::all().push_back(e);
+        }
+    }
     refresh();
     if (showDate) select(showDate);
 }

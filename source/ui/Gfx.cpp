@@ -10,12 +10,14 @@
 
 namespace {
 constexpr float kPi = 3.14159265f;
-constexpr size_t kTextBufGlyphs = 4096;
+constexpr size_t kTextBufGlyphs = 12288;   // a frame's text: both eyes of the top screen, then the bottom
+constexpr size_t kMeasureGlyphs = 4096;    // one measured run at a time (up to a whole note)
 }
 
 void Gfx::init()
 {
     buf_ = C2D_TextBufNew(kTextBufGlyphs);
+    measureBuf_ = C2D_TextBufNew(kMeasureGlyphs);
     if (R_SUCCEEDED(fontEnsureMapped())) {
         lineFeed_ = (float)fontGetInfo(nullptr)->lineFeed;
         sysMissing_ = fontGetInfo(nullptr)->alterCharIndex;
@@ -129,6 +131,8 @@ void Gfx::fini()
     faceCount_ = 0;
     if (buf_) C2D_TextBufDelete(buf_);
     buf_ = nullptr;
+    if (measureBuf_) C2D_TextBufDelete(measureBuf_);
+    measureBuf_ = nullptr;
 }
 
 void Gfx::beginFrame()
@@ -310,12 +314,16 @@ float Gfx::runWidth(const char* s, size_t len, const Face* face, float scale)
     const std::string run(s, len);
     C2D_Text t;
     float w = 0, h = 0;
+    // Measured in a scratch buffer emptied every time: measuring (textFit,
+    // wrapping, centring) would otherwise use up the frame's glyph buffer,
+    // and text drawn after that silently disappears.
+    C2D_TextBufClear(measureBuf_);
     if (face) {
-        C2D_TextFontParse(&t, face->font, buf_, run.c_str());
+        C2D_TextFontParse(&t, face->font, measureBuf_, run.c_str());
         const float fs = faceScale(*face, scale);
         C2D_TextGetDimensions(&t, fs, fs, &w, &h);
     } else {
-        C2D_TextParse(&t, buf_, run.c_str());
+        C2D_TextParse(&t, measureBuf_, run.c_str());
         C2D_TextGetDimensions(&t, scale, scale, &w, &h);
     }
     return w;
