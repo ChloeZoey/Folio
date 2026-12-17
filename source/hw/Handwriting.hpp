@@ -109,6 +109,7 @@ private:
         std::vector<CP> cloud;
         float top, bottom, width;
         bool user;
+        float penalty = 0;             // added to the match cost (squeezed/stretched variants)
         std::vector<Stroke> strokes;   // kept for user samples (saving)
     };
 

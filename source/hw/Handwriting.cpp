@@ -19,7 +19,7 @@ constexpr float kInf = 1e9f;
 // Tuning (cost units are $P cloud distances; a good match is roughly 0.3-1.0).
 constexpr float kExtentWeight = 1.1f;     // per line unit of top/bottom mismatch
 constexpr float kExtentSlack = 0.18f;     // mismatch that costs nothing
-constexpr float kSpaceGap = 0.62f;        // gap (line units) that means a new word
+constexpr float kSpaceGap = 0.85f;        // gap (line units) that means a new word
 constexpr float kMixPenalty = 0.8f;       // digit next to a letter
 constexpr float kCaseUpPenalty = 0.7f;    // capital right after a lowercase letter
 constexpr float kCaseDownPenalty = 0.35f; // lowercase after two capitals ("HELlo")
@@ -31,7 +31,9 @@ constexpr float kDictBonus = 0.12f;       // any dictionary word
 constexpr float kDictBonusPerChar = 0.05f;
 constexpr float kRarePunct = 0.15f;      // prior against less common symbols
 constexpr float kCharCost = 0.12f;
-constexpr float kScaleWordWeight = 0.0f;  // how much known words count when choosing the writing size
+constexpr float kWidthVariants[] = {0.45f, 0.65f, 1.5f};
+constexpr float kWidthPenalty = 0.04f;
+constexpr float kScaleWordWeight = 0.3f;  // how much known words count when choosing the writing size
 constexpr int kBeam = 40;
 constexpr int kTopK = 5;
 constexpr size_t kMaxSamplesPerChar = 6;
@@ -306,6 +308,41 @@ Recognizer::Recognizer()
             shape.strokes.push_back(std::move(st));
         }
         templates_.push_back(makeTemplate(shape.ch, shape.strokes, false));
+        // People write narrower or wider than these shapes (a narrow 'n'
+        // otherwise looks like a '4'), and the matcher keeps proportions, so
+        // also add squeezed and stretched copies, slightly less preferred.
+        // Letters whose second stroke starts on the first (the arch of an h,
+        // n, m, r, b, p) are often written in one go, back up the stem.
+        std::vector<std::vector<Stroke>> forms{shape.strokes};
+        if (shape.strokes.size() == 2 && shape.strokes[0].size() >= 2) {
+            const P a = shape.strokes[0].front(), e = shape.strokes[0].back(), s2 = shape.strokes[1][0];
+            const float len = std::hypot(e.x - a.x, e.y - a.y);
+            const float t = len > 0 ? ((s2.x - a.x) * (e.x - a.x) + (s2.y - a.y) * (e.y - a.y)) / (len * len) : -1;
+            const float off = len > 0 ? std::fabs((s2.x - a.x) * (e.y - a.y) - (s2.y - a.y) * (e.x - a.x)) / len : 1;
+            bool straight = len > 0;
+            for (const P& p : shape.strokes[0])
+                straight = straight && std::fabs((p.x - a.x) * (e.y - a.y) - (p.y - a.y) * (e.x - a.x)) / len < 0.05f;
+            if (straight && t > 0.05f && t < 0.95f && off < 0.08f) {
+                Stroke one = shape.strokes[0];
+                for (const P& p : shape.strokes[1]) one.push_back(p);   // straight back up to the arch
+                Template rt = makeTemplate(shape.ch, {one}, false);
+                rt.penalty = 0.01f;
+                templates_.push_back(std::move(rt));
+                forms.push_back({one});
+            }
+        }
+        Box b;
+        for (const Stroke& st : shape.strokes) b.add(st);
+        if (b.w() > 0.3f && b.h() > 0.3f) for (const auto& form : forms) {
+            for (float f : kWidthVariants) {
+                std::vector<Stroke> v = form;
+                for (Stroke& st : v)
+                    for (P& p : st) p.x = b.x0 + (p.x - b.x0) * f;
+                Template t = makeTemplate(shape.ch, v, false);
+                t.penalty = kWidthPenalty * std::fabs(std::log(f));
+                templates_.push_back(std::move(t));
+            }
+        }
         shapes_.push_back(std::move(shape));
     }
 }
@@ -466,6 +503,19 @@ std::vector<Candidate> Recognizer::classifyGroup(const std::vector<Stroke>& all,
             hi.add(strokes[0]);
             lo.add(strokes[1]);
             if (hi.y0 > lo.y0) std::swap(hi, lo);
+            // A short stem with a dot over it (an i written small), or a
+            // short stroke over a dot (!).
+            const bool hiDot = hi.big() < 0.6f * lo.h(), loDot = lo.big() < 0.6f * hi.h();
+            // (Quick short stems can come out only a few pixels long.)
+            auto stem = [](const Box& b) { return b.h() > 0.2f || (b.h() > 0.1f && b.h() > 1.5f * b.w()); };
+            if (strokes.size() == 2 && lo.y0 - hi.y1 > 0.05f && ((hiDot && stem(lo)) || (loDot && stem(hi)))) {
+                const float dx = std::fabs((hi.x0 + hi.x1) - (lo.x0 + lo.x1)) * 0.5f;
+                if (dx < 0.35f) {
+                    if (hiDot) { add("i", 0.15f); add("!", 0.5f); add(":", 0.8f); }
+                    else { add("!", 0.15f); add("i", 0.6f); add(":", 0.8f); }
+                    return out;
+                }
+            }
             if (lo.y0 - hi.y1 > 0.2f) {   // stacked: colon or semicolon
                 const bool comma = lo.y1 > 0.12f && lo.h() > 0.12f;
                 add(comma ? ";" : ":", 0.3f);
@@ -509,7 +559,7 @@ std::vector<Candidate> Recognizer::classifyGroup(const std::vector<Stroke>& all,
         const float ext = kExtentWeight * (std::max(0.0f, std::fabs(box.y0 - t.top) - kExtentSlack) +
                                            std::max(0.0f, std::fabs(box.y1 - t.bottom) - kExtentSlack));
         if (ext > 2.5f) continue;   // far too tall/short: not worth matching
-        pre.push_back({ti, ext, mc.quick[ti] + ext});
+        pre.push_back({ti, ext + t.penalty, mc.quick[ti] + ext + t.penalty});
     }
     std::sort(pre.begin(), pre.end(), [](const Pre& a, const Pre& b) { return a.quick < b.quick; });
     if (pre.size() > 12) pre.resize(12);
@@ -655,7 +705,16 @@ std::vector<Group> Recognizer::segment(const std::vector<Stroke>& strokes) const
         }
     }
     for (Group& g : groups) g.cands = classifyGroup(strokes, g, kTopK);
-    for (size_t i = 1; i < groups.size(); i++) groups[i].spaceBefore = groups[i].x0 - groups[i - 1].x1 > kSpaceGap;
+    // A space is a gap well above this writer's usual gap between letters.
+    std::vector<float> gaps;
+    for (size_t i = 1; i < groups.size(); i++) gaps.push_back(groups[i].x0 - groups[i - 1].x1);
+    float spaceGap = kSpaceGap;
+    if (gaps.size() >= 3) {
+        std::vector<float> g = gaps;
+        std::nth_element(g.begin(), g.begin() + (long)g.size() / 2, g.end());
+        spaceGap = std::max(spaceGap, 2.4f * g[g.size() / 2]);
+    }
+    for (size_t i = 1; i < groups.size(); i++) groups[i].spaceBefore = gaps[i - 1] > spaceGap;
     return groups;
 }
 
@@ -823,7 +882,27 @@ Result Recognizer::recognize(const std::vector<Stroke>& raw, bool capitalizeFirs
             den += std::fabs(dy);
         }
     const float slant = den > 0.8f ? std::min(0.5f, std::max(-0.5f, num / den)) : 0.0f;
-    std::vector<Stroke> input = raw;
+    std::vector<Stroke> input;
+    {
+        // Drop stray specks far above or below the writing (a resting palm or
+        // a slip of the stylus), which would otherwise read as punctuation.
+        float tallest = 0;
+        for (const Stroke& st : raw) { Box b; b.add(st); tallest = std::max(tallest, b.h()); }
+        std::vector<float> mids, hs;
+        for (const Stroke& st : raw) {
+            Box b;
+            b.add(st);
+            if (b.h() >= 0.35f * tallest) { mids.push_back((b.y0 + b.y1) * 0.5f); hs.push_back(b.h()); }
+        }
+        const float mid = mids.empty() ? 0.0f : median(mids), h = hs.empty() ? 1.0f : median(hs);
+        for (const Stroke& st : raw) {
+            Box b;
+            b.add(st);
+            const bool speck = b.big() < 0.25f * h && std::fabs((b.y0 + b.y1) * 0.5f - mid) > 2.2f * h;
+            if (!speck) input.push_back(st);
+        }
+        if (input.empty()) input = raw;
+    }
     for (Stroke& st : input)
         for (P& p : st) p.x -= slant * p.y;
 
