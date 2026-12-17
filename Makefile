@@ -168,8 +168,10 @@ endif
 
 .PHONY: all clean cia
 
-# Installable .cia (optional). Needs makerom and bannertool on the PATH; they
-# are not part of devkitPro. Unique ID is in the homebrew range (0xF0000-0xFFFFF).
+# Installable .cia (`./build.sh cia`). Needs makerom and bannertool on the PATH;
+# they are not part of devkitPro, so build.sh fetches pinned copies with
+# tools/get_cia_tools.sh and mounts them. Unique ID is in the homebrew range
+# (0xF0000-0xFFFFF); title ID 000400000F7C3A00.
 APP_UNIQUE_ID	:=	0xF7C3A
 
 #---------------------------------------------------------------------------------
@@ -197,7 +199,7 @@ clean:
 #---------------------------------------------------------------------------------
 cia: all
 	@command -v makerom >/dev/null && command -v bannertool >/dev/null || { \
-		echo "make cia needs makerom (github.com/3DSGuy/Project_CTR) and bannertool on the PATH"; exit 1; }
+		echo "make cia needs makerom and bannertool on the PATH: use ./build.sh cia (see tools/get_cia_tools.sh)"; exit 1; }
 	@bannertool makebanner -i meta/banner.png -a meta/banner.wav -o $(BUILD)/banner.bnr
 	@bannertool makesmdh -s "$(APP_TITLE)" -l "$(APP_DESCRIPTION)" -p "$(APP_AUTHOR)" -i icon.png -o $(BUILD)/icon.icn
 	@makerom -f cia -o $(TARGET).cia -target t -exefslogo -elf $(TARGET).elf -rsf meta/cia.rsf \

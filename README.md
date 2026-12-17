@@ -115,10 +115,31 @@ Sound needs `sdmc:/3ds/dspfirm.cdc` (dump it with DSP1).
 
 ### Installable .cia (optional)
 
-`./build.sh cia` packages a home-menu app with the icon and banner in `icon.png` and
-`meta/`. It needs `makerom` ([Project_CTR](https://github.com/3DSGuy/Project_CTR)) and
-`bannertool`, which aren't in the devkitPro image; the target says so if they're missing.
+    ./build.sh cia      # builds Folio.3dsx and Folio.cia
+
+This packages a HOME Menu app with the icon (`icon.png`), the banner and its chime
+(`meta/banner.png`, `meta/banner.wav`) and the settings in `meta/cia.rsf`.
+The packaging tools aren't in the devkitPro image: on first use `build.sh` runs
+`tools/get_cia_tools.sh`, which downloads pinned releases of `makerom`
+([Project_CTR](https://github.com/3DSGuy/Project_CTR)) and `bannertool`
+([diasurgical/bannertool](https://github.com/diasurgical/bannertool)), checks their
+SHA-256 sums and puts them in `tools/bin/` (gitignored; Linux x86_64; no root).
 `tools/make_art.py` regenerates the icon, banner and banner chime (needs Pillow).
+
+Installing with FBI (needs custom firmware, e.g. Luma3DS):
+
+1. Copy `Folio.cia` anywhere on the SD card, e.g. `sdmc:/cias/`.
+2. Open FBI, choose **SD**, go to the file, choose **Install CIA**
+   (or **Install and delete CIA**) and confirm.
+3. Back on the HOME Menu, Folio appears with its icon and banner.
+
+The CIA keeps its data in the same `sdmc:/3ds/Folio/` folder as the `.3dsx`, so both can be
+installed side by side and see the same notes, contacts and settings. To update, install a
+newer `Folio.cia` over the old one; your data is untouched.
+
+To uninstall: in FBI choose **Titles**, pick **Folio** (title ID `000400000F7C3A00`) and
+**Delete Title**, or use System Settings > Data Management > Nintendo 3DS > Software.
+Uninstalling leaves `sdmc:/3ds/Folio/`, so delete that folder too if you want your data gone.
 
 ### Screenshots and debugging
 

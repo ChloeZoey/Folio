@@ -5,3 +5,4 @@ build/
 *.cia
 *.map
 .claude/
+tools/bin/

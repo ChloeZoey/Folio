@@ -1,5 +1,9 @@
 # makerom settings for building Folio as an installable .cia (make cia).
-# Based on the common devkitPro homebrew template.
+# Based on the common devkitPro homebrew template (as used by hbmenu/FBI).
+# Memory: Folio fits easily in the default 64 MB application region, so it
+# keeps the Old 3DS layout everywhere (SystemModeExt Legacy). On New 3DS it
+# starts at 804 MHz with the L2 cache on, matching osSetSpeedupEnable(true)
+# in App.cpp (handwriting recognition benefits); Old 3DS ignores those two.
 
 BasicInfo:
   Title                   : "Folio"
@@ -45,8 +49,8 @@ AccessControlInfo:
   RunnableOnSleep               : false
   SpecialMemoryArrange          : true
   SystemModeExt                 : Legacy
-  CpuSpeed                      : 268MHz
-  EnableL2Cache                 : false
+  CpuSpeed                      : 804MHz
+  EnableL2Cache                 : true
   CanAccessCore2                : false
 
   SystemCallAccess:
@@ -105,20 +109,24 @@ AccessControlInfo:
 
   InterruptNumbers:
 
+  # Services Folio opens (libctru init calls in source/), plus soc:U for
+  # Wi-Fi transfer. Keep this in sync when adding a new xxxInit() call.
   ServiceAccessControl:
-    - APT:U
-    - ac:u
-    - cfg:u
-    - csnd:SND
-    - dsp::DSP
-    - fs:USER
-    - gsp::Gpu
-    - gsp::Lcd
-    - hid:USER
-    - mcu::HWC
-    - ps:ps
-    - ptm:u
-    - soc:U
+    - APT:U          # apt (aptInit via libctru startup, sleep/HOME handling)
+    - ac:u           # acInit: Wi-Fi status on the status bar
+    - cfg:u          # cfguInit: system language/region/clock settings
+    - csnd:SND       # spare sound path (not used today, harmless)
+    - dsp::DSP       # ndspInit: sound and voice memo playback
+    - fs:USER        # sdmc:/3ds/Folio data and romfsInit
+    - gsp::Gpu       # citro3d/citro2d
+    - gsp::Lcd       # gspLcdInit: brightness and backlight control
+    - hid:USER       # hidInit: buttons, touch, accelerometer
+    - mcu::HWC       # spare (battery/LED; not used today, harmless)
+    - mic:u          # micInit: voice memo recording
+    - ps:ps          # psInit: random bytes
+    - ptm:sysm       # osSetSpeedupEnable: New 3DS 804 MHz + L2 cache
+    - ptm:u          # ptmuInit: battery level / charging
+    - soc:U          # socInit: Wi-Fi transfer
 
 SystemControlInfo:
   SaveDataSize: 0KB
