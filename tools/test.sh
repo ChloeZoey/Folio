@@ -22,3 +22,5 @@ $CXX -Isource tests/level_test.cpp source/apps/LevelMath.cpp -o "$out/level_test
 "$out/level_test"
 $CXX -Isource tests/memo_test.cpp source/apps/MemoFormat.cpp -o "$out/memo_test"
 "$out/memo_test"
+$CXX -Isource tests/apporder_test.cpp source/apps/AppOrderMath.cpp -o "$out/apporder_test"
+"$out/apporder_test"

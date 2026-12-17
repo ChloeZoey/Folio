@@ -16,6 +16,10 @@ public:
     const char* title() const override { return "Clock"; }
     void onResume(App& app) override;
 
+    // Launcher quick actions.
+    void showTab(int tab) { tab_ = tab; }        // 0 alarms, 1 world
+    void newAlarm(App& app) { tab_ = 0; addItem(app); }
+
 private:
     void refresh();
     void addItem(App& app);

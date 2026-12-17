@@ -3,17 +3,13 @@
 #include <3ds.h>
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <memory>
 
 #include "apps/AppRegistry.hpp"
-#include "apps/CalendarScene.hpp"
 #include "apps/FindScene.hpp"
-#include "apps/NotesScene.hpp"
+#include "apps/QuickActions.hpp"
 #include "apps/Services.hpp"
-#include "apps/TodoScene.hpp"
 #include "core/App.hpp"
-#include "core/Clock.hpp"
 #include "core/Input.hpp"
 #include "core/Lock.hpp"
 #include "core/Sound.hpp"
@@ -131,28 +127,6 @@ void tile(Gfx& g, Act a, float cx, float cy, float size, float alpha, float dim)
     }
 }
 
-// Opens an app from the launcher, the way START then tapping its tile would.
-// Returns the new scene (owned by App's stack) so its "new item" editor can be
-// queued right behind it.
-template <typename T> T* openApp(App& app)
-{
-    if (app.depth() > 1) app.goHome();
-    auto scene = std::make_unique<T>();
-    T* raw = scene.get();
-    sound::play(Sfx::Open);
-    app.push(std::move(scene));
-    return raw;
-}
-
-void openByName(App& app, const char* name)
-{
-    const int i = apps::find(name);
-    if (i < 0) return;
-    if (app.depth() > 1) app.goHome();
-    sound::play(Sfx::Open);
-    app.push(apps::create(i));
-}
-
 } // namespace
 
 bool RadialMenu::update(App& app, const Input& in, float dt, bool allowed)
@@ -230,34 +204,16 @@ void RadialMenu::activate(App& app, int slice)
     }
     switch (a) {
     case Act::Home: app.goHome(); break;
-    case Act::NewTask: openApp<TodoScene>(app)->quickAdd(app); break;
-    case Act::NewNote: openApp<NotesScene>(app)->newTextNote(app); break;
-    case Act::NewEvent: openApp<CalendarScene>(app)->newEvent(app); break;
-    case Act::Find: openApp<FindScene>(app); break;
-    case Act::Timer: openByName(app, "Timer"); break;
+    case Act::NewTask: quick::run(app, quick::Id::NewTask); break;
+    case Act::NewNote: quick::run(app, quick::Id::NewNote); break;
+    case Act::NewEvent: quick::run(app, quick::Id::NewEvent); break;
+    case Act::Find: quick::openApp<FindScene>(app); break;
+    case Act::Timer: quick::openApp(app, "Timer"); break;
     case Act::Lock:
         sound::play(Sfx::Close);
         app.lockNow();
         break;
-    case Act::Stopwatch: {
-        // Same as Start/Stop in the Stopwatch app, without leaving this screen.
-        Stopwatch& sw = services::stopwatch();
-        const s64 now = (s64)rtc::nowMs();
-        if (sw.running) {
-            sw.accumulatedMs += now - sw.startMs;
-            sw.running = false;
-        } else {
-            sw.startMs = now;
-            sw.running = true;
-        }
-        services::saveStopwatch();
-        sound::play(Sfx::Toggle);
-        char t[24], msg[48];
-        rtc::formatDuration(t, sizeof t, sw.elapsed(now), true);
-        snprintf(msg, sizeof msg, sw.running ? "Stopwatch running (%s)" : "Stopwatch stopped at %s", t);
-        app.toast(msg);
-        break;
-    }
+    case Act::Stopwatch: quick::run(app, quick::Id::StopwatchStartStop); break;   // without leaving this screen
     }
 }
 

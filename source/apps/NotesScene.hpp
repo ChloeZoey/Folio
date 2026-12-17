@@ -22,6 +22,7 @@ public:
 
     // Opens the editor for a new text note (X); also used by the quick menu.
     void newTextNote(App& app);
+    void newScribbleNote(App& app) { newScribble(app); }   // launcher quick action
 
 private:
     void refresh();

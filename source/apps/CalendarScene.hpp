@@ -38,6 +38,7 @@ public:
     // Adds an event on the selected day and opens its editor (X); also used
     // by the quick menu.
     void newEvent(App& app);
+    void showAgenda() { view_ = 2; buildAgenda(); list_.setSelected(0); }   // launcher quick action
 
 private:
     void refresh();

@@ -21,6 +21,7 @@ public:
 
     // Opens the editor for a new task (X); also used by the quick menu.
     void quickAdd(App& app);
+    void showTab(int tab) { tab_ = tab; refresh(); }   // launcher quick action (1 = Upcoming)
 
 private:
     void refresh();

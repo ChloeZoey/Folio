@@ -29,6 +29,7 @@ public:
     void onResume(App& app) override { (void)app; refresh(); }
     // While recording, START stops and saves before going home.
     bool handlesStart() const override { return recording_; }
+    void recordNow(App& app) { startRecording(app); }   // launcher quick action
 
 private:
     void refresh();

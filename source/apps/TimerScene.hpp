@@ -24,6 +24,9 @@ public:
     bool usesFocus() const override { return tab_ != 1 && !(tab_ == 0 && stick_.on()); }
     void onResume(App& app) override;
 
+    // Launcher quick actions: open on a tab (0 new, 1 timers, 2 focus).
+    void showTab(int tab) { tab_ = tab; dialEngaged_ = false; dialWaitCenter_ = true; }
+
 private:
     long long entryMs() const;
     void start(App& app, long long ms, const char* label);
