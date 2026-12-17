@@ -849,5 +849,5 @@ void TimerScene::drawFocus(Gfx& g)
     g.roundRect(kFAutoX, kFAutoY + 1, kFAutoW, kFAutoH, 10, kShadow);
     g.roundRect(kFAutoX, kFAutoY, kFAutoW, kFAutoH, 10, held_ == FAuto ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0xE8)));
     g.text("Start the next phase by itself", kFAutoX + 12, kFAutoY + (kFAutoH - g.lineHeight(0.45f)) * 0.5f, 0.45f, kInk);
-    drawToggle(g, kFAutoX + kFAutoW - 50, kFAutoY + (kFAutoH - 22) * 0.5f, cfg.autoStart, col);
+    drawToggle(g, kFAutoX + kFAutoW - 50, kFAutoY + (kFAutoH - 22) * 0.5f, cfg.autoStart, col, false);   // the row is the stop
 }

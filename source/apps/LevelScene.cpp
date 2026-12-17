@@ -581,8 +581,20 @@ void LevelScene::drawBottom(Gfx& g)
     const bool angleMode = mode_ == Angle;
     const bool canReset = angleMode ? hasZero_ : (calX_ != 0 || calY_ != 0 || calEdge_ != 0);
     drawButton(g, kBtnX[0], kBtnY, kBtnW, kBtnH, angleMode ? " Zero" : " Calibrate", pressed_ == 0, kAccentLevel);
-    drawButton(g, kBtnX[1], kBtnY, kBtnW, kBtnH, angleMode ? "Clear" : "Reset", pressed_ == 1,
-               canReset ? hex(0x5E6E86) : hex(0xB0BAC4));
+    // The middle button is on SELECT, which has no symbol: its prompt is the
+    // word, in small type above the label. With nothing to reset it is a
+    // slate mixed toward the backdrop, so it reads as muted in light and dark.
+    const u32 slate = hex(0x5E6E86);
+    drawButton(g, kBtnX[1], kBtnY, kBtnW, kBtnH, "", pressed_ == 1,
+               canReset ? slate : lerp(slate, kBgBottom0, 0.5f));
+    {
+        const float top = kBtnY + (pressed_ == 1 ? 2.0f : 0.0f);   // drawButton's press offset
+        const float ps = 0.36f, ls = 0.6f;
+        const float y0 = top + (kBtnH - g.lineHeight(ps) - g.lineHeight(ls)) * 0.5f;
+        const float cx = kBtnX[1] + kBtnW * 0.5f;
+        g.text("SELECT", cx, y0, ps, fade(kWhite, 0.85f), Align::Center);
+        g.text(angleMode ? "Clear" : "Reset", cx, y0 + g.lineHeight(ps), ls, kWhite, Align::Center);
+    }
     drawButton(g, kBtnX[2], kBtnY, kBtnW, kBtnH, hold_ ? " Release" : " Hold", pressed_ == 2,
-               hold_ ? kHoldColor : hex(0x5E6E86));
+               hold_ ? kHoldColor : slate);
 }

@@ -1,6 +1,7 @@
 #include "scenes/DialogScene.hpp"
 
 #include <3ds.h>
+#include <algorithm>
 
 #include "core/App.hpp"
 #include "core/Sound.hpp"
@@ -57,8 +58,35 @@ void DialogScene::drawBottom(Gfx& g)
     g.roundRectV(0, kSheetY, W, 240 - kSheetY + 20, 18, ui(hex(0xFFFFFF, 0xF6)), ui(hex(0xEEF3F8, 0xF6)));
     g.roundRect(W * 0.5f - 18, kSheetY + 6, 36, 4, 2, inkA(0x24));
 
-    g.text(title_.c_str(), W * 0.5f, kSheetY + 18, 0.68f, kInk, Align::Center);
-    g.textWrapped(message_.c_str(), 24, kSheetY + 46, 0.5f, kInkSoft, W - 48);
+    // Title: one line, smaller if it's long, then two lines (the second
+    // trimmed with an ellipsis) if it's longer still.
+    const float maxW = W - 32;
+    float ts = 0.68f;
+    if (g.textWidth(title_.c_str(), ts) > maxW) ts = 0.56f;
+    float ty = kSheetY + 18;
+    if (g.textWidth(title_.c_str(), ts) <= maxW) {
+        g.text(title_.c_str(), W * 0.5f, ty, ts, kInk, Align::Center);
+        ty += g.lineHeight(ts);
+    } else {
+        // Break at the last space that leaves a first line that fits.
+        size_t cut = std::string::npos;
+        for (size_t sp = title_.find(' '); sp != std::string::npos; sp = title_.find(' ', sp + 1)) {
+            if (g.textWidth(title_.substr(0, sp).c_str(), ts) > maxW) break;
+            cut = sp;
+        }
+        if (cut == std::string::npos) {
+            g.textFit(title_.c_str(), W * 0.5f, ty, maxW, ts, kInk, Align::Center);
+            ty += g.lineHeight(ts);
+        } else {
+            g.text(title_.substr(0, cut).c_str(), W * 0.5f, ty, ts, kInk, Align::Center);
+            ty += g.lineHeight(ts);
+            g.textFit(title_.substr(cut + 1).c_str(), W * 0.5f, ty, maxW, ts, kInk, Align::Center);
+            ty += g.lineHeight(ts);
+        }
+    }
+    // The message follows (where it always was under a one-line title).
+    const float my = std::max(kSheetY + 46, ty + 6);
+    g.textWrapped(message_.c_str(), 24, my, 0.5f, kInkSoft, W - 48);
 
     const u32 accent = destructive_ ? kDanger : kAccentDeep;
     if (hasCancel_) {

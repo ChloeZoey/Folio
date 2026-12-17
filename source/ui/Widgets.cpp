@@ -184,9 +184,10 @@ int segmentedHit(const Input& in, float x, float y, float w, float h, int count)
     return (i >= 0 && i < count) ? i : -1;
 }
 
-void drawToggle(Gfx& g, float x, float y, bool on, u32 accent)
+void drawToggle(Gfx& g, float x, float y, bool on, u32 accent, bool focusStop)
 {
     const float w = 40, h = 22, r = h * 0.5f;
+    if (focusStop) focus::add(x, y, w, h);
     g.roundRect(x, y, w, h, r, on ? accent : inkA(0x2A));
     const float kx = on ? x + w - r : x + r;
     g.circle(kx, y + r + 1, r - 2, kShadow);

@@ -8,6 +8,7 @@
 
 #include "apps/DataStores.hpp"
 #include "apps/InkRecorderScene.hpp"
+#include "apps/MemoStore.hpp"
 #include "apps/ZonePickerScene.hpp"
 #include "core/App.hpp"
 #include "core/Backup.hpp"
@@ -240,7 +241,8 @@ void SettingsScene::drawTop(Gfx& g)
         {"Your time zone", "The console clock doesn't know its time zone. Set it so the World clock can show other cities correctly."},
         {"Password lock", "Ask for a PIN or pattern when PocketOS starts, when you press Lock (or SELECT on the home screen), and after sleep."},
         {"Lock after sleep", "How long the console can sleep (or sit in the HOME menu) before PocketOS locks again."},
-        {"Backup & restore", "Copies everything (settings, alarms, tasks, contacts, notes, scribbles, events) "
+        {"Backup & restore", "Copies everything (settings, alarms, tasks, contacts, notes, scribbles, events, "
+                             "countdowns, habits and voice memos) "
                              "to a dated folder in sdmc:/3ds/PocketOS/backups. Restoring brings a copy back; "
                              "your current data is backed up first, just in case."},
         {"Advanced", "Optional data encryption. Most people don't need it."},
@@ -257,17 +259,20 @@ void SettingsScene::drawTop(Gfx& g)
     }
     char buf[96];
     g.text("A pocket organizer for the Nintendo 3DS.", 40, 80, 0.5f, kInkSoft);
-    const struct { const char* label; size_t n; } counts[] = {
-        {"tasks", todos::all().size()}, {"contacts", contacts::all().size()},
-        {"notes", notes::all().size()}, {"events", events::all().size()}};
-    float y = 108;
-    for (auto& c : counts) {
-        snprintf(buf, sizeof buf, "%u %s", (unsigned)c.n, c.label);
-        g.text(buf, 40 + (int)(&c - counts) % 2 * 160, y + (int)(&c - counts) / 2 * 20, 0.5f, kInk);
+    const struct { const char* one; const char* many; size_t n; } counts[] = {
+        {"task", "tasks", todos::all().size()},       {"contact", "contacts", contacts::all().size()},
+        {"note", "notes", notes::all().size()},       {"event", "events", events::all().size()},
+        {"countdown", "countdowns", countdowns::all().size()}, {"habit", "habits", habits::all().size()},
+        {"voice memo", "voice memos", memos::all().size()}};
+    // Three columns.
+    for (int i = 0; i < (int)(sizeof counts / sizeof counts[0]); i++) {
+        const auto& c = counts[i];
+        snprintf(buf, sizeof buf, "%u %s", (unsigned)c.n, c.n == 1 ? c.one : c.many);
+        g.textFit(buf, 40 + i % 3 * 108, 104 + i / 3 * 18, 104, 0.46f, kInk);
     }
-    g.text("Data folder", 40, 160, 0.42f, kInkSoft);
-    g.text("sdmc:/3ds/PocketOS/", 40, 176, 0.5f, kInk);
-    g.text(settings().encryptData ? "Personal data is encrypted" : "Data is stored as plain files", 40, 198, 0.42f, kInkSoft);
+    g.text("Data folder", 40, 162, 0.42f, kInkSoft);
+    g.text("sdmc:/3ds/PocketOS/", 40, 177, 0.5f, kInk);
+    g.text(settings().encryptData ? "Personal data is encrypted" : "Data is stored as plain files", 40, 199, 0.42f, kInkSoft);
 }
 
 void SettingsScene::drawBottom(Gfx& g)
@@ -284,10 +289,10 @@ void SettingsScene::drawBottom(Gfx& g)
         g.text(kLabels[i], x + 14, y + (h - g.lineHeight(0.52f)) * 0.5f, 0.52f, kInk);
         const float vy = y + (h - g.lineHeight(0.46f)) * 0.5f;
         switch (i) {
-        case Clock24: drawToggle(g, x + w - 58, y + 6, s.use24h, kAccentSet); break;
-        case Sounds: drawToggle(g, x + w - 58, y + 6, s.sounds, kAccentSet); break;
+        case Clock24: drawToggle(g, x + w - 58, y + 6, s.use24h, kAccentSet, false); break;
+        case Sounds: drawToggle(g, x + w - 58, y + 6, s.sounds, kAccentSet, false); break;
         case TimerSound: g.text(sound::toneName(s.timerSound), x + w - 18, vy, 0.46f, kInkSoft, Align::Right); break;
-        case Suggest: drawToggle(g, x + w - 58, y + 6, s.wordSuggestions, kAccentSet); break;
+        case Suggest: drawToggle(g, x + w - 58, y + 6, s.wordSuggestions, kAccentSet, false); break;
         case Appearance: {
             static const char* const kThemes[] = {"Light", "Dark", "Auto"};
             g.text(kThemes[s.theme % 3], x + w - 18, vy, 0.46f, kInkSoft, Align::Right);
@@ -324,8 +329,8 @@ void AdvancedScene::toggleEncryption(App& app)
             return;
         }
         app.push(std::make_unique<DialogScene>("Encrypt your data?",
-            "Tasks, contacts, notes and events will be encrypted with your lock. "
-            "If you forget your PIN or pattern, this data can't be recovered by anyone.",
+            "Tasks, contacts, notes, events, countdowns, habits and voice memos will be encrypted with your lock. "
+            "Forget your PIN or pattern and they can't be recovered by anyone.",
             "Encrypt", "Cancel", [](App& a, bool ok) {
                 if (!ok) return;
                 withVerify(a, "Encrypt my data", [](App& a2, const std::string& secret) {
@@ -370,10 +375,11 @@ void AdvancedScene::drawTop(Gfx& g)
     g.setDepth(depth::kPanel);
     drawPanel(g, 20, 30, 360, 196);
     g.setDepth(depth::kContent);
-    drawIcon(g, IconId::Lock, 50, 58, 30, kDanger, kWhite);
+    drawIcon(g, IconId::Lock, 50, 58, 30, kDanger, ui(hex(0xF8FAFC)));   // the panel behind it
     g.text("Data encryption", 76, 44, 0.75f, kInk);
     g.textWrapped(
-        "Encrypts your tasks, contacts, notes, scribbles, events and learned words on the SD card (AES-256), "
+        "Encrypts your tasks, contacts, notes, scribbles, events, countdowns, habits, voice memos and learned "
+        "words on the SD card (AES-256), "
         "using a key made from your PIN or pattern.\n\n"
         "If you forget it, the data is gone for good. There is no reset.\n\n"
         "It keeps your SD card private from casual snooping. A short PIN can still be guessed "
@@ -390,7 +396,7 @@ void AdvancedScene::drawBottom(Gfx& g)
     g.text("Encrypt my data", kRowX + 14, kRowY + 6, 0.55f, kInk);
     g.text(on ? "On" : (lock::enabled() ? "Off" : "Off: needs a lock first"), kRowX + 14, kRowY + 24, 0.42f,
            on ? kAccentDeep : kInkSoft);
-    drawToggle(g, kRowX + kRowW - 54, kRowY + 11, on, kDanger);
+    drawToggle(g, kRowX + kRowW - 54, kRowY + 11, on, kDanger, false);   // the row is the stop
     g.textWrapped("Read the warning on the top screen before turning this on.", 20, 92, 0.45f, kInkSoft, 280);
     g.textWrapped("Not encrypted: settings, alarms, timers, world clocks and exported contacts.vcf files.",
                   20, 128, 0.42f, kInkSoft, 280);
