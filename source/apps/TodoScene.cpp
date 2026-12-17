@@ -13,6 +13,7 @@
 #include "scenes/DatePickerScene.hpp"
 #include "scenes/DialogScene.hpp"
 #include "scenes/TextEditScene.hpp"
+#include "ui/Focus.hpp"
 #include "ui/Gfx.hpp"
 #include "ui/Theme.hpp"
 #include "ui/Widgets.hpp"
@@ -22,7 +23,7 @@ using namespace theme;
 namespace {
 const u32 kAccentTodo = hex(0x12A194);
 const char* const kTabs[] = {"Today", "Upcoming", "Someday", "Done"};
-constexpr float kTabX = 6, kTabY = 6, kTabW = 308, kTabH = 26;
+constexpr float kTabX = 40, kTabY = 6, kTabW = 274, kTabH = 26;
 constexpr float kListY = 38, kListH = 160, kRowH = 40, kCheckW = 44;
 constexpr float kAddX = 8, kAddY = 204, kAddW = 304, kAddH = 30;
 
@@ -141,6 +142,7 @@ void TodoScene::taskMenu(App& app, int taskIndex)
 
 void TodoScene::update(App& app, const Input& in, float dt)
 {
+    const bool backTap = back_.update(in);
     if (flash_ > 0) flash_ -= dt;
     int hit = segmentedHit(in, kTabX, kTabY, kTabW, kTabH, 4);
     if (in.pressed(KEY_L)) hit = (tab_ + 3) % 4;
@@ -178,7 +180,7 @@ void TodoScene::update(App& app, const Input& in, float dt)
     held_ = in.holdingIn(kAddX, kAddY, kAddW, kAddH) ? 0 : -1;
     if (in.pressed(KEY_X) || in.tappedIn(kAddX, kAddY, kAddW, kAddH)) {
         quickAdd(app);
-    } else if (in.pressed(KEY_B)) {
+    } else if ((in.pressed(KEY_B) || backTap)) {
         sound::play(Sfx::Close);
         app.pop();
     }
@@ -239,6 +241,7 @@ void TodoScene::drawTop(Gfx& g)
 
 void TodoScene::drawBottom(Gfx& g)
 {
+    back_.draw(g);
     drawSegmented(g, kTabX, kTabY, kTabW, kTabH, kTabs, 4, tab_, kAccentTodo);
 
     if (rows_.empty()) {
@@ -373,6 +376,7 @@ void TaskEditScene::drawBottom(Gfx& g)
     if (!t) return;
 
     auto field = [&](float y, float h, const char* label, const std::string& value, bool held) {
+        focus::add(kFieldX, y, kFieldW, h);
         g.roundRect(kFieldX, y, kFieldW, h, 10, held ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0xE8)));
         g.text(label, kFieldX + 10, y + 3, 0.4f, kInkSoft);
         std::string v = value.empty() ? "Tap to add" : value;

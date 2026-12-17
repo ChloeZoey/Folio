@@ -18,6 +18,7 @@
 #include "scenes/ActionSheetScene.hpp"
 #include "scenes/DialogScene.hpp"
 #include "scenes/LockScene.hpp"
+#include "ui/Focus.hpp"
 #include "ui/Gfx.hpp"
 #include "ui/Icons.hpp"
 #include "ui/Theme.hpp"
@@ -82,7 +83,7 @@ void setupNew(App& app, lock::Type type)
 
 SettingsScene::SettingsScene()
 {
-    list_.setBounds(6, 6, 308, 228);
+    list_.setBounds(6, 38, 308, 196);
     list_.setRowHeight(32);
     list_.setCount(kRows);
 }
@@ -172,9 +173,10 @@ void SettingsScene::activate(App& app, int row)
 
 void SettingsScene::update(App& app, const Input& in, float dt)
 {
+    const bool backTap = back_.update(in);
     int picked = list_.update(in, dt);
     if (picked >= 0) { activate(app, picked); return; }
-    if (in.pressed(KEY_B)) {
+    if ((in.pressed(KEY_B) || backTap)) {
         sound::play(Sfx::Close);
         app.pop();
     }
@@ -224,6 +226,8 @@ void SettingsScene::drawTop(Gfx& g)
 
 void SettingsScene::drawBottom(Gfx& g)
 {
+    back_.draw(g);
+    g.text("Settings", kBackRight + 6, 9, 0.55f, kInk);
     const Settings& s = settings();
     const int pressed = list_.pressedRow();
     list_.draw(g, [&](Gfx& g, int i, float x, float y, float w, float h, bool sel) {
@@ -263,8 +267,8 @@ void SettingsScene::drawBottom(Gfx& g)
 // ============================================================ AdvancedScene
 
 namespace {
-constexpr float kRowX = 8, kRowY = 10, kRowW = 304, kRowH = 44;
-constexpr float kRow2Y = 156;   // handwriting samples
+constexpr float kRowX = 8, kRowY = 38, kRowW = 304, kRowH = 44;
+constexpr float kRow2Y = 180;   // handwriting samples
 }
 
 void AdvancedScene::toggleEncryption(App& app)
@@ -294,6 +298,7 @@ void AdvancedScene::toggleEncryption(App& app)
 
 void AdvancedScene::update(App& app, const Input& in, float)
 {
+    const bool backTap = back_.update(in);
     held_ = in.holdingIn(kRowX, kRowY, kRowW, kRowH) ? 0 : in.holdingIn(kRowX, kRow2Y, kRowW, kRowH) ? 1 : -1;
     if (in.pressed(KEY_A) || in.tappedIn(kRowX, kRowY, kRowW, kRowH)) {
         toggleEncryption(app);
@@ -304,7 +309,7 @@ void AdvancedScene::update(App& app, const Input& in, float)
         app.push(std::make_unique<InkRecorderScene>());
         return;
     }
-    if (in.pressed(KEY_B)) {
+    if ((in.pressed(KEY_B) || backTap)) {
         sound::play(Sfx::Close);
         app.pop();
     }
@@ -328,18 +333,21 @@ void AdvancedScene::drawTop(Gfx& g)
 
 void AdvancedScene::drawBottom(Gfx& g)
 {
+    back_.draw(g);
+    g.text("Advanced", kBackRight + 6, 9, 0.55f, kInk);
     const bool on = settings().encryptData;
     g.roundRect(kRowX, kRowY, kRowW, kRowH, 10, held_ == 0 ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0xE8)));
     g.text("Encrypt my data", kRowX + 14, kRowY + 6, 0.55f, kInk);
     g.text(on ? "On" : (lock::enabled() ? "Off" : "Off: needs a lock first"), kRowX + 14, kRowY + 24, 0.42f,
            on ? kAccentDeep : kInkSoft);
     drawToggle(g, kRowX + kRowW - 54, kRowY + 11, on, kDanger);
-    g.textWrapped("Read the warning on the top screen before turning this on.", 20, 70, 0.45f, kInkSoft, 280);
+    g.textWrapped("Read the warning on the top screen before turning this on.", 20, 92, 0.45f, kInkSoft, 280);
     g.textWrapped("Not encrypted: settings, alarms, timers, world clocks and exported contacts.vcf files.",
-                  20, 112, 0.42f, kInkSoft, 280);
+                  20, 128, 0.42f, kInkSoft, 280);
+    focus::add(kRowX, kRowY, kRowW, kRowH);
+    focus::add(kRowX, kRow2Y, kRowW, kRowH);
     g.roundRect(kRowX, kRow2Y, kRowW, kRowH, 10, held_ == 1 ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0xE8)));
     g.text("Record handwriting samples", kRowX + 14, kRow2Y + 6, 0.55f, kInk);
     g.text("Write prompted words, saved to the SD card", kRowX + 14, kRow2Y + 24, 0.42f, kInkSoft);
     g.text(">", kRowX + kRowW - 18, kRow2Y + 13, 0.46f, kInkSoft, Align::Right);
-    drawHints(g, " Toggle    Back");
 }

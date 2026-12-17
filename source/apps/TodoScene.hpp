@@ -3,6 +3,7 @@
 // Tap a checkbox to complete, tap a task to edit, "+ New task" quick-adds.
 
 #include "core/Scene.hpp"
+#include "ui/Widgets.hpp"
 #include "ui/ListView.hpp"
 
 #include <vector>
@@ -28,6 +29,7 @@ private:
     ListView list_;
     int held_ = -1;
     float flash_ = 0;           // checkmark celebration
+    BackButton back_;   // touch twin of B
 };
 
 class TaskEditScene : public Scene {
@@ -37,6 +39,7 @@ public:
     void drawTop(Gfx& g) override;
     void drawBottom(Gfx& g) override;
     const char* title() const override { return "Edit Task"; }
+    bool usesFocus() const override { return true; }
 
 private:
     int id_;

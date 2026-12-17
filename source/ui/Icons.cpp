@@ -48,10 +48,11 @@ void drawIcon(Gfx& g, IconId id, float cx, float cy, float size, u32 fg, u32 bg)
         break;
 
     case IconId::Calculator:
-        g.roundRect(std::round(X(6)), std::round(Y(3)), std::round(20 * u), std::round(26 * u), 2.5f * u, fg);
-        R(9, 6, 14, 5, bg);   // display
+        // 3 px margin above the display and below the last key row.
+        g.roundRect(std::round(X(6)), std::round(Y(2)), std::round(20 * u), std::round(28 * u), 2.5f * u, fg);
+        R(9, 5, 14, 5, bg);   // display
         for (int row = 0; row < 3; row++)
-            for (int col = 0; col < 3; col++) R(9 + col * 5, 14 + row * 5, 4, 4, bg);
+            for (int col = 0; col < 3; col++) R(9 + col * 5, 13 + row * 5, 4, 4, bg);
         break;
 
     case IconId::Contacts:

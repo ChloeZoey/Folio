@@ -27,7 +27,7 @@ using namespace theme;
 namespace {
 const u32 kAccentClock = hex(0x2B72D2);
 const char* const kTabs[] = {"Alarms", "World"};
-constexpr float kTabX = 8, kTabY = 6, kTabW = 196, kTabH = 26;
+constexpr float kTabX = 42, kTabY = 6, kTabW = 162, kTabH = 26;
 constexpr float kNightX = 212, kNightY = 6, kNightW = 100, kNightH = 26;
 constexpr float kListY = 38, kListH = 160;
 constexpr float kAddX = 8, kAddY = 204, kAddW = 304, kAddH = 30;
@@ -92,6 +92,7 @@ void ClockScene::addItem(App& app)
 
 void ClockScene::update(App& app, const Input& in, float dt)
 {
+    const bool backTap = back_.update(in);
     // Tabs: touch or L/R
     int hit = segmentedHit(in, kTabX, kTabY, kTabW, kTabH, 2);
     if (in.pressed(KEY_L)) hit = 0;
@@ -112,7 +113,7 @@ void ClockScene::update(App& app, const Input& in, float dt)
         return;
     }
 
-    if (in.pressed(KEY_B)) {
+    if ((in.pressed(KEY_B) || backTap)) {
         sound::play(Sfx::Close);
         app.pop();
         return;
@@ -348,6 +349,7 @@ void ClockScene::drawWorld(Gfx& g)
 
 void ClockScene::drawBottom(Gfx& g)
 {
+    back_.draw(g);
     drawSegmented(g, kTabX, kTabY, kTabW, kTabH, kTabs, 2, tab_, kAccentClock);
     drawChip(g, kNightX, kNightY, kNightW, kNightH, "Nightstand", false, held_ == 1, kAccentClock);
 

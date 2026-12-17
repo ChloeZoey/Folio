@@ -5,6 +5,7 @@
 #include <string>
 
 #include "core/Scene.hpp"
+#include "ui/Widgets.hpp"
 #include "ui/ListView.hpp"
 
 class TimerScene : public Scene {
@@ -15,6 +16,7 @@ public:
     void drawTop(Gfx& g) override;
     void drawBottom(Gfx& g) override;
     const char* title() const override { return "Timer"; }
+    bool usesFocus() const override { return tab_ == 0; }   // the keypad; the timer list uses the D-pad
     void onResume(App& app) override;
 
 private:
@@ -30,4 +32,5 @@ private:
     ListView list_;
     int held_ = -1;          // id of the pressed control
     float t_ = 0;
+    BackButton back_;   // touch twin of B
 };

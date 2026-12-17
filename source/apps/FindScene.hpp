@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "core/Scene.hpp"
+#include "ui/Widgets.hpp"
 #include "ui/ListView.hpp"
 
 class FindScene : public Scene {
@@ -29,4 +30,5 @@ private:
     ListView list_;
     bool asked_ = false;
     int held_ = -1;
+    BackButton back_;   // touch twin of B
 };

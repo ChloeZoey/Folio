@@ -3,6 +3,7 @@
 // A or R: start/stop.  X or L: lap (running) / reset (stopped).
 
 #include "core/Scene.hpp"
+#include "ui/Widgets.hpp"
 #include "ui/ListView.hpp"
 
 class StopwatchScene : public Scene {
@@ -20,4 +21,5 @@ private:
 
     ListView laps_;   // top-screen list, D-pad scrollable
     int held_ = -1;
+    BackButton back_;   // touch twin of B
 };

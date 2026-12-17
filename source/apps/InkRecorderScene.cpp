@@ -90,6 +90,7 @@ void InkRecorderScene::save(App& app)
 
 void InkRecorderScene::update(App& app, const Input& in, float)
 {
+    const bool backTap = back_.update(in);
     if (in.touchDown && in.startedIn(kPadX, kPadY, kPadW, kPadH)) {
         drawing_ = true;
         ink_.push_back({{(float)in.x, (float)in.y}});
@@ -116,7 +117,7 @@ void InkRecorderScene::update(App& app, const Input& in, float)
     } else if (in.pressed(KEY_X) || in.tappedIn(kSkipX, kBtnY, kSkipW, kBtnH)) {
         ink_.clear();
         prompt_ = (prompt_ + 1) % kPromptCount;
-    } else if (in.pressed(KEY_B)) {
+    } else if ((in.pressed(KEY_B) || backTap)) {
         sound::play(Sfx::Close);
         app.pop();
     }
@@ -145,6 +146,7 @@ void InkRecorderScene::drawTop(Gfx& g)
 
 void InkRecorderScene::drawBottom(Gfx& g)
 {
+    back_.draw(g);
     g.text(kPrompts[prompt_], 160, 38, 0.6f, kInk, Align::Center);
     g.roundRect(kPadX, kPadY + 1.5f, kPadW, kPadH, 9, kShadow);
     g.roundRect(kPadX, kPadY, kPadW, kPadH, 9, ui(kWhite));

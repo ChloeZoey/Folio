@@ -16,6 +16,7 @@ private:
     int cellAt(int x, int y) const;
 
     int selected_ = 0;
+    bool exitHeld_ = false;
     int pressedCell_ = -1;   // tile under a held stylus, for the press-in look
     bool findHeld_ = false;
     bool lockHeld_ = false;

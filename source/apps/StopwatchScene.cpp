@@ -74,13 +74,14 @@ void StopwatchScene::lapReset()
 
 void StopwatchScene::update(App& app, const Input& in, float dt)
 {
+    const bool backTap = back_.update(in);
     laps_.update(in, dt, ListView::kDpad, false);
     held_ = in.holdingIn(kLeftX, kBtnY, kBtnW, kBtnH) ? 0
           : in.holdingIn(kRightX, kBtnY, kBtnW, kBtnH) ? 1 : -1;
 
     if (in.pressed(KEY_A | KEY_R) || in.tappedIn(kRightX, kBtnY, kBtnW, kBtnH)) startStop();
     else if (in.pressed(KEY_X | KEY_L) || in.tappedIn(kLeftX, kBtnY, kBtnW, kBtnH)) lapReset();
-    else if (in.pressed(KEY_B)) {
+    else if ((in.pressed(KEY_B) || backTap)) {
         sound::play(Sfx::Close);
         app.pop();
     }
@@ -143,6 +144,7 @@ void StopwatchScene::drawTop(Gfx& g)
 
 void StopwatchScene::drawBottom(Gfx& g)
 {
+    back_.draw(g);
     const Stopwatch& sw = services::stopwatch();
     const bool stopped = !sw.running;
     const bool fresh = stopped && sw.elapsed(0) == 0 && sw.accumulatedMs == 0;

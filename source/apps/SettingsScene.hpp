@@ -3,6 +3,7 @@
 // Advanced page (the only place data encryption can be turned on).
 
 #include "core/Scene.hpp"
+#include "ui/Widgets.hpp"
 #include "ui/ListView.hpp"
 
 class SettingsScene : public Scene {
@@ -18,6 +19,7 @@ private:
     void lockMenu(App& app);
     void backupMenu(App& app);
     ListView list_;
+    BackButton back_;   // touch twin of B
 };
 
 class AdvancedScene : public Scene {
@@ -26,8 +28,10 @@ public:
     void drawTop(Gfx& g) override;
     void drawBottom(Gfx& g) override;
     const char* title() const override { return "Advanced"; }
+    bool usesFocus() const override { return true; }
 
 private:
     void toggleEncryption(App& app);
     int held_ = -1;
+    BackButton back_;   // touch twin of B
 };

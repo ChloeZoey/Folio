@@ -10,6 +10,7 @@
 #include "core/Input.hpp"
 #include "core/Sound.hpp"
 #include "ui/BigClock.hpp"
+#include "ui/Focus.hpp"
 #include "ui/Gfx.hpp"
 #include "ui/Icons.hpp"
 #include "ui/Theme.hpp"
@@ -234,6 +235,7 @@ void LockScene::drawBottom(Gfx& g)
         for (int k = 0; k < 12; k++) {
             const float x = kPadX + (k % 3) * (kKeyW + kKeyGap), y = kPadY + (k / 3) * (kKeyH + kKeyGap);
             const bool special = k == 9 || k == 11;
+            focus::add(x, y, kKeyW, kKeyH);
             if (k == 11) drawButton(g, x, y, kKeyW, kKeyH, "OK", heldKey_ == k, kAccentDeep);
             else {
                 g.roundRect(x, y + 2, kKeyW, kKeyH, 10, kShadow);

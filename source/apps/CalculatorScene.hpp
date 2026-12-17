@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "core/Scene.hpp"
+#include "ui/Widgets.hpp"
 #include "ui/ListView.hpp"
 
 class CalculatorScene : public Scene {
@@ -17,6 +18,7 @@ public:
     void drawTop(Gfx& g) override;
     void drawBottom(Gfx& g) override;
     const char* title() const override { return "Calculator"; }
+    bool usesFocus() const override { return true; }
 
 private:
     struct TapeLine {
@@ -41,4 +43,5 @@ private:
     std::string error_;
     int held_ = -1;
     bool second_ = false;
+    BackButton back_;   // touch twin of B
 };

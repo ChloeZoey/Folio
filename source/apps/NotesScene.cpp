@@ -168,8 +168,9 @@ void NotesScene::options(App& app, int noteId)
 
 void NotesScene::update(App& app, const Input& in, float dt)
 {
+    const bool backTap = back_.update(in);
     const int nCats = (int)notes::categories().size() + 1;
-    int hit = segmentedHit(in, 6, kCatY, 308, kCatH, nCats);
+    int hit = segmentedHit(in, kBackRight, kCatY, 314 - kBackRight, kCatH, nCats);
     if (in.pressed(KEY_L)) hit = (category_ + 1 + nCats - 1) % nCats;
     if (in.pressed(KEY_R)) hit = (category_ + 1 + 1) % nCats;
     if (hit >= 0 && hit - 1 != category_) {
@@ -192,7 +193,7 @@ void NotesScene::update(App& app, const Input& in, float dt)
     if (in.pressed(KEY_X) || in.tappedIn(kNewX, kBtnY, kNewW, kBtnH)) newTextNote(app);
     else if (in.tappedIn(kScribX, kBtnY, kScribW, kBtnH)) newScribble(app);
     else if (in.pressed(KEY_Y) && selectedNote() >= 0) options(app, notes::all()[selectedNote()].id);
-    else if (in.pressed(KEY_B)) {
+    else if ((in.pressed(KEY_B) || backTap)) {
         sound::play(Sfx::Close);
         app.pop();
     }
@@ -260,9 +261,10 @@ void NotesScene::drawTop(Gfx& g)
 
 void NotesScene::drawBottom(Gfx& g)
 {
+    back_.draw(g);
     std::vector<const char*> labels = {"All"};
     for (const auto& c : notes::categories()) labels.push_back(c.c_str());
-    drawSegmented(g, 6, kCatY, 308, kCatH, labels.data(), (int)labels.size(), category_ + 1, kAccentNotes);
+    drawSegmented(g, kBackRight, kCatY, 314 - kBackRight, kCatH, labels.data(), (int)labels.size(), category_ + 1, kAccentNotes);
 
     if (rows_.empty()) {
         drawEmptyState(g, 160, kListY + kListH * 0.5f, "No notes", "Tap + New note to write one");

@@ -22,7 +22,7 @@ using namespace theme;
 
 namespace {
 const u32 kAccentContacts = hex(0x7D4ED3);
-constexpr float kFindX = 6, kFindY = 6, kFindW = 220, kFindH = 26;
+constexpr float kFindX = 40, kFindY = 6, kFindW = 186, kFindH = 26;
 constexpr float kNewX = 232, kNewW = 82;
 constexpr float kListX = 6, kListY = 38, kListW = 290, kListH = 196;
 constexpr float kRailX = 298, kRailW = 20;
@@ -166,6 +166,7 @@ void ContactsScene::menu(App& app)
 
 void ContactsScene::update(App& app, const Input& in, float dt)
 {
+    const bool backTap = back_.update(in);
     // A-Z rail: drag to jump.
     railLetter_ = -1;
     if (in.touching && in.startedIn(kRailX, kListY, kRailW, kListH)) {
@@ -211,7 +212,7 @@ void ContactsScene::update(App& app, const Input& in, float dt)
         menu(app);
         return;
     }
-    if (in.pressed(KEY_B)) {
+    if ((in.pressed(KEY_B) || backTap)) {
         if (!filter_.empty()) {   // B clears a search first
             filter_.clear();
             refresh();
@@ -270,6 +271,7 @@ void ContactsScene::drawTop(Gfx& g)
 
 void ContactsScene::drawBottom(Gfx& g)
 {
+    back_.draw(g);
     std::string find = filter_.empty() ? "Find..." : "\"" + filter_ + "\"";
     g.roundRect(kFindX, kFindY, kFindW, kFindH, 13, held_ == 0 ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0xE8)));
     drawIcon(g, IconId::Find, kFindX + 16, kFindY + 13, 16, kInkSoft, kWhite);

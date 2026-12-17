@@ -43,3 +43,13 @@ void drawEmptyState(Gfx& g, float cx, float cy, const char* title, const char* h
 
 // Bottom hint line, e.g. " Select   Back" (button glyphs from the system font).
 void drawHints(Gfx& g, const char* hints);
+
+// Touch "back" button for the top-left of the bottom screen (the touch twin
+// of the B button). Call update() each frame; it returns true when tapped.
+struct BackButton {
+    float x = 6, y = 6, w = 30, h = 26;
+    bool held = false;
+    bool update(const Input& in);
+    void draw(Gfx& g) const;
+};
+constexpr float kBackRight = 40;   // first free x to the right of a BackButton

@@ -3,6 +3,7 @@
 // alarm list / world clock list on the touch screen.
 
 #include "core/Scene.hpp"
+#include "ui/Widgets.hpp"
 #include "ui/ListView.hpp"
 
 class ClockScene : public Scene {
@@ -25,4 +26,5 @@ private:
     int tab_ = 0;   // 0 alarms, 1 world
     ListView alarmList_, cityList_;
     int held_ = -1;   // 0 add button, 1 nightstand, 2 zone chip
+    BackButton back_;   // touch twin of B
 };

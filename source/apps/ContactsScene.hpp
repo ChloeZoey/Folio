@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "core/Scene.hpp"
+#include "ui/Widgets.hpp"
 #include "ui/ListView.hpp"
 
 class ContactsScene : public Scene {
@@ -28,6 +29,7 @@ private:
     ListView list_;
     int held_ = -1;
     int railLetter_ = -1;          // letter being touched on the rail
+    BackButton back_;   // touch twin of B
 };
 
 class ContactEditScene : public Scene {

@@ -66,6 +66,7 @@ void ZonePickerScene::choose(App& app, int index)
 
 void ZonePickerScene::update(App& app, const Input& in, float dt)
 {
+    const bool backTap = back_.update(in);
     int chosen = list_.update(in, dt);
     if (chosen >= 0) {
         choose(app, chosen);
@@ -76,7 +77,7 @@ void ZonePickerScene::update(App& app, const Input& in, float dt)
         dst_ = !dst_;
         sound::play(Sfx::Toggle);
     }
-    if (in.pressed(KEY_B)) {
+    if ((in.pressed(KEY_B) || backTap)) {
         sound::play(Sfx::Close);
         app.pop();
     }
@@ -113,7 +114,8 @@ void ZonePickerScene::drawTop(Gfx& g)
 
 void ZonePickerScene::drawBottom(Gfx& g)
 {
-    g.text(mode_ == HomeZone ? "Choose your city" : "Choose a city", 12, 9, 0.55f, kInk);
+    back_.draw(g);
+    g.text(mode_ == HomeZone ? "Choose your city" : "Choose a city", 44, 9, 0.55f, kInk);
     drawChip(g, kDstX, kDstY, kDstW, kDstH, dst_ ? "Summer time: on" : "Summer time: off",
              dst_, dstHeld_, kAccentClock);
 

@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "core/Scene.hpp"
+#include "ui/Widgets.hpp"
 #include "ui/ListView.hpp"
 
 struct DayItem {
@@ -54,6 +55,7 @@ private:
     std::vector<AgendaRow> agenda_;
     ListView list_;
     int held_ = -1;
+    BackButton back_;   // touch twin of B
 };
 
 class EventEditScene : public Scene {
@@ -63,6 +65,7 @@ public:
     void drawTop(Gfx& g) override;
     void drawBottom(Gfx& g) override;
     const char* title() const override { return isNew_ ? "New Event" : "Edit Event"; }
+    bool usesFocus() const override { return true; }
 
 private:
     void close(App& app);

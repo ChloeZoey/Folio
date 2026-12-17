@@ -43,6 +43,7 @@ constexpr float kDockBtnW = 96.0f;
 constexpr float kDockBtnH = 32.0f;
 constexpr float kFindX = 8.0f;
 constexpr float kLockX = Gfx::kBottomW - 8.0f - kDockBtnW;
+constexpr float kExitX = 116.0f, kExitW = 88.0f;   // between Find and Lock
 
 void cellOrigin(int i, float& x, float& y)
 {
@@ -83,6 +84,7 @@ void LauncherScene::update(App& app, const Input& in, float dt)
 
     if (in.pressed(KEY_A)) open(app, selected_);
     if (in.pressed(KEY_START)) app.quit();
+    exitHeld_ = in.holdingIn(kExitX, kDockY + 3, kExitW, kDockBtnH - 6);
     if (in.pressed(KEY_Y)) { sound::play(Sfx::Open); app.push(std::make_unique<FindScene>()); }
     if (in.pressed(KEY_SELECT)) lockOrExplain(app);
 
@@ -96,6 +98,7 @@ void LauncherScene::update(App& app, const Input& in, float dt)
         if (hit >= 0 && hit == cellAt(in.startX, in.startY)) open(app, hit);
         if (in.tappedIn(kFindX, kDockY, kDockBtnW, kDockBtnH)) { sound::play(Sfx::Open); app.push(std::make_unique<FindScene>()); }
         if (in.tappedIn(kLockX, kDockY, kDockBtnW, kDockBtnH)) lockOrExplain(app);
+        if (in.tappedIn(kExitX, kDockY + 3, kExitW, kDockBtnH - 6)) { app.quit(); return; }
     }
 
     pressedCell_ = in.touching ? cellAt(in.startX, in.startY) : -1;
@@ -163,5 +166,5 @@ void LauncherScene::drawBottom(Gfx& g)
     g.roundRect(4, kDockY - 4, Gfx::kBottomW - 8, kDockBtnH + 8, 14, ui(hex(0xFFFFFF, 0x70)));
     drawIconButton(g, kFindX, kDockY, kDockBtnW, kDockBtnH, IconId::Find, "Find", findHeld_, kAccentDeep);
     drawIconButton(g, kLockX, kDockY, kDockBtnW, kDockBtnH, IconId::Lock, "Lock", lockHeld_, kAccentDeep);
-    g.text("START  Exit", Gfx::kBottomW * 0.5f, kDockY + 9, 0.4f, kInkSoft, Align::Center);
+    drawChip(g, kExitX, kDockY + 3, kExitW, kDockBtnH - 6, "Exit", false, exitHeld_, kAccentDeep);
 }

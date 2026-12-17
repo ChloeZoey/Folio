@@ -11,6 +11,7 @@
 #include "core/App.hpp"
 #include "core/Clock.hpp"
 #include "core/Sound.hpp"
+#include "ui/Focus.hpp"
 #include "ui/Gfx.hpp"
 #include "ui/Segment.hpp"
 #include "ui/Theme.hpp"
@@ -22,7 +23,7 @@ namespace {
 const u32 kAccentTimer = hex(0xF0761C);
 constexpr int kMaxTimers = 8;
 const char* const kTabs[] = {"New", "Timers"};
-constexpr float kTabX = 8, kTabY = 6, kTabW = 304, kTabH = 26;
+constexpr float kTabX = 42, kTabY = 6, kTabW = 270, kTabH = 26;
 
 struct Preset { const char* label; int seconds; const char* name; };
 const Preset kPresets[] = {
@@ -133,6 +134,7 @@ void TimerScene::start(App& app, long long ms, const char* label)
 
 void TimerScene::update(App& app, const Input& in, float dt)
 {
+    const bool backTap = back_.update(in);
     t_ += dt;
     int hit = segmentedHit(in, kTabX, kTabY, kTabW, kTabH, 2);
     if (in.pressed(KEY_L)) hit = 0;
@@ -141,7 +143,7 @@ void TimerScene::update(App& app, const Input& in, float dt)
         tab_ = hit;
         sound::play(Sfx::Toggle);
     }
-    if (in.pressed(KEY_B)) {
+    if ((in.pressed(KEY_B) || backTap)) {
         sound::play(Sfx::Close);
         app.pop();
         return;
@@ -298,6 +300,7 @@ void TimerScene::drawNew(Gfx& g)
     for (int i = 0; i < 12; i++) {
         float x, y;
         keyRect(i, x, y);
+        focus::add(x, y, kKeyW, kKeyH);
         const bool held = held_ == i;
         g.roundRect(x, y + 1.5f, kKeyW, kKeyH, 10, kShadow);
         g.roundRectV(x, y + (held ? 1.5f : 0), kKeyW, kKeyH, 10,
@@ -339,6 +342,7 @@ void TimerScene::drawTimers(Gfx& g)
 
 void TimerScene::drawBottom(Gfx& g)
 {
+    back_.draw(g);
     char second[24];
     snprintf(second, sizeof second, "Timers (%d)", (int)services::timers().size());
     const char* tabs[] = {kTabs[0], second};

@@ -18,6 +18,7 @@
 #include "scenes/DatePickerScene.hpp"
 #include "scenes/DialogScene.hpp"
 #include "scenes/TextEditScene.hpp"
+#include "ui/Focus.hpp"
 #include "ui/Gfx.hpp"
 #include "ui/Theme.hpp"
 #include "ui/Widgets.hpp"
@@ -192,9 +193,10 @@ void CalendarScene::openDay(App& app)
 
 void CalendarScene::update(App& app, const Input& in, float dt)
 {
+    const bool backTap = back_.update(in);
     if (date::today() != cachedToday_) refresh();   // crossed midnight
 
-    int hit = segmentedHit(in, 6, kTabY, 308, kTabH, 3);
+    int hit = segmentedHit(in, kBackRight, kTabY, 314 - kBackRight, kTabH, 3);
     if (in.pressed(KEY_SELECT)) hit = (view_ + 1) % 3;
     if (hit >= 0 && hit != view_) {
         view_ = hit;
@@ -209,7 +211,7 @@ void CalendarScene::update(App& app, const Input& in, float dt)
         if (view_ == 2) list_.setSelected(0);
         sound::play(Sfx::Tap);
     }
-    if (in.pressed(KEY_B)) {
+    if ((in.pressed(KEY_B) || backTap)) {
         sound::play(Sfx::Close);
         app.pop();
         return;
@@ -440,7 +442,8 @@ void CalendarScene::drawAgenda(Gfx& g)
 
 void CalendarScene::drawBottom(Gfx& g)
 {
-    drawSegmented(g, 6, kTabY, 308, kTabH, kViews, 3, view_, kAccentCal);
+    back_.draw(g);
+    drawSegmented(g, kBackRight, kTabY, 314 - kBackRight, kTabH, kViews, 3, view_, kAccentCal);
     if (view_ == 0) drawMonth(g);
     else if (view_ == 1) drawWeek(g);
     else drawAgenda(g);
@@ -583,6 +586,8 @@ void EventEditScene::drawBottom(Gfx& g)
     if (!e) return;
     const u32 accent = eventColor(e->color);
 
+    focus::add(kFX, kTitleY, kFW, kTitleH);
+    focus::add(kFX, kDateY, 200, kRowH);
     g.roundRect(kFX, kTitleY, kFW, kTitleH, 10, held_ == 0 ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0xE8)));
     g.text("EVENT", kFX + 10, kTitleY + 2, 0.38f, kInkSoft);
     g.text(e->title.empty() ? "Tap to name it" : e->title.c_str(), kFX + 10, kTitleY + 15, 0.52f,
@@ -615,6 +620,7 @@ void EventEditScene::drawBottom(Gfx& g)
     g.text("COLOR", kFX + 2, kColY + 5, 0.4f, kInkSoft);
     for (int c = 0; c < kEventColorCount; c++) {
         const float cx = kFX + 70 + c * 38 + 17, cy = kColY + 12;
+        focus::add(kFX + 70 + c * 38, kColY, 34, 24);
         if (c == e->color) g.circle(cx, cy, 12, fade(eventColor(c), 0.35f));
         g.circle(cx, cy, 8, eventColor(c));
     }

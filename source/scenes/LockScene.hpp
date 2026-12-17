@@ -23,6 +23,7 @@ public:
     void drawTop(Gfx& g) override;
     void drawBottom(Gfx& g) override;
     const char* title() const override { return mode_ == Unlock ? "Locked" : "Security"; }
+    bool usesFocus() const override { return type_ == lock::Type::Pin; }
     bool handlesStart() const override { return true; }
 
 private:

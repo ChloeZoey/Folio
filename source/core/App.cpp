@@ -13,6 +13,7 @@
 #include "core/Sound.hpp"
 #include "core/Storage.hpp"
 #include "hw/HandwritingStore.hpp"
+#include "ui/Focus.hpp"
 #include "scenes/LauncherScene.hpp"
 #include "scenes/LockScene.hpp"
 #include "ui/Theme.hpp"
@@ -180,7 +181,9 @@ void App::update(float dt)
         goHome();
         return;
     }
-    top->update(*this, input_, dt);
+    if (top != focusScene_) { focus::reset(); focusScene_ = top; }
+    const Input in = focus::filter(input_, top->usesFocus());
+    top->update(*this, in, dt);
     if (!ops_.empty()) startNextOp();
 }
 
@@ -228,8 +231,20 @@ void App::render()
 
 void App::drawScene(Scene& scene, bool top)
 {
-    if (top) scene.drawTop(gfx_);
-    else scene.drawBottom(gfx_);
+    if (top) {
+        scene.drawTop(gfx_);
+    } else {
+        // The top scene's controls are recorded for D-pad focus.
+        const bool active = !tr_.active && !stack_.empty() && &scene == stack_.back().get();
+        if (active) focus::beginRecording();
+        scene.drawBottom(gfx_);
+        if (active) {
+            focus::endRecording();
+            gfx_.setDepth(0.0f);
+            gfx_.unclip();
+            if (scene.usesFocus()) focus::draw(gfx_);
+        }
+    }
     gfx_.setDepth(0.0f);
     gfx_.unclip();
 }

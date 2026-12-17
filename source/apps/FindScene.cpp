@@ -26,7 +26,7 @@
 using namespace theme;
 
 namespace {
-constexpr float kBoxX = 6, kBoxY = 6, kBoxW = 308, kBoxH = 28;
+constexpr float kBoxX = 40, kBoxY = 6, kBoxW = 274, kBoxH = 28;
 constexpr float kListY = 40, kListH = 194;
 
 std::string lowerStr(std::string s)
@@ -158,6 +158,7 @@ void FindScene::open(App& app, const Hit& h)
 
 void FindScene::update(App& app, const Input& in, float dt)
 {
+    const bool backTap = back_.update(in);
     if (!asked_) {   // open the keyboard straight away
         asked_ = true;
         ask(app);
@@ -173,7 +174,7 @@ void FindScene::update(App& app, const Input& in, float dt)
         ask(app);
         return;
     }
-    if (in.pressed(KEY_B)) {
+    if ((in.pressed(KEY_B) || backTap)) {
         sound::play(Sfx::Close);
         app.pop();
     }
@@ -218,6 +219,7 @@ void FindScene::drawTop(Gfx& g)
 
 void FindScene::drawBottom(Gfx& g)
 {
+    back_.draw(g);
     g.roundRect(kBoxX, kBoxY, kBoxW, kBoxH, 14, held_ == 0 ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0xE8)));
     drawIcon(g, IconId::Find, kBoxX + 16, kBoxY + 14, 16, kInkSoft, kWhite);
     g.text(query_.empty() ? "Tap to search" : query_.c_str(), kBoxX + 30, kBoxY + 6, 0.5f, query_.empty() ? kInkSoft : kInk);

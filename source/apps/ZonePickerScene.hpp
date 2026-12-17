@@ -3,6 +3,7 @@
 // time zone (needed for world clocks) or to add a world clock.
 
 #include "core/Scene.hpp"
+#include "ui/Widgets.hpp"
 #include "ui/ListView.hpp"
 
 class ZonePickerScene : public Scene {
@@ -22,4 +23,5 @@ private:
     ListView list_;
     bool dst_ = false;
     bool dstHeld_ = false;
+    BackButton back_;   // touch twin of B
 };

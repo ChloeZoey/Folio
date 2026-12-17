@@ -10,6 +10,7 @@
 #include "core/Json.hpp"
 #include "core/Sound.hpp"
 #include "core/Storage.hpp"
+#include "ui/Focus.hpp"
 #include "ui/Gfx.hpp"
 #include "ui/Theme.hpp"
 #include "ui/Widgets.hpp"
@@ -21,9 +22,9 @@ namespace {
 const u32 kAccentCalc = hex(0x46536A);
 const u32 kOpColor = hex(0xF0A030);
 constexpr int kCols = 5, kRows = 6;
-constexpr float kPadX = 4, kPadY = 4, kGap = 3;
+constexpr float kPadX = 4, kPadY = 36, kGap = 3;   // back button above the keys
 constexpr float kKeyW = (320 - 2 * kPadX - (kCols - 1) * kGap) / kCols;
-constexpr float kKeyH = (240 - 2 * kPadY - (kRows - 1) * kGap) / kRows;
+constexpr float kKeyH = (240 - kPadY - 4 - (kRows - 1) * kGap) / kRows;
 constexpr size_t kMaxTape = 50;
 const char* const kFile = "calculator.json";
 
@@ -214,6 +215,7 @@ void CalculatorScene::press(int i, bool second)
 
 void CalculatorScene::update(App& app, const Input& in, float dt)
 {
+    const bool backTap = back_.update(in);
     second_ = (in.held & KEY_L) != 0;
     tapeList_.update(in, dt, ListView::kDpad, false);
 
@@ -236,7 +238,7 @@ void CalculatorScene::update(App& app, const Input& in, float dt)
         sound::play(Sfx::Tap);
     }
     if (in.pressed(KEY_Y)) press(kDelKey, false);
-    if (in.pressed(KEY_B)) {
+    if ((in.pressed(KEY_B) || backTap)) {
         sound::play(Sfx::Close);
         app.pop();
     }
@@ -300,10 +302,12 @@ void CalculatorScene::drawTop(Gfx& g)
 
 void CalculatorScene::drawBottom(Gfx& g)
 {
+    back_.draw(g);
     for (int i = 0; i < kRows * kCols; i++) {
         const Key& k = kKeys[i];
         float x, y;
         keyRect(i, x, y);
+        focus::add(x, y, kKeyW, kKeyH);
         const bool held = held_ == i;
         const float dy = held ? 1.5f : 0;
         u32 top, bot, ink = kInk;

@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "core/Scene.hpp"
+#include "ui/Widgets.hpp"
 #include "hw/Handwriting.hpp"
 
 class InkRecorderScene : public Scene {
@@ -26,4 +27,5 @@ private:
     int saved_ = 0, total_ = 0, readOk_ = 0;
     std::string lastPrompt_, lastRead_;
     int held_ = -1;
+    BackButton back_;   // touch twin of B
 };

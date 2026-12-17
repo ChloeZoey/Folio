@@ -6,6 +6,7 @@
 
 #include "apps/ScribbleScene.hpp"
 #include "core/Scene.hpp"
+#include "ui/Widgets.hpp"
 #include "ui/ListView.hpp"
 
 class NotesScene : public Scene {
@@ -32,4 +33,5 @@ private:
     // Selected scribble, for the top-screen preview.
     int previewId_ = -1;
     std::vector<ScribbleScene::Stroke> preview_;
+    BackButton back_;   // touch twin of B
 };

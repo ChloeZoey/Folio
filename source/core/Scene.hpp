@@ -33,6 +33,10 @@ public:
     // scene above it was popped (e.g. to reload data an editor changed).
     virtual void onResume(App& app) { (void)app; }
 
+    // D-pad moves a highlight between the bottom screen's buttons and A taps
+    // it (see ui/Focus.hpp). For scenes that don't use the D-pad themselves.
+    virtual bool usesFocus() const { return false; }
+
     // Called every frame before the screens are drawn, for scenes that paint
     // into their own render targets (e.g. the scribble canvas).
     virtual void drawOffscreen(Gfx& g) { (void)g; }

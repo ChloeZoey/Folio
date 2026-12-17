@@ -6,6 +6,7 @@
 #include "core/Clock.hpp"
 #include "core/Settings.hpp"
 #include "core/SystemStatus.hpp"
+#include "ui/Focus.hpp"
 #include "ui/Gfx.hpp"
 #include "ui/Theme.hpp"
 
@@ -21,6 +22,7 @@ void drawPanel(Gfx& g, float x, float y, float w, float h, float r)
 void drawButton(Gfx& g, float x, float y, float w, float h, const char* label,
                 bool pressed, u32 accent)
 {
+    focus::add(x, y, w, h);
     const float r = h * 0.35f;
     const float lift = pressed ? 0.0f : 2.0f;
     g.roundRect(x, y + 2, w, h, r, kShadow);
@@ -35,6 +37,7 @@ void drawButton(Gfx& g, float x, float y, float w, float h, const char* label,
 void drawIconButton(Gfx& g, float x, float y, float w, float h, IconId icon, const char* label,
                     bool pressed, u32 accent)
 {
+    focus::add(x, y, w, h);
     const float r = h * 0.35f;
     const float lift = pressed ? 0.0f : 1.5f;
     const float top = y + 1.5f - lift;
@@ -148,10 +151,12 @@ void drawBackdrop(Gfx& g, float timeSec, float alpha)
 }
 
 #include "core/Input.hpp"
+#include "ui/Focus.hpp"
 
 void drawSegmented(Gfx& g, float x, float y, float w, float h,
                    const char* const* labels, int count, int selected, u32 accent)
 {
+    for (int i = 0; i < count; i++) focus::add(x + w * i / count, y, w / count, h);
     const float r = h * 0.5f;
     g.roundRect(x, y, w, h, r, inkA(0x14));
     const float segW = w / count;
@@ -186,6 +191,7 @@ void drawToggle(Gfx& g, float x, float y, bool on, u32 accent)
 void drawChip(Gfx& g, float x, float y, float w, float h, const char* label,
               bool active, bool pressed, u32 accent)
 {
+    focus::add(x, y, w, h);
     const float r = h * 0.5f;
     if (active) {
         g.roundRectV(x, y, w, h, r, lerp(accent, kWhite, 0.2f), accent);
@@ -208,4 +214,19 @@ void drawHints(Gfx& g, const char* hints)
 {
     const float scale = 0.42f;
     g.text(hints, g.width() - 8, g.height() - g.lineHeight(scale) - 3, scale, kInkSoft, Align::Right);
+}
+
+bool BackButton::update(const Input& in)
+{
+    held = in.holdingIn(x, y, w, h);
+    return in.tappedIn(x, y, w, h);
+}
+
+void BackButton::draw(Gfx& g) const
+{
+    focus::add(x, y, w, h);
+    const float r = h * 0.5f;
+    g.roundRect(x, y + 1, w, h, r, kShadow);
+    g.roundRect(x, y, w, h, r, held ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0xE8)));
+    drawIcon(g, IconId::Back, x + w * 0.5f, y + h * 0.5f, 16, kInk, kWhite);
 }
