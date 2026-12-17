@@ -9,6 +9,17 @@
 struct Input;
 class Gfx;
 
+// The editor's toolbar across the top of the bottom screen: small icon
+// buttons (Cancel, switch input method | Done) at the ends, and between them
+// a strip where the input method shows its suggestions. The input method
+// has the rest of the screen, from kImTop down.
+namespace imbar {
+constexpr float kY = 4, kH = 28, kBtnW = 40;
+constexpr float kCancelX = 4, kSwitchX = 48, kDoneX = 320 - 4 - kBtnW;
+constexpr float kStripX = 96, kStripW = kDoneX - 8 - kStripX;
+constexpr float kImTop = 36;
+} // namespace imbar
+
 struct TextEvent {
     enum Type { Insert, Backspace, Enter, Left, Right, Done, Cancel } type;
     std::string text;   // for Insert
@@ -19,7 +30,8 @@ public:
     virtual ~InputMethod() = default;
     // Reads touch/buttons for this frame and appends any resulting edits.
     virtual void update(const Input& in, float dt, std::vector<TextEvent>& out) = 0;
-    // Draws on the bottom screen. The top 34 px are the editor's toolbar.
+    // Draws on the bottom screen: suggestions in the toolbar strip, the rest
+    // from imbar::kImTop down.
     virtual void draw(Gfx& g) = 0;
     virtual const char* name() const = 0;
     // The editor suggests a capital letter (start of text or sentence).

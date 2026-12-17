@@ -204,6 +204,24 @@ void drawChip(Gfx& g, float x, float y, float w, float h, const char* label,
            active ? kWhite : kInk, Align::Center);
 }
 
+void drawIconChip(Gfx& g, float x, float y, float w, float h, IconId icon,
+                  bool active, bool pressed, u32 accent)
+{
+    focus::add(x, y, w, h);
+    const float r = h * 0.5f;
+    u32 bg;
+    if (active) {
+        const u32 top = lerp(accent, kWhite, 0.2f);
+        g.roundRectV(x, y, w, h, r, pressed ? lerp(top, kInk, 0.2f) : top, pressed ? lerp(accent, kInk, 0.2f) : accent);
+        bg = accent;
+    } else {
+        bg = pressed ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0xE8));
+        g.roundRect(x, y + 1, w, h, r, kShadow);
+        g.roundRect(x, y, w, h, r, bg);
+    }
+    drawIcon(g, icon, x + w * 0.5f, y + h * 0.5f, 32, active ? kWhite : kInk, bg);
+}
+
 void drawEmptyState(Gfx& g, float cx, float cy, const char* title, const char* hint)
 {
     g.text(title, cx, cy - 16, 0.6f, kInkSoft, Align::Center);

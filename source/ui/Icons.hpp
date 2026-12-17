@@ -9,9 +9,10 @@ class Gfx;
 enum class IconId {
     Clock, Timer, Stopwatch, Calculator, Contacts, Notes, Calendar, Todo, Settings,
     Find, Lock, Back,
+    Close, Check, Keyboard, Pen,   // text editor toolbar
 };
 
-// Glyph centered on (cx, cy), designed on a 40-unit grid scaled to `size`.
+// Glyph centered on (cx, cy), designed on a 32-unit grid scaled to `size`.
 // fg is the glyph color; bg is used for cut-outs (pass the surface color).
 void drawIcon(Gfx& g, IconId id, float cx, float cy, float size, u32 fg, u32 bg);
 

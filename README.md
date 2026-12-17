@@ -21,16 +21,19 @@ The touch screen is for doing (keyboard, lists, drawing); the top screen shows t
 
 ## Handwriting
 
-Every text field can take handwriting instead of the keyboard: tap the button between
-Cancel and Done to switch (PocketOS remembers your choice). There is no special alphabet
+Every text field can take handwriting instead of the keyboard: tap the pen button next to
+the ✕ (Cancel) at the top left to switch, and the keyboard button to switch back
+(PocketOS remembers your choice). There is no special alphabet
 to learn. Write words the way you normally print them, capitals or lowercase, in any
 stroke order, dotting i's and crossing t's whenever you like.
 
 - Pause briefly after a word and it becomes text (with a space before it when needed).
   Space and Enter do it right away.
-- Other readings of the last word appear above the pad; tap one to fix it. PocketOS then
+- Other readings of the last word appear in the bar at the top; tap one to fix it (or
+  pick it with the Circle Pad and A). PocketOS then
   remembers how you write the misread letters, and the word itself.
-- Del (or B) removes the last stroke while there is ink, otherwise a character.
+- Del (or B) removes the last stroke while there is ink, otherwise a character. Space and
+  Enter are Y and X.
 - Letters should be separate: joined-up cursive isn't recognized.
 
 Recognition runs on the console: letter shapes are matched as point clouds, then whole
@@ -126,10 +129,27 @@ letter shapes (and a proof sheet); `tools/gen_words.py` regenerates the dictiona
 | SELECT | Lock (on the launcher) |
 | START | Back to the launcher; exits from the launcher |
 
-In the keyboard: B backspace, Y space, L shift, R symbols, START done. The bar above the
-keys suggests how to finish the word you're typing (or fixes a typo); tap one to use it.
-It learns the words you save. Turn it off in Settings → Word suggestions.
-In handwriting: B undoes the last stroke (or deletes), Y space, START done.
+### Text editor
+
+The bar at the top of the touch screen has ✕ (Cancel), the input method switch (it shows
+the one you'd switch to: a pen for handwriting, a keyboard for the keyboard) and ✓ (Done)
+at the right. Between them are word suggestions: how to finish the word you're typing, or
+a fix for a typo; tap one to use it. It learns the words you save. Turn it off in
+Settings → Word suggestions.
+
+Everything can be typed with the buttons alone:
+
+| Input | Action |
+|---|---|
+| Circle Pad | Show a highlight and move it over the keys, the suggestions and the bar buttons |
+| A | Press the highlighted key, suggestion or button (no highlight: Done, in one-line fields) |
+| D-Pad | Move the text cursor |
+| B | Backspace (hold to repeat); in handwriting, undoes the last stroke first |
+| Y / X | Space / Enter (a new line, or Done in one-line fields) |
+| L / R | Shift (twice quickly: caps lock) / symbols |
+| START / SELECT | Done / Cancel |
+
+Touching the screen hides the highlight; the Circle Pad brings it back where it was.
 
 ## Code layout
 

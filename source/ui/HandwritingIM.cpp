@@ -3,8 +3,8 @@
 //    in any stroke order, with dots and crosses added whenever.
 //  - Pausing for a moment turns the ink into text (with a space before it
 //    when needed). Space / Enter do it right away.
-//  - The bar above the pad offers other readings of the last word; tapping
-//    one fixes the word and teaches the recognizer (saved privately).
+//  - The editor's toolbar strip offers other readings of the last word;
+//    tapping one fixes the word and teaches the recognizer (saved privately).
 //  - Del removes the last stroke while there is ink, otherwise a character.
 //  - When the ink reaches the right edge it slides left to make room.
 
@@ -34,14 +34,16 @@ using namespace theme;
 
 namespace {
 
-// Layout (bottom screen; the editor's toolbar uses y < 34).
-constexpr float kCandX = 4, kCandY = 37, kCandH = 24;
+// Layout (bottom screen). Candidates go in the editor's toolbar strip, so
+// the pad reaches up to just below the toolbar: taller than the shared
+// hwpad rect (same x, guide lines and bottom, so ink means the same).
+constexpr float kCandX = imbar::kStripX, kCandY = imbar::kY, kCandW = imbar::kStripW, kCandH = imbar::kH;
 using hwpad::kPadX;
-using hwpad::kPadY;
 using hwpad::kPadW;
-using hwpad::kPadH;
 using hwpad::kBaseline;
 using hwpad::kXHeight;
+constexpr float kPadY = imbar::kImTop + 2;
+constexpr float kPadH = hwpad::kPadY + hwpad::kPadH - kPadY;
 constexpr float kBtnY = 210, kBtnH = 27;
 constexpr float kSpaceX = 4, kSpaceW = 150;
 constexpr float kDelX = 158, kDelW = 76;
@@ -243,8 +245,8 @@ void HandwritingIM::layoutCandidates(Gfx* g)
     float x = kCandX;
     for (const std::string& a : last_.alternatives) {
         const float tw = g ? g->textWidth(a.c_str(), 0.5f) : 8.0f * a.size();
-        const float w = std::min(150.0f, std::max(44.0f, tw + 20));
-        if (x + w > kCandX + kPadW) break;
+        const float w = std::min(kCandW, std::max(40.0f, tw + 18));
+        if (x + w > kCandX + kCandW) break;
         candX_.push_back(x);
         candW_.push_back(w);
         x += w + 4;
@@ -289,9 +291,8 @@ void HandwritingIM::update(const Input& in, float dt, std::vector<TextEvent>& ou
 
     // --- suggestions -------------------------------------------------------
     candHeld_ = -1;
-    if (in.touching && in.startedIn(kCandX, kCandY, kPadW, kCandH) && in.touchIn(kCandX, kCandY, kPadW, kCandH))
-        candHeld_ = candidateAt(in.x);
-    if (in.tap && in.startedIn(kCandX, kCandY, kPadW, kCandH)) {
+    if (in.holdingIn(kCandX, kCandY, kCandW, kCandH)) candHeld_ = candidateAt(in.x);
+    if (in.tap && in.startedIn(kCandX, kCandY, kCandW, kCandH)) {
         const int c = candidateAt(in.x);
         if (c >= 0) choose((size_t)c, out);
     }
@@ -337,7 +338,9 @@ void HandwritingIM::draw(Gfx& g)
             drawChip(g, candX_[i], kCandY, candW_[i], kCandH, last_.alternatives[i].c_str(), false, candHeld_ == (int)i,
                      kAccentDeep);
     } else if (ink_.empty()) {
-        g.text(hasLast_ ? "" : "Pause after a word. Fixes appear here.", 160, kCandY + 5, 0.42f, kInkSoft, Align::Center);
+        if (!hasLast_)
+            g.text("Fixes appear here", kCandX + kCandW * 0.5f, kCandY + (kCandH - g.lineHeight(0.42f)) * 0.5f, 0.42f,
+                   kInkSoft, Align::Center);
     }
 
     // Pad
@@ -349,7 +352,7 @@ void HandwritingIM::draw(Gfx& g)
     for (float x = kPadX + 8; x < kPadX + kPadW - 8; x += 10)   // x-height, dashed
         g.rect(x, kBaseline - kXHeight, 5, 1, lerp(kAccent, ui(kWhite), 0.75f));
     if (ink_.empty() && !hasLast_)
-        g.text("Write here, the way you normally print", 160, kPadY + 14, 0.45f, kInkSoft, Align::Center);
+        g.text("Write here, the way you normally print", 160, kPadY + 22, 0.45f, kInkSoft, Align::Center);
 
     for (const auto& s : ink_) {
         if (s.size() == 1) {
