@@ -146,6 +146,16 @@ void drawIcon(Gfx& g, IconId id, float cx, float cy, float size, u32 fg, u32 bg)
         g.tri(X(9.7f), Y(18.7f), X(13.3f), Y(22.3f), X(7), Y(25), fg);
         R(14, 24, 12, 2, fg);
         break;
+
+    case IconId::Level:   // spirit level: a bar with a vial window and its bubble
+        g.roundRect(std::round(X(2)), std::round(Y(9)), std::round(28 * u), std::round(14 * u), 2.5f * u, fg);
+        g.roundRect(std::round(X(8)), std::round(Y(12)), std::round(16 * u), std::round(8 * u), 4 * u, bg);
+        R(11, 12, 1, 8, fg);   // marks either side of the bubble
+        R(20, 12, 1, 8, fg);
+        g.circle(X(16), Y(16), 2.6f * u, fg);
+        g.circle(X(5), Y(16), 1.2f * u, bg);   // end screws
+        g.circle(X(27), Y(16), 1.2f * u, bg);
+        break;
     }
 }
 
