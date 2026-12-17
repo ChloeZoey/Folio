@@ -1,0 +1,45 @@
+#include "core/Settings.hpp"
+
+#include "core/Json.hpp"
+#include "core/Storage.hpp"
+
+namespace {
+Settings g_settings;
+const char* const kFile = "settings.json";
+}
+
+Settings& settings() { return g_settings; }
+
+void Settings::load()
+{
+    json::Ref root = json::load(storage::path(kFile));
+    if (!root) return;
+    json_t* r = root.get();
+    use24h = json::boolean(r, "use24h", use24h);
+    sounds = json::boolean(r, "sounds", sounds);
+    theme = (int)json::integer(r, "theme", theme);
+    homeZoneSet = json::boolean(r, "homeZoneSet", homeZoneSet);
+    homeUtcOffset = (int)json::integer(r, "homeUtcOffset", homeUtcOffset);
+    lockType = (int)json::integer(r, "lockType", lockType);
+    lockSalt = json::str(r, "lockSalt");
+    lockHash = json::str(r, "lockHash");
+    lockAfterMinutes = (int)json::integer(r, "lockAfterMinutes", lockAfterMinutes);
+    encryptData = json::boolean(r, "encryptData", encryptData);
+}
+
+bool Settings::save() const
+{
+    json::Ref root(json_object());
+    json_t* r = root.get();
+    json::set(r, "use24h", use24h);
+    json::set(r, "sounds", sounds);
+    json::set(r, "theme", theme);
+    json::set(r, "homeZoneSet", homeZoneSet);
+    json::set(r, "homeUtcOffset", homeUtcOffset);
+    json::set(r, "lockType", lockType);
+    json::set(r, "lockSalt", lockSalt);
+    json::set(r, "lockHash", lockHash);
+    json::set(r, "lockAfterMinutes", lockAfterMinutes);
+    json::set(r, "encryptData", encryptData);
+    return json::save(storage::path(kFile), r);
+}

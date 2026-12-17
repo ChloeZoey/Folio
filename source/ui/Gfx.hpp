@@ -29,6 +29,11 @@ public:
     float height() const { return kH; }
 
     void setDepth(float depth) { depth_ = depth; ox_ = eye_ * depth; }
+
+    // Restrict drawing to a screen rect (in screen coordinates). Nest-free:
+    // call unclip() before clipping elsewhere.
+    void clip(float x, float y, float w, float h);
+    void unclip();
     float depth() const { return depth_; }
 
     // --- shapes ----------------------------------------------------------

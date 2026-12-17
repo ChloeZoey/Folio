@@ -8,7 +8,7 @@
 #include "apps/AppRegistry.hpp"
 #include "core/App.hpp"
 #include "core/Clock.hpp"
-#include "scenes/PlaceholderScene.hpp"
+#include "core/Sound.hpp"
 #include "ui/Gfx.hpp"
 #include "ui/Segment.hpp"
 #include "ui/Theme.hpp"
@@ -51,7 +51,8 @@ int LauncherScene::cellAt(int x, int y) const
 
 void LauncherScene::open(App& app, int index)
 {
-    app.push(std::make_unique<PlaceholderScene>(apps::get(index)));
+    sound::play(Sfx::Open);
+    app.push(apps::create(index));
 }
 
 void LauncherScene::update(App& app, const Input& in, float dt)

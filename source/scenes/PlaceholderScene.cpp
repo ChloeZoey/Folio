@@ -4,6 +4,7 @@
 #include <cstdio>
 
 #include "core/App.hpp"
+#include "core/Sound.hpp"
 #include "ui/Gfx.hpp"
 #include "ui/Theme.hpp"
 #include "ui/Widgets.hpp"
@@ -17,7 +18,10 @@ constexpr float kBackX = 90, kBackY = 180, kBackW = 140, kBackH = 40;
 void PlaceholderScene::update(App& app, const Input& in, float)
 {
     backHeld_ = in.holdingIn(kBackX, kBackY, kBackW, kBackH);
-    if (in.pressed(KEY_B | KEY_START) || in.tappedIn(kBackX, kBackY, kBackW, kBackH)) app.pop();
+    if (in.pressed(KEY_B | KEY_START) || in.tappedIn(kBackX, kBackY, kBackW, kBackH)) {
+        sound::play(Sfx::Close);
+        app.pop();
+    }
 }
 
 void PlaceholderScene::drawTop(Gfx& g)

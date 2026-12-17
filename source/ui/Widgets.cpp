@@ -120,3 +120,66 @@ void drawBackdrop(Gfx& g, float timeSec, float alpha)
     // Soft light bloom in the upper corner.
     g.circle(W * 0.82f, H * 0.08f, 90, fade(hex(0xFFFFFF, 0x50), alpha));
 }
+
+#include "core/Input.hpp"
+
+void drawSegmented(Gfx& g, float x, float y, float w, float h,
+                   const char* const* labels, int count, int selected, u32 accent)
+{
+    const float r = h * 0.5f;
+    g.roundRect(x, y, w, h, r, hex(0x24303C, 0x14));
+    const float segW = w / count;
+    if (selected >= 0 && selected < count) {
+        g.roundRect(x + selected * segW + 2, y + 3, segW - 4, h - 4, r - 2, kShadow);
+        g.roundRectV(x + selected * segW + 2, y + 2, segW - 4, h - 4, r - 2,
+                     lerp(accent, kWhite, 0.2f), accent);
+    }
+    const float scale = 0.48f;
+    for (int i = 0; i < count; i++) {
+        g.text(labels[i], x + segW * (i + 0.5f), y + (h - g.lineHeight(scale)) * 0.5f, scale,
+               i == selected ? kWhite : kInkSoft, Align::Center);
+    }
+}
+
+int segmentedHit(const Input& in, float x, float y, float w, float h, int count)
+{
+    if (!in.tappedIn(x, y, w, h)) return -1;
+    int i = (int)((in.x - x) / (w / count));
+    return (i >= 0 && i < count) ? i : -1;
+}
+
+void drawToggle(Gfx& g, float x, float y, bool on, u32 accent)
+{
+    const float w = 40, h = 22, r = h * 0.5f;
+    g.roundRect(x, y, w, h, r, on ? accent : hex(0x24303C, 0x2A));
+    const float kx = on ? x + w - r : x + r;
+    g.circle(kx, y + r + 1, r - 2, kShadow);
+    g.circle(kx, y + r, r - 2.5f, kWhite);
+}
+
+void drawChip(Gfx& g, float x, float y, float w, float h, const char* label,
+              bool active, bool pressed, u32 accent)
+{
+    const float r = h * 0.5f;
+    if (active) {
+        g.roundRectV(x, y, w, h, r, lerp(accent, kWhite, 0.2f), accent);
+    } else {
+        g.roundRect(x, y + 1, w, h, r, kShadow);
+        g.roundRect(x, y, w, h, r, pressed ? hex(0xDCE6EF) : hex(0xFFFFFF, 0xE8));
+    }
+    const float scale = 0.45f;
+    g.text(label, x + w * 0.5f, y + (h - g.lineHeight(scale)) * 0.5f, scale,
+           active ? kWhite : kInk, Align::Center);
+}
+
+void drawEmptyState(Gfx& g, float cx, float cy, const char* title, const char* hint)
+{
+    g.text(title, cx, cy - 16, 0.6f, kInkSoft, Align::Center);
+    if (hint) g.text(hint, cx, cy + 6, 0.45f, fade(kInkSoft, 0.8f), Align::Center);
+}
+
+void drawHints(Gfx& g, const char* hints)
+{
+    const float scale = 0.42f;
+    g.text(hints, g.width() - 8, g.height() - g.lineHeight(scale) - 3, scale, kInkSoft, Align::Right);
+}

@@ -1,5 +1,8 @@
 #include "apps/AppRegistry.hpp"
 
+#include <strings.h>
+
+#include "scenes/PlaceholderScene.hpp"
 #include "ui/Theme.hpp"
 
 using theme::hex;
@@ -39,6 +42,24 @@ const AppInfo kApps[] = {
 } // namespace
 
 namespace apps {
+
 int count() { return (int)(sizeof kApps / sizeof kApps[0]); }
 const AppInfo& get(int index) { return kApps[index]; }
+
+int find(const char* name)
+{
+    for (int i = 0; i < count(); i++)
+        if (strcasecmp(kApps[i].name, name) == 0) return i;
+    return -1;
 }
+
+std::unique_ptr<Scene> create(int index)
+{
+    const AppInfo& info = kApps[index];
+    switch (info.icon) {
+    default:
+        return std::make_unique<PlaceholderScene>(info);
+    }
+}
+
+} // namespace apps

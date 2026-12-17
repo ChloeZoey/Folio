@@ -38,6 +38,26 @@ void Gfx::beginScreen(C3D_RenderTarget* target, bool top, float eye, u32 clearCo
     top_ = top;
     eye_ = eye;
     setDepth(0.0f);
+    unclip();
+}
+
+void Gfx::clip(float x, float y, float w, float h)
+{
+    // The 3DS framebuffers are rotated 90 degrees: screen x runs along the
+    // framebuffer's height, and screen y runs (reversed) along its width.
+    C2D_Flush();
+    x += ox_;
+    const float W = width();
+    auto clampU = [](float v, float hi) { return (u32)std::clamp(v, 0.0f, hi); };
+    C3D_SetScissor(GPU_SCISSOR_NORMAL,
+                   clampU(kH - (y + h), kH), clampU(W - (x + w), W),
+                   clampU(kH - y, kH), clampU(W - x, W));
+}
+
+void Gfx::unclip()
+{
+    C2D_Flush();
+    C3D_SetScissor(GPU_SCISSOR_DISABLE, 0, 0, 0, 0);
 }
 
 // --- shapes ---------------------------------------------------------------

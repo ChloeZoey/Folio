@@ -1,0 +1,30 @@
+#include "core/DebugOpen.hpp"
+
+#ifdef POCKETOS_AUTOOPEN
+#include <cstring>
+#include <memory>
+
+#include "apps/AppRegistry.hpp"
+#include "core/App.hpp"
+#include "scenes/DialogScene.hpp"
+
+void debugAutoOpen(App& app)
+{
+    const char* name = POCKETOS_AUTOOPEN;
+    // "app/extra" opens the app; scenes may read the extra via debugExtra().
+    char base[32];
+    strncpy(base, name, sizeof base - 1);
+    base[sizeof base - 1] = 0;
+    if (char* slash = strchr(base, '/')) *slash = 0;
+
+    if (strcmp(base, "dialog") == 0) {
+        app.push(std::make_unique<DialogScene>("Delete this note?", "It will be removed from your SD card. This can't be undone.",
+                                               "Delete", "Cancel", nullptr, true));
+        return;
+    }
+    int i = apps::find(base);
+    if (i >= 0) app.push(apps::create(i));
+}
+#else
+void debugAutoOpen(App&) {}
+#endif

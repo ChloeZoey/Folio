@@ -23,3 +23,23 @@ void drawStatusBar(Gfx& g, const char* title, const SystemStatus& status);
 // Animated backdrop shared by both screens. alpha < 1 draws it as an overlay
 // (used to fade scenes in and out during transitions).
 void drawBackdrop(Gfx& g, float timeSec, float alpha = 1.0f);
+
+struct Input;
+
+// Segmented control ("Alarms | World"). Returns nothing; use segmentedHit.
+void drawSegmented(Gfx& g, float x, float y, float w, float h,
+                   const char* const* labels, int count, int selected, u32 accent);
+int segmentedHit(const Input& in, float x, float y, float w, float h, int count);   // tapped index or -1
+
+// iOS-style switch, 40x22, top-left at (x, y).
+void drawToggle(Gfx& g, float x, float y, bool on, u32 accent);
+
+// Small rounded label button (presets, filters).
+void drawChip(Gfx& g, float x, float y, float w, float h, const char* label,
+              bool active, bool pressed, u32 accent);
+
+// Centered message for empty lists.
+void drawEmptyState(Gfx& g, float cx, float cy, const char* title, const char* hint);
+
+// Bottom hint line, e.g. " Select   Back" (button glyphs from the system font).
+void drawHints(Gfx& g, const char* hints);

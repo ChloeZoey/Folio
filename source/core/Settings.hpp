@@ -1,0 +1,29 @@
+#pragma once
+// User preferences, persisted to settings.json.
+
+#include <string>
+
+struct Settings {
+    // General
+    bool use24h = false;
+    bool sounds = true;
+    int theme = 0;                 // 0 = light, 1 = dark
+
+    // Time zone of the console clock, for world clocks (minutes from UTC).
+    bool homeZoneSet = false;
+    int homeUtcOffset = 0;
+
+    // Password lock (see core/Lock). lockType: 0 none, 1 PIN, 2 pattern.
+    int lockType = 0;
+    std::string lockSalt;          // hex
+    std::string lockHash;          // hex PBKDF2-SHA256
+    int lockAfterMinutes = 5;      // re-lock after sleep longer than this; 0 = always
+
+    // Advanced: encrypt data files with a key derived from the password.
+    bool encryptData = false;
+
+    void load();
+    bool save() const;
+};
+
+Settings& settings();

@@ -4,14 +4,20 @@
 #include <algorithm>
 
 #include "core/Clock.hpp"
+#include "core/DebugOpen.hpp"
+#include "core/Settings.hpp"
+#include "core/Sound.hpp"
+#include "core/Storage.hpp"
 #include "scenes/LauncherScene.hpp"
 #include "ui/Theme.hpp"
 #include "ui/Widgets.hpp"
 
 namespace {
-constexpr float kTransitionSeconds = 0.32f;
+constexpr float kSceneSeconds = 0.32f;
+constexpr float kOverlaySeconds = 0.24f;
 constexpr float kToastSeconds = 1.8f;
 constexpr int kMaxDrawObjects = 8192;
+constexpr float kOverlayDim = 0.45f;
 
 float smoothstep(float t) { return t * t * (3.0f - 2.0f * t); }
 }
@@ -29,22 +35,27 @@ bool App::init()
     bottom_ = C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
 
     romfsOk_ = R_SUCCEEDED(romfsInit());
+    storage::init();
+    settings().load();
+    sound::init();
     status_.init();
     gfx_.init();
     hidSetRepeatParameters(18, 5);   // frames before repeat, frames between repeats
 
     stack_.push_back(std::make_unique<LauncherScene>());
+    debugAutoOpen(*this);
     return true;
 }
 
 void App::fini()
 {
     tr_.leaving.reset();
-    pendingPush_.reset();
+    ops_.clear();
     stack_.clear();
 
     gfx_.fini();
     status_.fini();
+    sound::fini();
     if (romfsOk_) romfsExit();
     C2D_Fini();
     C3D_Fini();
@@ -69,14 +80,12 @@ void App::run()
 
 void App::push(std::unique_ptr<Scene> scene)
 {
-    if (tr_.active || pendingPush_ || pendingPop_) return;
-    pendingPush_ = std::move(scene);
+    if (scene) ops_.push_back(Op{std::move(scene)});
 }
 
 void App::pop()
 {
-    if (tr_.active || pendingPush_ || pendingPop_ || stack_.size() <= 1) return;
-    pendingPop_ = true;
+    ops_.push_back(Op{nullptr});
 }
 
 void App::toast(const char* message)
@@ -91,36 +100,41 @@ void App::update(float dt)
     if (toastTime_ > 0) toastTime_ -= dt;
 
     if (tr_.active) {
-        // Input is ignored mid-transition so taps can't land on a fading scene.
-        tr_.t += dt / kTransitionSeconds;
-        if (tr_.t >= 1.0f) {
-            tr_.active = false;
-            tr_.leaving.reset();
-            tr_.from = nullptr;
-        }
-        return;
+        // Input is ignored mid-transition so taps can't land on a moving scene.
+        tr_.t += dt / (tr_.overlay ? kOverlaySeconds : kSceneSeconds);
+        if (tr_.t < 1.0f) return;
+        bool wasPop = tr_.isPop;
+        tr_ = Transition{};
+        if (wasPop && !stack_.empty() && ops_.empty()) stack_.back()->onResume(*this);
     }
 
+    if (!ops_.empty()) {
+        startNextOp();
+        return;
+    }
     if (!stack_.empty()) stack_.back()->update(*this, input_, dt);
-    applyPending();
+    if (!ops_.empty()) startNextOp();
 }
 
-void App::applyPending()
+void App::startNextOp()
 {
-    if (pendingPush_) {
+    Op op = std::move(ops_.front());
+    ops_.pop_front();
+
+    tr_ = Transition{};
+    if (op.scene) {
         tr_.from = stack_.empty() ? nullptr : stack_.back().get();
-        tr_.isPop = false;
-        stack_.push_back(std::move(pendingPush_));
+        tr_.overlay = op.scene->isOverlay();
+        stack_.push_back(std::move(op.scene));
         tr_.active = tr_.from != nullptr;
-        tr_.t = 0.0f;
-    } else if (pendingPop_) {
-        pendingPop_ = false;
+    } else {
+        if (stack_.size() <= 1) return;   // never pop the launcher
         tr_.leaving = std::move(stack_.back());
         stack_.pop_back();
         tr_.from = tr_.leaving.get();
+        tr_.overlay = tr_.from->isOverlay();
         tr_.isPop = true;
         tr_.active = true;
-        tr_.t = 0.0f;
     }
 }
 
@@ -148,6 +162,23 @@ void App::drawScene(Scene& scene, bool top)
     if (top) scene.drawTop(gfx_);
     else scene.drawBottom(gfx_);
     gfx_.setDepth(0.0f);
+    gfx_.unclip();
+}
+
+void App::drawDim(float amount)
+{
+    if (amount <= 0) return;
+    gfx_.rect(0, 0, gfx_.width(), gfx_.height(), theme::fade(theme::hex(0x0E1A26, 0xFF), amount));
+}
+
+void App::drawLayer(size_t index, bool top)
+{
+    Scene& s = *stack_[index];
+    if (s.isOverlay() && index > 0) {
+        drawLayer(index - 1, top);
+        drawDim(kOverlayDim);
+    }
+    drawScene(s, top);
 }
 
 void App::drawScreen(bool top)
@@ -156,12 +187,22 @@ void App::drawScreen(bool top)
     drawBackdrop(gfx_, time_);
     gfx_.setDepth(0.0f);
 
-    if (tr_.active) {
+    if (tr_.active && tr_.overlay) {
+        // Overlay slides up from below while the scene underneath dims.
+        Scene* moving = tr_.isPop ? tr_.from : stack_.back().get();
+        size_t base = tr_.isPop ? stack_.size() - 1 : stack_.size() - 2;
+        float p = smoothstep(std::min(1.0f, tr_.t));
+        if (tr_.isPop) p = 1.0f - p;
+        drawLayer(base, top);
+        drawDim(kOverlayDim * p);
+        C2D_ViewTranslate(0, (1.0f - p) * gfx_.height());
+        drawScene(*moving, top);
+        C2D_ViewReset();
+    } else if (tr_.active) {
         // First half: the old scene zooms and fades out. Second half: the new
         // one zooms into place. Pushing zooms "inward", popping "outward".
         const bool firstHalf = tr_.t < 0.5f;
         const float local = smoothstep(firstHalf ? tr_.t * 2.0f : (tr_.t - 0.5f) * 2.0f);
-        Scene* scene = firstHalf ? tr_.from : stack_.back().get();
         const float zoom = 0.06f;
         float scale, veil;
         if (firstHalf) {
@@ -176,18 +217,27 @@ void App::drawScreen(bool top)
         C2D_ViewTranslate(cx, cy);
         C2D_ViewScale(scale, scale);
         C2D_ViewTranslate(-cx, -cy);
-        drawScene(*scene, top);
+        if (firstHalf) {
+            // `from` is either the old top (push) or the popped scene (pop).
+            if (!tr_.isPop && stack_.size() >= 2) drawLayer(stack_.size() - 2, top);
+            else drawScene(*tr_.from, top);
+        } else {
+            drawLayer(stack_.size() - 1, top);
+        }
         C2D_ViewReset();
 
         gfx_.setDepth(theme::depth::kBackground);
         drawBackdrop(gfx_, time_, veil);
         gfx_.setDepth(0.0f);
     } else if (!stack_.empty()) {
-        drawScene(*stack_.back(), top);
+        drawLayer(stack_.size() - 1, top);
     }
 
     if (top) {
-        Scene* titled = (tr_.active && tr_.t < 0.5f) ? tr_.from : stack_.back().get();
+        Scene* titled = stack_.back().get();
+        if (tr_.active && !tr_.overlay && tr_.t < 0.5f) titled = tr_.from;
+        // Overlays keep the title of the scene they cover.
+        for (size_t i = stack_.size(); titled->isOverlay() && i-- > 0;) titled = stack_[i].get();
         drawStatusBar(gfx_, titled->title(), status_);
     } else if (toastTime_ > 0) {
         const float a = std::min(1.0f, toastTime_ / 0.3f);

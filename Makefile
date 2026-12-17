@@ -55,6 +55,11 @@ CFLAGS	:=	-g -Wall -O2 -mword-relocations \
 
 CFLAGS	+=	$(INCLUDE) -D__3DS__
 
+# Debug: `make AUTOOPEN=<scene>` opens a scene at startup (see source/core/DebugOpen.cpp).
+ifdef AUTOOPEN
+CFLAGS	+=	-DPOCKETOS_AUTOOPEN=\"$(AUTOOPEN)\"
+endif
+
 CXXFLAGS	:= $(CFLAGS) -fno-rtti -fno-exceptions -std=gnu++17
 
 ASFLAGS	:=	-g $(ARCH)

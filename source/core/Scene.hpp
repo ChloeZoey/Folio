@@ -18,4 +18,12 @@ public:
 
     // Shown on the left of the status bar.
     virtual const char* title() const = 0;
+
+    // Overlays (dialogs, sheets, the keyboard) draw on top of the scene
+    // below them, which stays visible but dimmed and receives no input.
+    virtual bool isOverlay() const { return false; }
+
+    // Called when the scene becomes the top of the stack again after a
+    // scene above it was popped (e.g. to reload data an editor changed).
+    virtual void onResume(App& app) { (void)app; }
 };

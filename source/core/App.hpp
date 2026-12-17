@@ -1,6 +1,7 @@
 #pragma once
 // Owns the main loop, the scene stack, and per-frame rendering.
 
+#include <deque>
 #include <memory>
 #include <string>
 #include <vector>
@@ -18,8 +19,8 @@ public:
     void run();
     void fini();
 
-    // Scene stack changes are deferred until the end of the current update,
-    // then animated with a short zoom/fade transition.
+    // Scene changes are queued and applied one at a time between frames, each
+    // with a short transition (zoom/fade for scenes, slide-up for overlays).
     void push(std::unique_ptr<Scene> scene);
     void pop();
     void quit() { running_ = false; }
@@ -29,21 +30,29 @@ public:
 
     const SystemStatus& status() const { return status_; }
     float time() const { return time_; }   // seconds since launch, for animation
+    size_t depth() const { return stack_.size(); }
 
 private:
-    void update(float dt);
-    void applyPending();
-    void render();
-    void drawScreen(bool top);
-    void drawScene(Scene& scene, bool top);
+    struct Op {
+        std::unique_ptr<Scene> scene;   // null = pop
+    };
 
     struct Transition {
         bool active = false;
         bool isPop = false;
+        bool overlay = false;             // moving scene is an overlay (slide, no zoom)
         float t = 0.0f;                   // 0..1
         Scene* from = nullptr;
-        std::unique_ptr<Scene> leaving;   // popped scene kept alive until faded out
+        std::unique_ptr<Scene> leaving;   // popped scene kept alive until animated out
     };
+
+    void update(float dt);
+    void startNextOp();
+    void render();
+    void drawScreen(bool top);
+    void drawScene(Scene& scene, bool top);
+    void drawLayer(size_t index, bool top);   // scene + whatever it overlays
+    void drawDim(float amount);
 
     C3D_RenderTarget* topLeft_ = nullptr;
     C3D_RenderTarget* topRight_ = nullptr;
@@ -54,8 +63,7 @@ private:
     SystemStatus status_;
 
     std::vector<std::unique_ptr<Scene>> stack_;
-    std::unique_ptr<Scene> pendingPush_;
-    bool pendingPop_ = false;
+    std::deque<Op> ops_;
     Transition tr_;
 
     std::string toast_;
