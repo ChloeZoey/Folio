@@ -63,8 +63,10 @@ struct Note {
     long long modified = 0;    // console-clock ms
     bool scribble = false;     // body unused; strokes live in scribbles/<id>.bin
 
+    // Both are cut short (whole characters) for one-line display: a note can
+    // be many kilobytes, more than a frame can draw.
     std::string title() const;
-    std::string preview() const;   // text after the first line
+    std::string preview() const;   // text after the first line, newlines as spaces
 };
 
 namespace notes {

@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <string>
 #include <cmath>
+#include <cstring>
 
 #include "core/Utf8.hpp"
 #include "ui/Theme.hpp"
@@ -12,6 +13,23 @@ namespace {
 constexpr float kPi = 3.14159265f;
 constexpr size_t kTextBufGlyphs = 12288;   // a frame's text: both eyes of the top screen, then the bottom
 constexpr size_t kMeasureGlyphs = 4096;    // one measured run at a time (up to a whole note)
+// Longest text drawn in one call: far more than fits on either screen, but a
+// whole long note passed by mistake can't use up the frame's glyph buffer
+// (everything drawn after it would vanish) or take ages to lay out.
+constexpr size_t kMaxLineBytes = 1024;      // text(): one line, or a few
+constexpr size_t kMaxWrappedBytes = 3072;   // textWrapped(): a screenful
+
+// `s` cut to at most `max` bytes on a character boundary, in `buf`; or `s`
+// itself when it is short enough.
+const char* capped(const char* s, size_t max, std::string& buf)
+{
+    const size_t n = strnlen(s, max + 1);
+    if (n <= max) return s;
+    size_t len = max;
+    while (len > 0 && ((unsigned char)s[len] & 0xC0) == 0x80) len--;
+    buf.assign(s, len);
+    return buf.c_str();
+}
 }
 
 void Gfx::init()
@@ -347,6 +365,8 @@ void Gfx::drawRun(const char* s, size_t len, const Face* face, float x, float y,
 
 float Gfx::text(const char* s, float x, float y, float scale, u32 color, Align align)
 {
+    std::string shortened;
+    s = capped(s, kMaxLineBytes, shortened);
     const Face* face = faceFor(scale);
     // Common case: all in one font. Parse once, let citro2d align.
     bool single = true, first = true, mine0 = true;
@@ -384,6 +404,8 @@ float Gfx::text(const char* s, float x, float y, float scale, u32 color, Align a
 
 void Gfx::textWrapped(const char* s, float x, float y, float scale, u32 color, float maxWidth)
 {
+    std::string shortened;
+    s = capped(s, kMaxWrappedBytes, shortened);
     // citro2d wraps one font at a time: use ours unless a character needs the system font.
     const Face* face = faceFor(scale);
     bool all = face != nullptr;
@@ -406,14 +428,33 @@ float Gfx::textWidth(const char* s, float scale)
 
 float Gfx::textFit(const char* s, float x, float y, float maxWidth, float scale, u32 color, Align align)
 {
-    if (textWidth(s, scale) <= maxWidth) return text(s, x, y, scale, color, align);
+    // Long text: first cut it near the width with the glyph table (cheap),
+    // so the exact trimming below only drops a few characters.
+    std::string t;
+    const size_t n = strnlen(s, kMaxLineBytes + 1);
+    if (n > 64) {
+        const std::string head(s, std::min(n, kMaxLineBytes));
+        const float limit = maxWidth * 1.15f + 12;
+        float w = 0;
+        size_t i = 0;
+        while (i < head.size() && w <= limit) {
+            size_t len = 1;
+            w += charWidth(utf8::decode(head, i, &len), scale);
+            i += len;
+        }
+        if (i < n) {
+            t = head.substr(0, i);
+            s = t.c_str();
+        }
+    }
+    if (t.empty() && textWidth(s, scale) <= maxWidth) return text(s, x, y, scale, color, align);
     static const char kEllipsis[] = "\u2026";
-    std::string t = s;
+    if (t.empty()) t = s;
     while (!t.empty()) {
         // Drop one UTF-8 character (and trailing spaces) from the end.
-        size_t n = t.size() - 1;
-        while (n > 0 && ((unsigned char)t[n] & 0xC0) == 0x80) n--;
-        t.erase(n);
+        size_t end = t.size() - 1;
+        while (end > 0 && ((unsigned char)t[end] & 0xC0) == 0x80) end--;
+        t.erase(end);
         while (!t.empty() && t.back() == ' ') t.pop_back();
         if (textWidth((t + kEllipsis).c_str(), scale) <= maxWidth) break;
     }

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <set>
 
 #include "core/Json.hpp"
 #include "core/PrivateStore.hpp"
@@ -33,6 +34,7 @@ void load()
         g_blocked = true;
         return;
     }
+    std::set<int> seen;
     size_t i;
     json_t* v;
     json_array_foreach(root.get(), i, v) {
@@ -42,8 +44,7 @@ void load()
         e.text = json::str(v, "text");
         e.modified = json::integer(v, "modified");
         if (e.date <= 0) continue;
-        if (std::any_of(g_entries.begin(), g_entries.end(), [&](const JournalEntry& x) { return x.date == e.date; }))
-            continue;   // one per day
+        if (!seen.insert(e.date).second) continue;   // one per day
         g_entries.push_back(std::move(e));
     }
     sortEntries();
@@ -59,19 +60,23 @@ std::vector<JournalEntry>& all()
 void save()
 {
     if (g_blocked) return;
-    json::Ref root(json_array());
-    for (const JournalEntry& e : all()) {
-        json_t* o = json_object();
-        json::set(o, "date", e.date);
-        json::set(o, "mood", e.mood);
-        json::set(o, "text", e.text);
-        json::set(o, "modified", e.modified);
-        json_array_append_new(root.get(), o);
-    }
-    char* text = json_dumps(root.get(), JSON_INDENT(1) | JSON_PRESERVE_ORDER);
-    if (!text) return;
-    secure::write(kFile, text);
-    free(text);
+    // Copied now, written out on the storage worker (see secure::writeLater).
+    secure::writeLater(kFile, [entries = all()](std::string& text) {
+        json::Ref root(json_array());
+        for (const JournalEntry& e : entries) {
+            json_t* o = json_object();
+            json::set(o, "date", e.date);
+            json::set(o, "mood", e.mood);
+            json::set(o, "text", e.text);
+            json::set(o, "modified", e.modified);
+            json_array_append_new(root.get(), o);
+        }
+        char* dumped = json_dumps(root.get(), JSON_INDENT(1) | JSON_PRESERVE_ORDER);
+        if (!dumped) return false;
+        text = dumped;
+        free(dumped);
+        return true;
+    });
 }
 
 JournalEntry* find(int date)

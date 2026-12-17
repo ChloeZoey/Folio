@@ -69,32 +69,36 @@ void save()
 {
     if (!g_loaded) load();
     if (g_blocked) return;
-    json::Ref root(json_array());
-    for (const CheckList& l : g_lists) {
-        json_t* o = json_object();
-        json::set(o, "id", l.id);
-        json::set(o, "name", l.name);
-        json::set(o, "color", l.color);
-        json::set(o, "icon", l.icon);
-        json::set(o, "hideDone", l.hideDone);
-        json::set(o, "doneCollapsed", l.doneCollapsed);
-        json::set(o, "used", l.used);
-        json_t* items = json_array();
-        for (const listmath::Item& x : l.items) {
-            json_t* it = json_object();
-            json::set(it, "id", x.id);
-            json::set(it, "text", x.text);
-            if (x.qty > 1) json::set(it, "qty", x.qty);
-            json::set(it, "done", x.done);
-            json_array_append_new(items, it);
+    // Copied now, written out on the storage worker (see secure::writeLater).
+    secure::writeLater(kFile, [lists = g_lists](std::string& text) {
+        json::Ref root(json_array());
+        for (const CheckList& l : lists) {
+            json_t* o = json_object();
+            json::set(o, "id", l.id);
+            json::set(o, "name", l.name);
+            json::set(o, "color", l.color);
+            json::set(o, "icon", l.icon);
+            json::set(o, "hideDone", l.hideDone);
+            json::set(o, "doneCollapsed", l.doneCollapsed);
+            json::set(o, "used", l.used);
+            json_t* items = json_array();
+            for (const listmath::Item& x : l.items) {
+                json_t* it = json_object();
+                json::set(it, "id", x.id);
+                json::set(it, "text", x.text);
+                if (x.qty > 1) json::set(it, "qty", x.qty);
+                json::set(it, "done", x.done);
+                json_array_append_new(items, it);
+            }
+            json_object_set_new(o, "items", items);
+            json_array_append_new(root.get(), o);
         }
-        json_object_set_new(o, "items", items);
-        json_array_append_new(root.get(), o);
-    }
-    char* text = json_dumps(root.get(), JSON_INDENT(1) | JSON_PRESERVE_ORDER);
-    if (!text) return;
-    secure::write(kFile, text);
-    free(text);
+        char* dumped = json_dumps(root.get(), JSON_INDENT(1) | JSON_PRESERVE_ORDER);
+        if (!dumped) return false;
+        text = dumped;
+        free(dumped);
+        return true;
+    });
 }
 
 int newId()

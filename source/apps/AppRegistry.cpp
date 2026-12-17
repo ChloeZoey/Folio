@@ -3,6 +3,11 @@
 #include <strings.h>
 
 #include "apps/CalculatorScene.hpp"
+#include "apps/DataStores.hpp"
+#include "apps/ExpenseStore.hpp"
+#include "apps/JournalStore.hpp"
+#include "apps/ListStore.hpp"
+#include "apps/MemoStore.hpp"
 #include "apps/CalendarScene.hpp"
 #include "apps/ClockScene.hpp"
 #include "apps/ContactsScene.hpp"
@@ -18,6 +23,7 @@
 #include "apps/StopwatchScene.hpp"
 #include "apps/TimerScene.hpp"
 #include "apps/TodoScene.hpp"
+#include "core/Busy.hpp"
 #include "scenes/PlaceholderScene.hpp"
 #include "ui/Theme.hpp"
 
@@ -90,9 +96,35 @@ int find(const char* name)
     return -1;
 }
 
+namespace {
+// An app's data is read (and decrypted) the first time the app opens. With a
+// year or two of notes or journal entries that takes a moment on the console:
+// do it behind the "please wait" popup (shown only if it is slow) rather than
+// freezing the launcher. Loaded stores return at once.
+void preload(IconId icon)
+{
+    void (*load)() = nullptr;
+    switch (icon) {
+    case IconId::Todo: load = [] { todos::all(); }; break;
+    case IconId::Contacts: load = [] { contacts::all(); }; break;
+    case IconId::Notes: load = [] { notes::all(); }; break;
+    case IconId::Calendar: load = [] { events::all(); contacts::all(); todos::all(); }; break;
+    case IconId::Countdowns: load = [] { countdowns::all(); }; break;
+    case IconId::Habits: load = [] { habits::all(); }; break;
+    case IconId::Mic: load = [] { memos::all(); }; break;
+    case IconId::Journal: load = [] { journal::all(); }; break;
+    case IconId::Lists: load = [] { lists::all(); }; break;
+    case IconId::Expenses: load = [] { expenses::all(); }; break;
+    default: return;
+    }
+    busy::run("Opening", [load](const Progress&) { load(); });
+}
+} // namespace
+
 std::unique_ptr<Scene> create(int index)
 {
     const AppInfo& info = kApps[index];
+    preload(info.icon);
     switch (info.icon) {
     case IconId::Clock: return std::make_unique<ClockScene>();
     case IconId::Timer: return std::make_unique<TimerScene>();

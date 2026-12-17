@@ -11,6 +11,7 @@
 // callers can't tell the difference. flush() waits until everything is on
 // the card (before backups, exit, sleep and the HOME menu).
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -48,6 +49,19 @@ bool readText(const std::string& fullPath, std::string& out);
 bool writeTextAtomic(const std::string& fullPath, const std::string& data);
 bool readBytes(const std::string& fullPath, std::vector<unsigned char>& out);
 bool writeBytesAtomic(const std::string& fullPath, const void* data, size_t size);
+
+// Like writeBytesAtomic, but the bytes are made by `make` on the worker
+// thread, so slow encoding (building a big JSON file, encrypting it) never
+// holds up the UI. `make` must only use what it captured (a snapshot of the
+// data), never live app state; returning false writes nothing. A later save
+// of the same file replaces this one if it hasn't started yet. Reading the
+// file before it is written waits for it.
+using Producer = std::function<bool(std::vector<unsigned char>& out)>;
+bool writeLater(const std::string& fullPath, Producer make);
+
+// Debug builds (the /stress screenshot flag): drop every write and removal,
+// so generated data never reaches the card.
+void setReadOnly(bool on);
 
 bool exists(const std::string& fullPath);
 bool removeFile(const std::string& fullPath);   // background; true if queued

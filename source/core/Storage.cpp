@@ -48,7 +48,17 @@ struct Job {
     std::string path;
     std::vector<unsigned char> data;
     std::shared_ptr<storage::AsyncRead> read = nullptr;   // set: a background read, not a write
+    storage::Producer make = nullptr;                     // set: `data` is made by this first
 };
+
+bool g_readOnly = false;
+
+// Runs a job's producer (on the worker, or right away without one).
+void writeMade(Job& job)
+{
+    std::vector<unsigned char> bytes;
+    if (job.make(bytes)) writeNow(job.path, bytes.data(), bytes.size());
+}
 
 bool readNow(const std::string& p, std::vector<unsigned char>& out);
 
@@ -79,6 +89,7 @@ void worker(void*)
                 job.read->ok_ = readNow(job.path, job.read->data_);
                 __atomic_store_n(&job.read->ready_, true, __ATOMIC_RELEASE);
             } else if (job.remove) ::remove(job.path.c_str());
+            else if (job.make) writeMade(job);
             else writeNow(job.path, job.data.data(), job.data.size());
 
             LightLock_Lock(&g_lock);
@@ -99,8 +110,10 @@ Job* pendingFor(const std::string& p)
 
 void enqueue(Job&& job)
 {
+    if (g_readOnly) return;
     if (!g_thread) {   // no worker (init failed): do it now
         if (job.remove) ::remove(job.path.c_str());
+        else if (job.make) writeMade(job);
         else writeNow(job.path, job.data.data(), job.data.size());
         return;
     }
@@ -108,7 +121,10 @@ void enqueue(Job&& job)
     // Saving the same file again before the last save started: just update it.
     Job* last = pendingFor(job.path);
     const bool inFlight = g_busy && !g_jobs.empty() && last == &g_jobs.front();
-    if (last && !last->remove && !job.remove && !inFlight) last->data = std::move(job.data);
+    if (last && !last->remove && !job.remove && !inFlight) {
+        last->data = std::move(job.data);
+        last->make = std::move(job.make);
+    }
     else g_jobs.push_back(std::move(job));
     LightEvent_Clear(&g_idle);
     LightLock_Unlock(&g_lock);
@@ -192,6 +208,7 @@ bool flushFor(int ms)
 
 void trace(const char* event)
 {
+    if (g_readOnly) return;
     const std::string p = path("trace.txt");
     struct stat st;
     // Keep it small: start over past 16 KB.
@@ -239,6 +256,7 @@ bool removeFile(const std::string& p)
 bool makeDir(const std::string& p)
 {
     if (fileExists(p)) return true;
+    if (g_readOnly) return false;
     return mkdir(p.c_str(), 0777) == 0;
 }
 
@@ -261,10 +279,11 @@ bool readBytes(const std::string& p, std::vector<unsigned char>& out)
     if (g_thread) {   // a pending change is the truth
         LightLock_Lock(&g_lock);
         const Job* j = pendingFor(p);
-        const bool found = j != nullptr, removed = j && j->remove;
-        if (j && !removed) out = j->data;
+        const bool found = j != nullptr, removed = j && j->remove, made = j && j->make;
+        if (j && !removed && !made) out = j->data;
         LightLock_Unlock(&g_lock);
-        if (found) return !removed;
+        if (made) flush();   // not made yet: wait until it is on the card
+        else if (found) return !removed;
     }
     return readNow(p, out);
 }
@@ -275,7 +294,7 @@ std::shared_ptr<AsyncRead> readAsync(const std::string& p)
     if (g_thread) {
         LightLock_Lock(&g_lock);
         const Job* j = pendingFor(p);
-        if (j) {   // the newest data is still in memory: no need to touch the card
+        if (j && !j->make) {   // the newest data is still in memory: no need to touch the card
             r->ok_ = !j->remove;
             if (!j->remove) r->data_ = j->data;
             r->ready_ = true;
@@ -309,6 +328,17 @@ bool writeBytesAtomic(const std::string& p, const void* data, size_t size)
     enqueue(Job{false, p, std::vector<unsigned char>(b, b + size)});
     return true;
 }
+
+bool writeLater(const std::string& p, Producer make)
+{
+    if (!make) return false;
+    Job job{false, p, {}};
+    job.make = std::move(make);
+    enqueue(std::move(job));
+    return true;
+}
+
+void setReadOnly(bool on) { g_readOnly = on; }
 
 bool writeTextAtomic(const std::string& p, const std::string& data)
 {

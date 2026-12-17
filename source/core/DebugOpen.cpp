@@ -7,6 +7,7 @@
 #include <string>
 
 #include "apps/AppRegistry.hpp"
+#include "apps/StressData.hpp"
 #include "apps/DataStores.hpp"
 #include "apps/SettingsScene.hpp"
 #include "apps/InkRecorderScene.hpp"
@@ -211,6 +212,10 @@ std::string cryptoSelfTest()
 
 void debugAutoOpen(App& app)
 {
+    if (debugFlag("/stress")) {   // a heavy user's data, in memory only: nothing is written while it runs
+        storage::setReadOnly(true);
+        stress::generate(false);
+    }
     if (debugDemo()) seedDemoData();
     if (debugFlag("/dark")) settings().theme = 1;
     const char* name = FOLIO_AUTOOPEN;

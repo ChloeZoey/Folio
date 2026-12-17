@@ -73,29 +73,32 @@ bool save()
 {
     all();
     if (g.blocked || g.demo) return false;
-    json::Ref root(json_object());
-    json::set(root.get(), "currency", g.currency);
-    json::set(root.get(), "budget", g.budget);
-    json_t* cats = json_array();
-    for (const std::string& n : g.names) json_array_append_new(cats, json_string(n.c_str()));
-    json_object_set_new(root.get(), "categories", cats);
-    json_t* arr = json_array();
-    for (const Expense& e : g.entries) {
-        json_t* o = json_object();
-        json::set(o, "id", e.id);
-        json::set(o, "date", e.date);
-        json::set(o, "cents", e.cents);
-        json::set(o, "cat", e.category);
-        json::set(o, "income", e.income);
-        json::set(o, "note", e.note);
-        json_array_append_new(arr, o);
-    }
-    json_object_set_new(root.get(), "entries", arr);
-    char* text = json_dumps(root.get(), JSON_INDENT(1) | JSON_PRESERVE_ORDER);
-    if (!text) return false;
-    const bool ok = secure::write(kFile, text);
-    free(text);
-    return ok;
+    // Copied now, written out on the storage worker (see secure::writeLater).
+    return secure::writeLater(kFile, [d = g](std::string& text) {
+        json::Ref root(json_object());
+        json::set(root.get(), "currency", d.currency);
+        json::set(root.get(), "budget", d.budget);
+        json_t* cats = json_array();
+        for (const std::string& n : d.names) json_array_append_new(cats, json_string(n.c_str()));
+        json_object_set_new(root.get(), "categories", cats);
+        json_t* arr = json_array();
+        for (const Expense& e : d.entries) {
+            json_t* o = json_object();
+            json::set(o, "id", e.id);
+            json::set(o, "date", e.date);
+            json::set(o, "cents", e.cents);
+            json::set(o, "cat", e.category);
+            json::set(o, "income", e.income);
+            json::set(o, "note", e.note);
+            json_array_append_new(arr, o);
+        }
+        json_object_set_new(root.get(), "entries", arr);
+        char* dumped = json_dumps(root.get(), JSON_INDENT(1) | JSON_PRESERVE_ORDER);
+        if (!dumped) return false;
+        text = dumped;
+        free(dumped);
+        return true;
+    });
 }
 
 int newId()
