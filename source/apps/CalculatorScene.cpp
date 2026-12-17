@@ -179,19 +179,40 @@ CalculatorScene::CalculatorScene()
     }
 }
 
-CalculatorScene::~CalculatorScene() { save(); }
+CalculatorScene::~CalculatorScene()
+{
+    // Closed before the tape arrived: merge it first so saving can't drop it.
+    if (loading_) {
+        loading_->wait();
+        if (loading_->ok()) applyLoaded(loading_->text());
+    }
+    save();
+}
 
 void CalculatorScene::load()
 {
-    json::Ref root = json::load(storage::path(kFile));
+    loading_ = storage::readAsync(storage::path(kFile));
+}
+
+// The saved tape goes before anything worked out while it was loading.
+void CalculatorScene::applyLoaded(const std::string& text)
+{
+    json_error_t err;
+    json::Ref root(json_loadb(text.data(), text.size(), 0, &err));
     if (!root) return;
-    degrees_ = json::boolean(root.get(), "degrees", true);
-    ans_ = json::real(root.get(), "ans", 0);
+    const bool untouched = tape_.empty() && tokens_.empty();
+    if (untouched) {
+        degrees_ = json::boolean(root.get(), "degrees", true);
+        ans_ = json::real(root.get(), "ans", 0);
+    }
+    std::vector<TapeLine> saved;
     size_t i;
     json_t* v;
     json_array_foreach(json_object_get(root.get(), "tape"), i, v) {
-        tape_.push_back({json::str(v, "expr"), json::str(v, "result"), json::real(v, "value")});
+        saved.push_back({json::str(v, "expr"), json::str(v, "result"), json::real(v, "value")});
     }
+    tape_.insert(tape_.begin(), saved.begin(), saved.end());
+    if (tape_.size() > kMaxTape) tape_.erase(tape_.begin(), tape_.end() - kMaxTape);
     tapeList_.setCount((int)tape_.size());
     tapeList_.setSelected((int)tape_.size() - 1);
 }
@@ -285,6 +306,11 @@ void CalculatorScene::press(int i, bool second)
 
 void CalculatorScene::update(App& app, const Input& input, float dt)
 {
+    if (loading_ && loading_->ready()) {
+        if (loading_->ok()) applyLoaded(loading_->text());
+        loading_.reset();
+    }
+
     // Circle Pad typing: SELECT or the Stick chip. While it's on, the stick
     // points at a digit (5 at rest) and the buttons type: A the digit, X 0,
     // L the point, D-pad + - × ÷, R equals, Y delete, B turns it off.
@@ -364,7 +390,7 @@ void CalculatorScene::drawTop(Gfx& g)
     drawPanel(g, 14, 24, 372, 128);
     g.setDepth(depth::kContent);
     if (tape_.empty()) {
-        g.text("Your calculations print here", 200, 78, 0.5f, kInkSoft, Align::Center);
+        g.text(loading_ ? "Loading the tape..." : "Your calculations print here", 200, 78, 0.5f, kInkSoft, Align::Center);
     } else {
         tapeList_.draw(g, [&](Gfx& g, int i, float x, float y, float w, float h, bool sel) {
             const TapeLine& l = tape_[i];

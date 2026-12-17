@@ -4,10 +4,12 @@
 // The Circle Pad scrolls the tape; X reuses the highlighted result.
 // SELECT (or the Stick chip) switches the Circle Pad to typing digits.
 
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "core/Scene.hpp"
+#include "core/Storage.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/ListView.hpp"
 #include "ui/StickPad.hpp"
@@ -34,7 +36,8 @@ private:
     void insert(const std::string& token, bool isOperator);
     void evaluateNow();
     std::string expression() const;
-    void load();
+    void load();                          // starts reading the saved tape in the background
+    void applyLoaded(const std::string& text);
     void save() const;
 
     std::vector<std::string> tokens_;   // each key press appends one token
@@ -51,5 +54,6 @@ private:
     bool angleHeld_ = false;
     bool stickHeld_ = false;
     StickPad stick_;
+    std::shared_ptr<storage::AsyncRead> loading_;   // the saved tape, until it arrives
     BackButton back_;   // touch twin of B
 };

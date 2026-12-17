@@ -3,6 +3,7 @@
 #include <3ds.h>
 #include <cstdio>
 #include <deque>
+#include <memory>
 #include <dirent.h>
 #include <sys/stat.h>
 
@@ -39,12 +40,15 @@ bool writeNow(const std::string& p, const void* data, size_t size)
     return rename(tmp.c_str(), p.c_str()) == 0;
 }
 
-// ------------------------------------------------------------ background writer
+// ------------------------------------------------------------ background worker
 struct Job {
     bool remove;
     std::string path;
     std::vector<unsigned char> data;
+    std::shared_ptr<storage::AsyncRead> read = nullptr;   // set: a background read, not a write
 };
+
+bool readNow(const std::string& p, std::vector<unsigned char>& out);
 
 std::deque<Job> g_jobs;       // front is the one being written while g_busy
 bool g_busy = false;
@@ -69,7 +73,10 @@ void worker(void*)
             Job& job = g_jobs.front();   // stays valid: others are only appended or edited behind it
             LightLock_Unlock(&g_lock);
 
-            if (job.remove) ::remove(job.path.c_str());
+            if (job.read) {
+                job.read->ok_ = readNow(job.path, job.read->data_);
+                __atomic_store_n(&job.read->ready_, true, __ATOMIC_RELEASE);
+            } else if (job.remove) ::remove(job.path.c_str());
             else writeNow(job.path, job.data.data(), job.data.size());
 
             LightLock_Lock(&g_lock);
@@ -80,11 +87,11 @@ void worker(void*)
     }
 }
 
-// The newest pending job for a path, or null. Call with g_lock held.
+// The newest pending write/removal for a path, or null. Call with g_lock held.
 Job* pendingFor(const std::string& p)
 {
     for (auto it = g_jobs.rbegin(); it != g_jobs.rend(); ++it)
-        if (it->path == p) return &*it;
+        if (it->path == p && !it->read) return &*it;
     return nullptr;
 }
 
@@ -104,6 +111,20 @@ void enqueue(Job&& job)
     LightEvent_Clear(&g_idle);
     LightLock_Unlock(&g_lock);
     LightEvent_Signal(&g_wake);
+}
+bool readNow(const std::string& p, std::vector<unsigned char>& out)
+{
+    recover(p);
+    FILE* f = fopen(p.c_str(), "rb");
+    if (!f) return false;
+    fseek(f, 0, SEEK_END);
+    long size = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    if (size < 0) { fclose(f); return false; }
+    out.resize((size_t)size);
+    size_t got = size ? fread(out.data(), 1, (size_t)size, f) : 0;
+    fclose(f);
+    return got == (size_t)size;
 }
 } // namespace
 
@@ -126,6 +147,11 @@ bool init()
     // the next frame, and SD access mostly waits on the card anyway.
     g_thread = threadCreate(worker, nullptr, 32 * 1024, prio + 1, -2, false);
     return ok;
+}
+
+void AsyncRead::wait() const
+{
+    while (!ready()) svcSleepThread(1000000);   // 1 ms; the worker has lower priority
 }
 
 void flush()
@@ -199,17 +225,33 @@ bool readBytes(const std::string& p, std::vector<unsigned char>& out)
         LightLock_Unlock(&g_lock);
         if (found) return !removed;
     }
-    recover(p);
-    FILE* f = fopen(p.c_str(), "rb");
-    if (!f) return false;
-    fseek(f, 0, SEEK_END);
-    long size = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    if (size < 0) { fclose(f); return false; }
-    out.resize((size_t)size);
-    size_t got = size ? fread(out.data(), 1, (size_t)size, f) : 0;
-    fclose(f);
-    return got == (size_t)size;
+    return readNow(p, out);
+}
+
+std::shared_ptr<AsyncRead> readAsync(const std::string& p)
+{
+    auto r = std::make_shared<AsyncRead>();
+    if (g_thread) {
+        LightLock_Lock(&g_lock);
+        const Job* j = pendingFor(p);
+        if (j) {   // the newest data is still in memory: no need to touch the card
+            r->ok_ = !j->remove;
+            if (!j->remove) r->data_ = j->data;
+            r->ready_ = true;
+            LightLock_Unlock(&g_lock);
+            return r;
+        }
+        Job job{false, p, {}};
+        job.read = r;
+        g_jobs.push_back(std::move(job));
+        LightEvent_Clear(&g_idle);
+        LightLock_Unlock(&g_lock);
+        LightEvent_Signal(&g_wake);
+        return r;
+    }
+    r->ok_ = readNow(p, r->data_);   // no worker: read now
+    r->ready_ = true;
+    return r;
 }
 
 bool readText(const std::string& p, std::string& out)

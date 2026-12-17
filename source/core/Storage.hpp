@@ -11,10 +11,27 @@
 // callers can't tell the difference. flush() waits until everything is on
 // the card (before backups, exit, sleep and the HOME menu).
 
+#include <memory>
 #include <string>
 #include <vector>
 
 namespace storage {
+
+// A file read done by the worker thread, after any writes queued before it,
+// so opening a screen never waits on the card. Poll ready() each frame.
+class AsyncRead {
+public:
+    bool ready() const { return __atomic_load_n(&ready_, __ATOMIC_ACQUIRE); }
+    bool ok() const { return ok_; }                                   // after ready()
+    const std::vector<unsigned char>& data() const { return data_; }  // after ready()
+    std::string text() const { return std::string(data_.begin(), data_.end()); }
+    void wait() const;   // blocks until ready (e.g. when a scene closes before it arrives)
+
+    bool ready_ = false;   // written by the worker
+    bool ok_ = false;
+    std::vector<unsigned char> data_;
+};
+std::shared_ptr<AsyncRead> readAsync(const std::string& fullPath);
 
 bool init();                                   // creates the data folders, starts the writer
 void shutdown();                               // flushes and stops the writer
