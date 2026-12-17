@@ -80,15 +80,18 @@ void ActionSheetScene::drawBottom(Gfx& g)
 {
     const int n = (int)options_.size();
     const float top = rowY(0), h = rowH();
-    g.textFit(title_.c_str(), 160, top - 22, kRowW, 0.5f, hex(0xFFFFFF, 0xE0), Align::Center);
-
-    g.roundRect(kPadX, top + 2, kRowW, n * h, 12, kShadow);
-    g.roundRect(kPadX, top, kRowW, n * h, 12, ui(hex(0xFFFFFF, 0xF4)));
+    // The title heads the panel (iOS-style), so it never sits on top of
+    // whatever the dimmed scene behind draws there.
+    const float panelY = top - kTitleH;
+    g.roundRect(kPadX, panelY + 2, kRowW, n * h + kTitleH, 12, kShadow);
+    g.roundRect(kPadX, panelY, kRowW, n * h + kTitleH, 12, ui(hex(0xFFFFFF, 0xF4)));
+    g.textFit(title_.c_str(), 160, panelY + (kTitleH - g.lineHeight(0.46f)) * 0.5f, kRowW - 24, 0.46f, kInkSoft,
+              Align::Center);
     for (int i = 0; i < n; i++) {
         const float y = rowY(i);
         if (i == held_ || i == selected_)
             g.rect(kPadX + 4, y + 2, kRowW - 8, h - 4, i == held_ ? ui(hex(0xDCE6EF)) : fade(kAccent, 0.14f));
-        if (i > 0) g.rect(kPadX + 10, y, kRowW - 20, 1, inkA(0x14));
+        g.rect(kPadX + 10, y, kRowW - 20, 1, inkA(0x14));   // under the title, then between rows
         std::string label = options_[i];
         const bool danger = !label.empty() && label[0] == '!';
         if (danger) label = label.substr(1);

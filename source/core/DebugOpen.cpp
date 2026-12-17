@@ -13,6 +13,9 @@
 #include "apps/FindScene.hpp"
 #include "apps/NightstandScene.hpp"
 #include "apps/ScribbleScene.hpp"
+#include "apps/AlarmEditScene.hpp"
+#include "scenes/ActionSheetScene.hpp"
+#include "core/Sound.hpp"
 #include "scenes/LockScene.hpp"
 #include "core/Crypto.hpp"
 #include "core/Backup.hpp"
@@ -307,6 +310,19 @@ void debugAutoOpen(App& app)
     }
     if (strcmp(base, "advanced") == 0) {
         app.push(std::make_unique<AdvancedScene>());
+        return;
+    }
+    if (strcmp(base, "tones") == 0) {   // a Settings option list, current one ticked
+        std::vector<std::string> names;
+        for (int k = 0; k < sound::toneCount(); k++) names.push_back(sound::toneName(k));
+        app.push(std::make_unique<SettingsScene>());
+        app.push(std::make_unique<ActionSheetScene>("Timer sound", names, 2, nullptr));
+        return;
+    }
+    if (strcmp(base, "alarmedit") == 0) {
+        Alarm a;
+        a.hour = 6; a.minute = 45;
+        app.push(std::make_unique<AlarmEditScene>(a, true));
         return;
     }
     if (strcmp(base, "dialog") == 0) {
