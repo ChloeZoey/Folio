@@ -75,8 +75,9 @@ void generateAll(bool save)
         n.body = words(rnd(2, 6)) + "\n" + paragraphs(size);
         if (i % 97 == 5) n.body = paragraphs(6000);   // no title line: one huge first line
         n.category = rnd(0, 3);
-        n.pinned = chance(3);
-        n.modified = nowMs - (long long)rnd(0, 730) * 86400000LL;
+        n.pinned = i < 3 || (i >= 25 && chance(3));
+        // The long ones are the latest edited (the worst case for the list).
+        n.modified = nowMs - (long long)(i < 25 ? rnd(0, 3) * 3600 : rnd(1, 730) * 86400) * 1000LL;
         notes::all().push_back(std::move(n));
     }
     for (int i = 0; i < 300; i++) {
