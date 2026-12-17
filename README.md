@@ -39,10 +39,19 @@ the words you use. What it learns is kept in `handwriting.json`, encrypted along
 rest of your data when encryption is on. Words can be any size and needn't sit on the
 guide lines: the writing size and baseline are found from the ink.
 
-**Handwriting samples** (Settings > Advanced) shows words to write and saves your ink with
-each word to `hw-samples.txt` in the PocketOS folder (not encrypted). Score the recognizer
-on them on a PC with `HWSAMPLES=hw-samples.txt` and the handwriting test binary built by
-`tools/test.sh`.
+**Handwriting samples** (Settings > Advanced) collects real handwriting from several people
+to tune the recognizer. Each writer picks their name or adds a new one (with handedness,
+optional), then writes a 93-prompt session, most valuable first: the commonest words
+(covering every lowercase letter in the first 26), then capitals, digits, punctuation
+(`. , ' ! ? - : @ & ( ) / + =`) and short phrases, with extra words after. Progress is shown
+and anyone can stop with B and resume later. Each writer's ink goes to
+`hw-samples/<name>.txt` in the PocketOS folder (not encrypted): a header line
+`# hw-samples writer=Sam hand=left next=12`, then one line per sample,
+`word<TAB>x,y x,y|x,y ...<TAB>t t|t ...` (pad pixels, strokes split by `|`; the optional
+last field is each point's time in ms since the first touch). Score the recognizer on a PC
+with `HWSAMPLES=path` (a file, a folder of them, or several joined by `:`) and the
+handwriting test binary built by `tools/test.sh`; older one-file `hw-samples.txt` recordings
+still score the same way.
 
 ## Privacy and security
 
