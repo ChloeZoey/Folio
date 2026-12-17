@@ -86,7 +86,7 @@ still score the same way.
 
 All data lives in `sdmc:/3ds/PocketOS/` as JSON (scribbles as small binary files, voice
 memos as `.wav`). Writes are atomic, so a crash or dead battery can't leave a half-written file.
-`trace.txt` there is a small diagnostic log (start, close, HOME and sleep events, kept under
+`trace.txt` there is a small diagnostic log (app start and close, kept under
 16 KB) for finding where a hang happens; it's safe to delete.
 
 ## Text

@@ -30,8 +30,8 @@ u32 savedLevel()
 namespace backlight {
 
 // The gsp::Lcd session is opened only around each change, never held: the
-// HOME Menu uses the same service, and a session kept open while it runs is
-// a suspect for the console freezing on HOME.
+// HOME Menu uses the same service, and holding a session open while it ran
+// froze the console on HOME (fixed in Dec 2026; confirmed on hardware).
 namespace {
 struct LcdSession {
     bool ok = R_SUCCEEDED(gspLcdInit());

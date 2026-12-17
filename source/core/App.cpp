@@ -1,5 +1,4 @@
 #include "core/App.hpp"
-#include "core/HomeTrace.hpp"
 
 #include <3ds.h>
 #include <algorithm>
@@ -68,7 +67,6 @@ bool App::init()
 {
     gfxInitDefault();
     gfxSet3D(true);
-    hometrace::beforeGraphics();
     C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
     C2D_Init(kMaxDrawObjects);
     C2D_Prepare();
@@ -83,9 +81,7 @@ bool App::init()
     settings().load();
     hwstore::preload();   // dictionary for word suggestions/handwriting, in the background
     crypto::init();
-    hometrace::beforeSound();
     sound::init();
-    hometrace::afterSound();
     backlight::init();
     services::init();
     status_.init();
@@ -118,7 +114,6 @@ void App::fini()
     gfx_.fini();
     status_.fini();
     sound::fini();
-    hometrace::fini();
     backlight::fini();
     crypto::fini();
     storage::trace("closing: services stopped");
@@ -216,17 +211,11 @@ void App::runBusy(const char* title, const busy::Work& work)
 void App::aptCallback(APT_HookType hook, void* param)
 {
     App* app = (App*)param;
-    static const char* const kNames[] = {"suspend", "restore", "sleep", "wakeup", "exit"};
-    char line[48];
-    snprintf(line, sizeof line, "apt %s", hook < 5 ? kNames[hook] : "?");
-    storage::trace(line);
     if (hook == APTHOOK_ONSUSPEND || hook == APTHOOK_ONSLEEP || hook == APTHOOK_ONEXIT) {
         // The console may be switched off from here: get saves onto the card,
         // but never hold up HOME or sleep for long.
-        const bool flushed = storage::flushFor(2000);
-        storage::trace(flushed ? "apt saves flushed" : "apt saves still pending after 2 s");
+        storage::flushFor(2000);
         backlight::suspend();   // HOME and other apps get the user's brightness
-        storage::trace("apt hook done");
         if (!app->awayStartMs_) app->awayStartMs_ = rtc::nowMs();
     } else if (hook == APTHOOK_ONRESTORE || hook == APTHOOK_ONWAKEUP) {
         app->backFromAway_ = true;
@@ -256,7 +245,6 @@ void App::update(float dt)
     }
     if (backFromAway_) {
         backFromAway_ = false;
-        storage::trace("main loop running again");
         const u64 away = awayStartMs_ ? rtc::nowMs() - awayStartMs_ : 0;
         awayStartMs_ = 0;
         if (away >= (u64)settings().lockAfterMinutes * 60000ULL) lockNow();
