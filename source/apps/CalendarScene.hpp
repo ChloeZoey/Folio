@@ -1,6 +1,7 @@
 #pragma once
 // Calendar: month / week / agenda views on the touch screen; the selected
 // day's schedule on top. Shows events, to-dos due that day and birthdays.
+// The D-pad walks days (or agenda rows), the Circle Pad scrolls a long day.
 
 #include <cstdint>
 #include <map>
@@ -10,6 +11,7 @@
 #include "core/Scene.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/ListView.hpp"
+#include "ui/TopScroll.hpp"
 
 struct DayItem {
     enum Kind { EventItem, TaskItem, BirthdayItem } kind;
@@ -54,6 +56,8 @@ private:
     struct AgendaRow { int date; int index; bool firstOfDay; };
     std::vector<AgendaRow> agenda_;
     ListView list_;
+    TopScroll day_;             // the shown day's items on top
+    int highlight_ = -1;        // agenda item last scrolled into view there
     int held_ = -1;
     BackButton back_;   // touch twin of B
 };

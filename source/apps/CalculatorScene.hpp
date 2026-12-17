@@ -1,6 +1,7 @@
 #pragma once
 // Printing-tape calculator. Keypad on the touch screen, tape and the
 // current expression on top. Hold L for second functions; R toggles DEG/RAD.
+// The Circle Pad scrolls the tape; X reuses the highlighted result.
 
 #include <string>
 #include <vector>

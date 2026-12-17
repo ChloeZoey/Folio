@@ -39,6 +39,19 @@ void ListView::ensureVisible(int index)
     velocity_ = 0;
 }
 
+void ListView::scrollBy(float dy)
+{
+    if (dy == 0 || count_ == 0) return;
+    scroll_ = std::clamp(scroll_ + dy, 0.0f, maxScroll());
+    target_ = scroll_;
+    animating_ = false;
+    velocity_ = 0;
+    // Keep the selection on a row that is fully in view.
+    const int first = std::min(count_ - 1, (int)ceilf(scroll_ / rowH_ - 0.01f));
+    const int last = std::clamp((int)floorf((scroll_ + h_) / rowH_ + 0.01f) - 1, first, count_ - 1);
+    selected_ = std::clamp(selected_, first, last);
+}
+
 int ListView::rowAt(float px, float py) const
 {
     if (px < x_ || px >= x_ + w_ || py < y_ || py >= y_ + h_) return -1;
@@ -52,8 +65,9 @@ int ListView::update(const Input& in, float dt, int flags, bool aActivates)
     longPressed_ = -1;
 
     if (flags & kDpad && count_ > 0) {
-        if (in.repeated(KEY_UP) && selected_ > 0) setSelected(selected_ - 1);
-        if (in.repeated(KEY_DOWN) && selected_ < count_ - 1) setSelected(selected_ + 1);
+        const u32 up = dpadOnly_ ? KEY_DUP : KEY_UP, down = dpadOnly_ ? KEY_DDOWN : KEY_DOWN;
+        if (in.repeated(up) && selected_ > 0) setSelected(selected_ - 1);
+        if (in.repeated(down) && selected_ < count_ - 1) setSelected(selected_ + 1);
         if (aActivates && in.pressed(KEY_A)) activated = selected_;
     }
 

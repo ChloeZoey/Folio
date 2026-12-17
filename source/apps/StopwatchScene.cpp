@@ -10,6 +10,7 @@
 #include "ui/Gfx.hpp"
 #include "ui/Segment.hpp"
 #include "ui/Theme.hpp"
+#include "ui/TopScroll.hpp"
 #include "ui/Widgets.hpp"
 
 using namespace theme;
@@ -38,6 +39,7 @@ StopwatchScene::StopwatchScene()
 {
     laps_.setBounds(40, 140, 320, 96);
     laps_.setRowHeight(22);
+    laps_.setDpadOnly(true);   // the D-pad steps through laps, the Circle Pad scrolls
     laps_.setCount((int)services::stopwatch().laps.size());
 }
 
@@ -76,6 +78,7 @@ void StopwatchScene::update(App& app, const Input& in, float dt)
 {
     const bool backTap = back_.update(in);
     laps_.update(in, dt, ListView::kDpad, false);
+    laps_.scrollBy(TopScroll::stickSpeed() * dt);
     held_ = in.holdingIn(kLeftX, kBtnY, kBtnW, kBtnH) ? 0
           : in.holdingIn(kRightX, kBtnY, kBtnW, kBtnH) ? 1 : -1;
 

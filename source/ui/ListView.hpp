@@ -4,6 +4,8 @@
 //    setSelectFirst(true), a tap only selects (the top screen shows details)
 //    and a double tap picks; a long press is reported by longPressed().
 //  - D-pad / Circle Pad: move the selection; the view follows smoothly.
+//    With setDpadOnly(true) only the D-pad does, leaving the Circle Pad for
+//    scrolling the top screen (see ui/TopScroll.hpp) or for scrollBy().
 // Works on either screen (touch is ignored for lists on the top screen).
 
 #include <functional>
@@ -26,6 +28,11 @@ public:
     void setSelected(int index, bool scrollTo = true);
 
     void setSelectFirst(bool on) { selectFirst_ = on; }
+    void setDpadOnly(bool on) { dpadOnly_ = on; }
+
+    // Scrolls the view by dy pixels (e.g. TopScroll::stickSpeed() * dt for a
+    // list on the top screen); the selection moves along to stay in view.
+    void scrollBy(float dy);
 
     // Returns the index of a row tapped this frame (or chosen with A), else -1.
     int update(const Input& in, float dt, int flags = kBoth, bool aActivates = true);
@@ -54,6 +61,7 @@ private:
     int lastTouchY_ = 0;
     int pressed_ = -1;
     bool selectFirst_ = false;
+    bool dpadOnly_ = false;
     int longPressed_ = -1;
     int lastTapRow_ = -1;
     unsigned long long lastTapMs_ = 0;
