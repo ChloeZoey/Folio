@@ -401,7 +401,10 @@ void WordGuessScene::update(App& app, const Input& in, float dt)
     }
 
     // Buttons that work with either input.
-    if (in.pressed(KEY_X | KEY_START)) enter(app);
+    if (in.pressed(KEY_X | KEY_START)) {
+        if (save_.write && !ink_.empty()) readInk(app);   // ink not read yet goes in first
+        enter(app);
+    }
     if (in.repeated(KEY_Y)) {
         if (save_.write && !ink_.empty()) { ink_.pop_back(); drawing_ = false; idle_ = 0; sound::play(Sfx::Tap); }
         else eraseLetter();
