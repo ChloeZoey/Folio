@@ -397,8 +397,8 @@ void Server::serve(const Handler& handler, const Admit& admit)
                 const size_t total = bodyStart + bodyLength;
                 if (total > kMaxRequest && !c->upload) {
                     // Bigger than any page takes: only an upload the site agrees to.
-                    int admitted = 0;
-                    for (Conn* o : list) admitted += o->upload && o != c && !o->sent;
+                    int admitted = 0;   // uploads still coming in (`responded` is the main thread's own)
+                    for (Conn* o : list) admitted += o->upload && o != c && !o->responded;
                     if (admitted == 0 && web::admitsUpload(req, bodyLength) && admit && admit(req)) {
                         // Room for the request and its body (a copy) and some to
                         // read it with: else say so now, not halfway through.
