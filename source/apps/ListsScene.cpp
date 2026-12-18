@@ -13,6 +13,7 @@
 #include "core/App.hpp"
 #include "core/DebugOpen.hpp"
 #include "core/Sound.hpp"
+#include "apps/BeamScene.hpp"
 #include "qr/QrShare.hpp"
 #include "scenes/ActionSheetScene.hpp"
 #include "scenes/DialogScene.hpp"
@@ -214,7 +215,7 @@ CheckList fromStarter(int s)
 }
 
 // The menu for a whole list (overview: Y on a list; inside: SELECT or Menu).
-enum class ListAct { Open, Edit, Uncheck, Clear, HideDone, Up, Down, Delete, ShowQr };
+enum class ListAct { Open, Edit, Uncheck, Clear, HideDone, Up, Down, Beam, ShowQr, Delete };
 using ListActFn = std::function<void(App&, ListAct)>;
 
 void listMenu(App& app, int id, bool overview, ListActFn after)
@@ -233,6 +234,7 @@ void listMenu(App& app, int id, bool overview, ListActFn after)
     add(l->hideDone ? "Show checked items" : "Hide checked items", ListAct::HideDone);
     if (overview && index > 0) add("Move up", ListAct::Up);
     if (overview && index + 1 < total) add("Move down", ListAct::Down);
+    add("Beam\u2026", ListAct::Beam);
     add("Show as QR code", ListAct::ShowQr);
     add("!Delete list", ListAct::Delete);
     sound::play(Sfx::Open);
@@ -246,7 +248,6 @@ void listMenu(App& app, int id, bool overview, ListActFn after)
             const std::string count = std::to_string(n) + (n == 1 ? " checked item" : " checked items");
             switch (act) {
             case ListAct::Edit: a.push(std::make_unique<ListEditScene>(id)); return;
-            case ListAct::ShowQr: qrshare::show(a, qrshare::fromList(*x)); return;
             case ListAct::HideDone:
                 x->hideDone = !x->hideDone;
                 lists::save();
@@ -276,6 +277,14 @@ void listMenu(App& app, int id, bool overview, ListActFn after)
                         after(b, ListAct::Clear);
                     }, true));
                 return;
+            case ListAct::ShowQr: qrshare::show(a, qrshare::fromList(*x)); return;
+            case ListAct::Beam: {
+                beam::Item it;
+                it.kind = beam::Kind::List;
+                it.list = *x;
+                beamui::sendSheet(a, it);
+                return;
+            }
             case ListAct::Delete:
                 a.push(std::make_unique<DialogScene>("Delete list?",
                     "\"" + x->name + "\" and its " + std::to_string(x->items.size()) +

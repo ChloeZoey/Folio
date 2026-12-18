@@ -21,8 +21,34 @@ struct Event;
 struct Note;
 struct Task;
 struct CheckList;
+class Gfx;
 
 namespace qrshare {
+
+// A code as a texture: one texel a module, a white quiet zone of 4 modules,
+// drawn at a whole number of pixels a module. Wiped when changed or destroyed.
+class CodeImage {
+public:
+    CodeImage();
+    ~CodeImage();
+    CodeImage(const CodeImage&) = delete;
+    CodeImage& operator=(const CodeImage&) = delete;
+    // Encodes text (wiping the encoder's buffers); false if it doesn't fit
+    // (qrfmt::encodeForScreen) or there's no memory.
+    bool set(const std::string& text, int maxVersion = 23);
+    void clear();
+    bool ready() const { return modules_ > 0; }
+    int modules() const { return modules_; }   // a side, quiet zone included
+    int version() const { return version_; }
+    bool lowEcc() const { return lowEcc_; }
+    void draw(Gfx& g, float x, float y, int pixelsPerModule) const;
+
+private:
+    struct Tex;
+    Tex* t_;
+    int modules_ = 0, version_ = 0;
+    bool lowEcc_ = false;
+};
 
 struct ShareItem {
     std::string kind;    // "Contact", "Event", "Note"... (the bottom screen's heading)

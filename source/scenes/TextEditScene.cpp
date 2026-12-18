@@ -47,11 +47,9 @@ TextEditScene::TextEditScene(std::string title, std::string initial, Mode mode, 
 
 TextEditScene::~TextEditScene()
 {
-    if (privacy_ != Normal) {   // best effort: overwrite the text before it is freed
-        for (char& c : text_) c = 0;
-        text_.clear();
-        text_.shrink_to_fit();
-    }
+    // text_ and the layout's copy wipe themselves; the input method wipes
+    // its own and the blocks they were in are zeroed as they are freed.
+    if (privacy_ != Normal) secmem::requestScrub();
 }
 
 TextEditScene& TextEditScene::setPrivacy(Privacy p)
@@ -79,7 +77,7 @@ void TextEditScene::updateAutoCaps()
     bool cap = i == 0 || text_[i - 1] == '\n' ||
                (afterSpace && (text_[i - 1] == '.' || text_[i - 1] == '!' || text_[i - 1] == '?'));
     im_->setAutoCapitalize(cap);
-    im_->setTextBefore(text_.substr(0, cursor_));
+    im_->setTextBefore(SecureString(text_.data(), cursor_));
 }
 
 void TextEditScene::insert(const std::string& s)
@@ -231,7 +229,7 @@ void TextEditScene::drawTop(Gfx& g)
     if (text_.empty()) g.text(mode_ == MultiLine ? "Start typing..." : "Type here", kTextX, kTextY, kScale, fade(kInkSoft, 0.6f));
     for (int i = first; i < (int)lines.size() && i < first + visible; i++) {
         const auto& l = lines[i];
-        std::string s = text_.substr(l.start, l.end - l.start);
+        const SecureString s(text_.data() + l.start, l.end - l.start);
         g.text(s.c_str(), kTextX, kTextY + (i - first) * lh, kScale, kInk);
     }
 

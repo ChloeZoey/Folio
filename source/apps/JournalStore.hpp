@@ -9,10 +9,12 @@
 #include <string>
 #include <vector>
 
+#include "core/SecureMem.hpp"
+
 struct JournalEntry {
     int date = 0;              // packed yyyymmdd; one entry per date
     int mood = 0;              // 0 = none, 1..kMoods
-    std::string text;
+    SecureString text;         // wipes itself: the journal can be password-protected
     long long modified = 0;    // console-clock ms
 };
 
@@ -36,7 +38,7 @@ bool blocked();                      // couldn't be read: saving is refused
 bool isProtected();
 bool locked();                       // protected and not unlocked
 void unload();                       // forget (wipe) the entries; the next all() reads again
-std::string toText();                // the entries as journal.json holds them
+SecureString toText();               // the entries as journal.json holds them
 // Removing protection: writes journal.json (through PrivateStore, waits for
 // the card) and reads it back. False if it didn't land intact.
 bool writePlainFile(const std::string& text);

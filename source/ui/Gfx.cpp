@@ -155,7 +155,28 @@ void Gfx::fini()
 
 void Gfx::beginFrame()
 {
+    textUsed_ = std::max(textUsed_, C2D_TextBufGetNumGlyphs(buf_));
     C2D_TextBufClear(buf_);
+}
+
+void Gfx::scrubText()
+{
+    // Parse dots over every slot used since the last scrub (parsing stops
+    // at the buffer's end anyway), so each holds a '.'.
+    const std::string dots(256, '.');
+    textUsed_ = std::max(textUsed_, buf_ ? C2D_TextBufGetNumGlyphs(buf_) : 0);
+    const struct { C2D_TextBuf buf; size_t& used; } bufs[] = {{buf_, textUsed_}, {measureBuf_, measureUsed_}};
+    for (const auto& b : bufs) {
+        if (!b.buf) continue;
+        C2D_TextBufClear(b.buf);
+        for (size_t before = (size_t)-1; C2D_TextBufGetNumGlyphs(b.buf) < b.used && C2D_TextBufGetNumGlyphs(b.buf) != before;) {
+            before = C2D_TextBufGetNumGlyphs(b.buf);
+            C2D_Text t;
+            C2D_TextParse(&t, b.buf, dots.c_str());
+        }
+        C2D_TextBufClear(b.buf);
+        b.used = 0;
+    }
 }
 
 void Gfx::beginScreen(C3D_RenderTarget* target, bool top, float eye, u32 clearColor)
@@ -344,6 +365,7 @@ float Gfx::runWidth(const char* s, size_t len, const Face* face, float scale)
         C2D_TextParse(&t, measureBuf_, run.c_str());
         C2D_TextGetDimensions(&t, scale, scale, &w, &h);
     }
+    measureUsed_ = std::max(measureUsed_, C2D_TextBufGetNumGlyphs(measureBuf_));
     return w;
 }
 
@@ -410,12 +432,46 @@ void Gfx::textWrapped(const char* s, float x, float y, float scale, u32 color, f
     const Face* face = faceFor(scale);
     bool all = face != nullptr;
     if (all) forRuns(s, face, [&](const char*, size_t, bool mine) { all = all && mine; });
-    C2D_Text t;
-    if (all) C2D_TextFontParse(&t, face->font, buf_, s);
-    else C2D_TextParse(&t, buf_, s);
-    C2D_TextOptimize(&t);
-    const float fs = all ? faceScale(*face, scale) : scale;
-    C2D_DrawText(&t, C2D_WithColor | C2D_WordWrap, x + ox_, y, 0.0f, fs, fs, color, maxWidth);
+    if (all) {
+        C2D_Text t;
+        C2D_TextFontParse(&t, face->font, buf_, s);
+        C2D_TextOptimize(&t);
+        const float fs = faceScale(*face, scale);
+        C2D_DrawText(&t, C2D_WithColor | C2D_WordWrap, x + ox_, y, 0.0f, fs, fs, color, maxWidth);
+        return;
+    }
+    // Mixed fonts (e.g. a button symbol from the system font in a sentence):
+    // citro2d would set the whole paragraph in the system font, so wrap here
+    // by words and draw each line with text(), which mixes fonts per run.
+    const float lh = lineHeight(scale);
+    std::string line, word;
+    float lineW = 0;
+    const float spaceW = textWidth(" ", scale);
+    auto flushLine = [&]() {
+        text(line.c_str(), x, y, scale, color);
+        y += lh;
+        line.clear();
+        lineW = 0;
+    };
+    auto addWord = [&]() {
+        if (word.empty()) return;
+        const float ww = textWidth(word.c_str(), scale);
+        if (!line.empty() && lineW + spaceW + ww > maxWidth) flushLine();
+        if (!line.empty()) { line += ' '; lineW += spaceW; }
+        line += word;
+        lineW += ww;
+        word.clear();
+    };
+    for (const char* p = s;; p++) {
+        if (*p == ' ' || *p == '\n' || *p == '\0') {
+            addWord();
+            if (*p == '\n') flushLine();
+            if (*p == '\0') break;
+        } else {
+            word += *p;
+        }
+    }
+    if (!line.empty()) flushLine();
 }
 
 float Gfx::textWidth(const char* s, float scale)

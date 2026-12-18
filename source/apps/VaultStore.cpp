@@ -5,20 +5,12 @@
 #include <cstdlib>
 #include <cstring>
 #include <mbedtls/md.h>
-#include <mbedtls/platform_util.h>
 
+#include "apps/VaultJson.hpp"
 #include "core/AppVault.hpp"
 #include "core/Clock.hpp"
-#include "core/Json.hpp"
 
 namespace vault {
-
-void wipe(std::string& s)
-{
-    if (!s.empty()) mbedtls_platform_zeroize(&s[0], s.size());
-    s.clear();
-    s.shrink_to_fit();
-}
 
 bool hmac(otp::Algo algo, const uint8_t* key, size_t keyLen, const uint8_t* msg, size_t msgLen, uint8_t* out,
           size_t* outLen)
@@ -43,25 +35,14 @@ bool code(const otp::Account& a, int64_t unixSeconds, uint32_t& now, uint32_t* n
         ok = otp::totp(hmac, a.algo, key, unixSeconds, a.period, a.digits, now);
         if (ok && next) ok = otp::totp(hmac, a.algo, key, unixSeconds + a.period, a.period, a.digits, *next);
     }
-    mbedtls_platform_zeroize(key.data(), key.size());
+    secmem::wipe(key);
     return ok;
 }
 
 namespace {
-// Text from jansson: dumped, copied, and the dump zeroed before it is freed.
-std::string dump(json_t* root)
+SecureString lower(const std::string& s)
 {
-    char* dumped = json_dumps(root, JSON_COMPACT | JSON_PRESERVE_ORDER);
-    if (!dumped) return "";
-    std::string text = dumped;
-    mbedtls_platform_zeroize(dumped, strlen(dumped));
-    free(dumped);
-    return text;
-}
-
-std::string lower(const std::string& s)
-{
-    std::string o = s;
+    SecureString o = s;
     for (char& c : o) c = (char)tolower((unsigned char)c);
     return o;
 }
@@ -72,11 +53,6 @@ std::string lower(const std::string& s)
 namespace logins {
 namespace {
 std::vector<Login> g_all;
-
-void wipeOne(Login& l)
-{
-    vault::wipe(l.title); vault::wipe(l.username); vault::wipe(l.password); vault::wipe(l.website); vault::wipe(l.notes);
-}
 } // namespace
 
 std::vector<Login>& all() { return g_all; }
@@ -100,58 +76,22 @@ void sort()
                      [](const Login& a, const Login& b) { return vault::lower(a.title) < vault::lower(b.title); });
 }
 
-void wipe()
-{
-    for (Login& l : g_all) wipeOne(l);
-    std::vector<Login>().swap(g_all);
-}
+void wipe() { vaultjson::wipe(g_all); }
 
 bool load()
 {
     wipe();
-    std::string text;
+    SecureString text;
     if (!AppVault::get(AppVault::Passwords).read(text)) return false;
-    json_error_t err;
-    json::Ref root(json_loadb(text.data(), text.size(), 0, &err));
-    vault::wipe(text);
-    if (!root || !json_is_object(root.get())) return false;
-    size_t i;
-    json_t* it;
-    json_array_foreach(json_object_get(root.get(), "logins"), i, it) {
-        Login l;
-        l.id = (int)json::integer(it, "id");
-        l.title = json::str(it, "title");
-        l.username = json::str(it, "username");
-        l.password = json::str(it, "password");
-        l.website = json::str(it, "website");
-        l.notes = json::str(it, "notes");
-        l.modified = json::integer(it, "modified");
-        g_all.push_back(std::move(l));
-    }
+    if (!vaultjson::parseLogins(text, g_all)) return false;
     sort();
     return true;
 }
 
 bool save()
 {
-    json::Ref root(json_object());
-    json_t* arr = json_array();
-    for (const Login& l : g_all) {
-        json_t* o = json_object();
-        json::set(o, "id", l.id);
-        json::set(o, "title", l.title);
-        json::set(o, "username", l.username);
-        json::set(o, "password", l.password);
-        json::set(o, "website", l.website);
-        json::set(o, "notes", l.notes);
-        json::set(o, "modified", l.modified);
-        json_array_append_new(arr, o);
-    }
-    json_object_set_new(root.get(), "logins", arr);
-    std::string text = vault::dump(root.get());
-    const bool ok = !text.empty() && AppVault::get(AppVault::Passwords).write(text);
-    vault::wipe(text);
-    return ok;
+    const SecureString text = vaultjson::dumpLogins(g_all);
+    return !text.empty() && AppVault::get(AppVault::Passwords).write(text);
 }
 
 void seedDemo()
@@ -199,68 +139,20 @@ int newId()
     return id;
 }
 
-void wipe()
-{
-    for (OtpEntry& e : g_all) {
-        vault::wipe(e.account.issuer); vault::wipe(e.account.name); vault::wipe(e.account.secret);
-    }
-    std::vector<OtpEntry>().swap(g_all);
-}
+void wipe() { vaultjson::wipe(g_all); }
 
 bool load()
 {
     wipe();
-    std::string text;
+    SecureString text;
     if (!AppVault::get(AppVault::Codes).read(text)) return false;
-    json_error_t err;
-    json::Ref root(json_loadb(text.data(), text.size(), 0, &err));
-    vault::wipe(text);
-    if (!root || !json_is_object(root.get())) return false;
-    size_t i;
-    json_t* it;
-    json_array_foreach(json_object_get(root.get(), "codes"), i, it) {
-        OtpEntry e;
-        e.id = (int)json::integer(it, "id");
-        otp::Account& a = e.account;
-        a.issuer = json::str(it, "issuer");
-        a.name = json::str(it, "name");
-        a.secret = json::str(it, "secret");
-        const int algo = (int)json::integer(it, "algo", 0);
-        a.algo = algo == 1 ? otp::Algo::SHA256 : algo == 2 ? otp::Algo::SHA512 : otp::Algo::SHA1;
-        a.digits = (int)json::integer(it, "digits", 6);
-        if (!otp::validDigits(a.digits)) a.digits = 6;
-        a.period = (int)json::integer(it, "period", 30);
-        if (!otp::validPeriod(a.period)) a.period = 30;
-        a.counterBased = json::boolean(it, "hotp", false);
-        a.counter = (uint64_t)json::integer(it, "counter", 0);
-        g_all.push_back(std::move(e));
-    }
-    return true;
+    return vaultjson::parseCodes(text, g_all);
 }
 
 bool save()
 {
-    json::Ref root(json_object());
-    json_t* arr = json_array();
-    for (const OtpEntry& e : g_all) {
-        const otp::Account& a = e.account;
-        json_t* o = json_object();
-        json::set(o, "id", e.id);
-        json::set(o, "issuer", a.issuer);
-        json::set(o, "name", a.name);
-        json::set(o, "secret", a.secret);
-        json::set(o, "algo", (int)a.algo);
-        json::set(o, "digits", a.digits);
-        json::set(o, "period", a.period);
-        json::set(o, "hotp", a.counterBased);
-        json::set(o, "counter", (long long)a.counter);
-        json_array_append_new(arr, o);
-    }
-    json_object_set_new(root.get(), "codes", arr);
-    std::string text = vault::dump(root.get());
-    const bool ok = !text.empty() && AppVault::get(AppVault::Codes).write(text);
-    vault::wipe(text);
-    return ok;
+    const SecureString text = vaultjson::dumpCodes(g_all);
+    return !text.empty() && AppVault::get(AppVault::Codes).write(text);
 }
 
 void seedDemo()

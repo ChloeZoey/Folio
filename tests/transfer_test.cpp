@@ -111,6 +111,40 @@ void testThrottle()
     expectTrue("reset", t.secondsLeft(0) == 0 && t.failures() == 0);
 }
 
+void testPairing()
+{
+    std::string code;
+    Request r;
+    expect("pair url", pairUrl("192.168.1.20", 443, "482913"), "https://192.168.1.20/pair?code=482913");
+    expect("pair url port", pairUrl("10.0.0.5", 8443, "000123"), "https://10.0.0.5:8443/pair?code=000123");
+    // The QR's address, as the browser asks for it.
+    expectTrue("qr get parses", parseRequest("GET /pair?code=482913 HTTP/1.1\r\nHost: 192.168.1.20\r\n\r\n", 65536, r) == Parse::Done);
+    expectTrue("qr get is pairing", pairRequest(r, code));
+    expect("qr get code", code, "482913");
+    expectTrue("host ok", hostMatches(r.header("host"), "192.168.1.20", 443));
+    expectTrue("form post parses", parseRequest("POST /pair HTTP/1.1\r\nHost: x\r\nContent-Length: 11\r\n\r\ncode=111222", 65536, r) == Parse::Done);
+    expectTrue("form post is pairing", pairRequest(r, code) && code == "111222");
+    parseRequest("GET /pair HTTP/1.1\r\nHost: x\r\n\r\n", 65536, r);
+    expectTrue("plain /pair visit isn't an attempt", !pairRequest(r, code));
+    parseRequest("GET /pair?code= HTTP/1.1\r\nHost: x\r\n\r\n", 65536, r);
+    expectTrue("empty code is an attempt", pairRequest(r, code) && code.empty());
+    parseRequest("GET /notes?code=482913 HTTP/1.1\r\nHost: x\r\n\r\n", 65536, r);
+    expectTrue("other paths aren't pairing", !pairRequest(r, code));
+    parseRequest("PUT /pair?code=482913 HTTP/1.1\r\nHost: x\r\n\r\n", 65536, r);
+    expectTrue("other methods aren't pairing", !pairRequest(r, code));
+
+    PairThrottle t;
+    expectTrue("right code pairs", checkPair("482913", "482913", t, 0) == PairCheck::Paired);
+    expectTrue("wrong code", checkPair("482914", "482913", t, 0) == PairCheck::Wrong && t.failures() == 1);
+    expectTrue("junk is wrong", checkPair("48291x", "482913", t, 0) == PairCheck::Wrong);
+    expectTrue("empty is wrong", checkPair("", "482913", t, 0) == PairCheck::Wrong);
+    expectTrue("no code set never pairs", checkPair("", "", t, 0) == PairCheck::Wrong);
+    t.fail(0);   // the fifth miss blocks
+    expectTrue("throttled even with the right code", checkPair("482913", "482913", t, 1000) == PairCheck::Wait);
+    expectTrue("after the wait", checkPair("482913", "482913", t, 31000) == PairCheck::Paired && t.failures() == 0);
+    expect("cookie", sessionCookie("folio", "abc"), "folio=abc; Path=/; Secure; HttpOnly; SameSite=Strict");
+}
+
 void testIcs()
 {
     std::vector<Event> evs(3);
@@ -217,6 +251,7 @@ int main()
     testForms();
     testText();
     testThrottle();
+    testPairing();
     testIcs();
     testTar();
     if (fails) {

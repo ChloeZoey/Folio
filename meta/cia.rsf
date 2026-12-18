@@ -122,8 +122,11 @@ AccessControlInfo:
     - gsp::Gpu       # citro3d/citro2d
     - gsp::Lcd       # gspLcdInit: brightness and backlight control
     - hid:USER       # hidInit: buttons, touch, accelerometer
+    - ir:u           # iruInit: Beam over infrared (3DS and Palm)
+    - ir:rst         # hidInit on New 3DS (C-stick); Beam closes and reopens it if ir:u needs the module
     - mcu::HWC       # spare (battery/LED; not used today, harmless)
     - mic:u          # micInit: voice memo recording
+    - nwm::UDS       # udsInit: Beam to a nearby 3DS over local wireless
     - ps:ps          # psInit: random bytes
     - ptm:sysm       # osSetSpeedupEnable: New 3DS 804 MHz + L2 cache
     - ptm:u          # ptmuInit: battery level / charging

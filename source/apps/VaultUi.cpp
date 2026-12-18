@@ -19,17 +19,10 @@
 #include "ui/InputMethod.hpp"
 #include "ui/Theme.hpp"
 #include "ui/Widgets.hpp"
-#include <mbedtls/platform_util.h>
 
 using namespace theme;
 
 namespace {
-void zero(std::string& s)
-{
-    if (!s.empty()) mbedtls_platform_zeroize(&s[0], s.size());
-    s.clear();
-}
-
 constexpr int kMaxPassword = 128;
 // Password bar above the keyboard: the field, Show, ... (more) and OK.
 constexpr float kBarY = imbar::kY, kBarH = imbar::kH;
@@ -45,15 +38,18 @@ VaultPasswordScene::VaultPasswordScene(AppVault& vault, Mode mode, std::string h
     : vault_(vault), mode_(mode), heading_(std::move(heading)), icon_(icon), accent_(accent),
       onDone_(std::move(onDone)), extras_(std::move(extras)), keyboard_(createPasswordKeyboard())
 {
+    // Room for the longest password up front: typing never moves it.
+    entry_.reserve(kMaxPassword);
 }
 
 VaultPasswordScene::~VaultPasswordScene()
 {
-    zero(entry_);
-    zero(first_);
+    // entry_ and first_ wipe themselves (SecureString); the shown password
+    // may still be in the frame's glyph buffers.
+    secmem::requestScrub();
 }
 
-void VaultPasswordScene::clearEntry() { zero(entry_); }
+void VaultPasswordScene::clearEntry() { entry_.wipe(); entry_.reserve(kMaxPassword); }
 
 void VaultPasswordScene::finish(App& app, Outcome outcome, const std::string& secret)
 {
@@ -84,7 +80,7 @@ void VaultPasswordScene::submit(App& app)
             reveal_ = false;
             sound::play(Sfx::Tap);
         } else if (entry_ != first_) {
-            zero(first_);
+            first_.wipe();
             fail("Those didn't match. Start over.");
         } else {
             checking_ = 2;
@@ -100,7 +96,7 @@ void VaultPasswordScene::update(App& app, const Input& in, float dt)
     if (shake_ > 0) shake_ -= dt;
     if (checking_ > 0 && --checking_ == 0) {
         if (mode_ == Create) {
-            const std::string secret = entry_;
+            const SecureString secret = entry_;
             finish(app, Outcome::Ok, secret);
             return;
         }
@@ -396,11 +392,17 @@ void VaultWarningScene::drawBottom(Gfx& g)
 
 // ================================================================ VaultGate
 
-VaultGate::VaultGate(GateSpec spec) : spec_(std::move(spec)) {}
+VaultGate::VaultGate(GateSpec spec) : spec_(std::move(spec))
+{
+    // Whenever the vault closes (idle, sleep, HOME, Lock now), the data is
+    // wiped at once, even while another screen is on top.
+    vault().setOnLock(spec_.onClose);
+}
 
 VaultGate::~VaultGate()
 {
     AppVault& v = vault();
+    v.setOnLock(nullptr);
     if (v.isOpen()) {
         v.close();
         if (spec_.onClose) spec_.onClose();
@@ -446,13 +448,12 @@ bool VaultGate::update(App& app, const Input& in)
     if (v.isOpen()) {
         const bool input = in.down || in.touching || in.held;
         if (v.keepAlive(input)) return true;
-        // Idle, sleep or HOME: wipe and ask again.
+    }
+    if (wasOpen_) {   // closed (the data was wiped then too: AppVault's onLock)
         wasOpen_ = false;
         if (spec_.onClose) spec_.onClose();
-        app.toast((name + " locked itself").c_str());
-    } else if (wasOpen_) {
-        wasOpen_ = false;
-        if (spec_.onClose) spec_.onClose();
+        // Idle, sleep or HOME: say so, and ask again.
+        if (v.takeLockedItself()) app.toast((name + " locked itself").c_str());
     }
     if (spec_.optional && !v.onCard()) return true;   // not protected
 
@@ -484,9 +485,7 @@ bool VaultGate::update(App& app, const Input& in)
                 if (o != VaultPasswordScene::Outcome::Ok) { leave_ = true; return; }
                 if (demo) { leave_ = true; return; }
                 bool made = false;
-                std::string pw = secret;
-                a.runBusy("Setting up", [&](const Progress& p) { made = vault().create(pw, spec_.emptyText, p); });
-                zero(pw);
+                a.runBusy("Setting up", [&](const Progress& p) { made = vault().create(secret, spec_.emptyText, p); });
                 if (!made) { a.toast("Couldn't save. Nothing was changed."); leave_ = true; return; }
                 sound::play(Sfx::Success);
                 opened();
@@ -542,9 +541,7 @@ void VaultGate::changePassword(App& app)
                 spec_.icon, spec_.accent, [this](App& b, VaultPasswordScene::Outcome o2, const std::string& secret) {
                     if (o2 != VaultPasswordScene::Outcome::Ok || !vault().isOpen()) return;
                     bool ok = false;
-                    std::string pw = secret;
-                    b.runBusy("Re-encrypting", [&](const Progress& p) { ok = vault().changePassword(pw, p); });
-                    zero(pw);
+                    b.runBusy("Re-encrypting", [&](const Progress& p) { ok = vault().changePassword(secret, p); });
                     if (ok) { sound::play(Sfx::Success); b.toast("Password changed"); }
                     else b.toast("Couldn't change it. The old password still works.");
                 }));
@@ -590,19 +587,16 @@ void VaultGate::protect(App& app)
                     if (o != VaultPasswordScene::Outcome::Ok) return;
                     if (debugDemo()) { b.toast("Not in the demo"); return; }
                     bool done = false;
-                    std::string pw = secret;
                     b.runBusy("Protecting", [&](const Progress& p) {
-                        std::string text = spec_.dump();
+                        const SecureString text = spec_.dump();
                         // The protected copy is written and read back first;
                         // only then is the plain file removed.
-                        done = !text.empty() && vault().create(pw, text, p);
-                        zero(text);
+                        done = !text.empty() && vault().create(secret, text, p);
                         if (done) {
                             storage::removeFile(storage::path(spec_.plainFile));
                             storage::flush();
                         }
                     });
-                    zero(pw);
                     if (!done) { b.toast("Couldn't protect it. Nothing was changed."); return; }
                     sound::play(Sfx::Success);
                     opened();
@@ -627,11 +621,10 @@ void VaultGate::unprotect(App& app)
                     if (o != VaultPasswordScene::Outcome::Ok || !vault().isOpen()) return;
                     bool done = false;
                     b.runBusy("Removing the password", [&](const Progress&) {
-                        std::string text;
+                        SecureString text;
                         // The plain copy is written and read back before the
                         // protected file is removed.
                         done = vault().read(text) && spec_.writePlain(text);
-                        zero(text);
                         if (done) done = vault().removeFile();
                     });
                     if (!done) { b.toast("Couldn't remove it. Nothing was changed."); return; }

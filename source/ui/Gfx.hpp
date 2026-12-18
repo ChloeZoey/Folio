@@ -22,6 +22,11 @@ public:
 
     // Once per frame, before any screen is drawn.
     void beginFrame();
+    // Overwrites every glyph slot of the text buffers. They hold glyph
+    // indices and positions, not characters, but those map back to the
+    // characters drawn: after a password was on screen (see
+    // secmem::requestScrub), between frames.
+    void scrubText();
     // eye: +slider for the left eye, -slider for the right, 0 for mono/bottom.
     void beginScreen(C3D_RenderTarget* target, bool top, float eye, u32 clearColor);
 
@@ -100,6 +105,7 @@ private:
 
     C2D_TextBuf buf_ = nullptr;
     C2D_TextBuf measureBuf_ = nullptr;   // for textWidth: cleared on every measurement
+    size_t textUsed_ = 0, measureUsed_ = 0;   // glyph slots used since the last scrubText
     float lineFeed_ = 30.0f;
     float widthScale_ = 1.0f;   // charWidth units -> text() pixels at scale 1
     bool top_ = true;

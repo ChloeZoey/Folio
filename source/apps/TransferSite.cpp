@@ -10,6 +10,7 @@
 #include <sys/stat.h>
 
 #include "apps/DataStores.hpp"
+#include "core/SecureMem.hpp"
 #include "apps/ExpenseStore.hpp"
 #include "apps/JournalStore.hpp"
 #include "apps/ListStore.hpp"
@@ -526,28 +527,31 @@ void TransferSite::handle(const web::Request& req, const std::string& peer, tran
     const web::Form query = web::parseForm(req.query);
 
     // ------------------------------------------------------------ pairing
-    if (req.path == "/pair" && post) {
+    // The form posts the code; the QR code on the 3DS opens /pair?code=...
+    std::string offered;
+    if (web::pairRequest(req, offered)) {
         const u64 now = rtc::nowMs();
-        if (int s = throttle_.secondsLeft(now)) {
-            html(res, 429, "Wait", pairPage("<p class=\"err\">Too many wrong codes. Try again in " + std::to_string(s) +
-                                            " seconds.</p>"), false);
+        const web::PairCheck check = web::checkPair(offered, code_, throttle_, now);
+        secmem::wipe(offered);
+        if (check == web::PairCheck::Wait) {
+            html(res, 429, "Wait", pairPage("<p class=\"err\">Too many wrong codes. Try again in " +
+                                            std::to_string(throttle_.secondsLeft(now)) + " seconds.</p>"), false);
             return;
         }
-        const std::string code = web::formValue(web::parseForm(req.body), "code");
-        if (!web::isPairCode(code) || !web::sameSecret(code, code_)) {
-            throttle_.fail(now);
+        if (check == web::PairCheck::Wrong) {
             note("Wrong code from " + peer);
             html(res, 403, "Connect", pairPage("<p class=\"err\">That isn't the code on the 3DS.</p>"), false);
             return;
         }
-        throttle_.succeed();
         const std::string token = newToken();
         tokens_.push_back(token);
         if ((int)tokens_.size() > kMaxSessions) tokens_.erase(tokens_.begin());
         note("Connected: " + peer);
         lastPeer_ = peer;
         lastPeerMs_ = rtc::nowMs();
-        res.headers.emplace_back("Set-Cookie", std::string(kCookie) + "=" + token + "; Path=/; Secure; HttpOnly; SameSite=Strict");
+        res.headers.emplace_back("Set-Cookie", web::sessionCookie(kCookie, token));
+        // Off to / so the code leaves the address bar, and isn't sent on.
+        res.headers.emplace_back("Referrer-Policy", "no-referrer");
         redirect(res, "/");
         return;
     }

@@ -25,7 +25,8 @@ The touch screen is for doing (keyboard, lists, drawing); the top screen shows t
 | Expenses | Spending by month against a budget: quick add with a keypad, seven renameable categories, income entries, entries grouped by day, a category donut, what's left per day and a 6-month chart on top. L/R change month; SELECT (Menu): budget, currency symbol, category names, CSV export |
 | Passwords | Saved logins (title, username, password, website, notes) behind **their own password**: a searchable list sorted by title, a detail view with the password hidden until you tap Show (or Y; it hides again after 30 seconds or when you leave, and only then appears on the top screen, big, with digits blue, symbols orange and capitals underlined so look-alikes are told apart), editing on the password keyboard (nothing learned), delete with confirmation, and the **password generator**. See *Passwords and 2FA Codes* below |
 | 2FA Codes | Two-factor sign-in codes (TOTP, RFC 6238, SHA1/SHA256/SHA512, 6–8 digits, any period; counter-based HOTP too) behind **their own password**. Add an account by typing its secret key (Base32; spaces and lowercase are fine) and the website's name, or by typing its `otpauth://` link. Each row shows the code grouped ("123 456") with a countdown ring; in the last 5 seconds the next code shows too. The top screen shows the current UTC time (check it against a phone) and the clock correction, if any. Add one by **scanning its QR code** with the outer camera (a Google Authenticator export too), by typing its secret key or its `otpauth://` link; you see what will be added first. An account's menu has *Export to phone (QR)*. Menu (Y/SELECT): Clock correction, Time zone, Help |
-| Transfer | Wi-Fi transfer: while this screen is open, a browser on the same network can read your notes, journal, lists, contacts, calendar, to-dos and expenses, download contacts (`.vcf`), the calendar (`.ics`), a month of expenses (`.csv`) and a full backup (`.tar`; Passwords, 2FA Codes and protected Journal/Expenses only as their encrypted files), and type new notes or list items on a real keyboard. Open the address shown (e.g. `https://192.168.1.20/`) and type the 6-digit pairing code; the connection is encrypted (HTTPS). A stops or restarts sharing, X makes a new certificate |
+| Transfer | Wi-Fi transfer: while this screen is open, a browser on the same network can read your notes, journal, lists, contacts, calendar, to-dos and expenses, download contacts (`.vcf`), the calendar (`.ics`), a month of expenses (`.csv`) and a full backup (`.tar`; Passwords, 2FA Codes and protected Journal/Expenses only as their encrypted files), and type new notes or list items on a real keyboard. Open the address shown (e.g. `https://192.168.1.20/`) and type the 6-digit pairing code; the connection is encrypted (HTTPS). A stops or restarts sharing, X makes a new certificate. A phone can instead scan the QR code beside the address (**Scan to connect**): it opens the address with the code in it and pairs straight away (the phone still warns about the certificate the first time) |
+| Beam | Send one note, contact, event, to-do or whole list to someone nearby, or receive one: another 3DS over local wireless (the sender shows a 6-digit code to type) or infrared (backs of the consoles together), or a Palm by infrared (**experimental: needs a real Palm to test**). Every item that arrives is shown first: Accept adds it as a new item, Decline drops it. Also *Beam…* in the item menus of Notes, Contacts, Calendar (events), Lists and To-Do. See [Beam](#beam) |
 | QR Scanner | Reads QR codes with the outer camera and shows what they hold, with the one or two useful things to do: a **link** (shown in full; save it as a note), a **contact** (vCard or MECARD: *Add to Contacts*, always as a new contact), an **event** (iCalendar/vCalendar: *Add to Calendar*), a **Wi-Fi network** (name and security; the password hidden until you tap; save as a note), a **2FA setup code** (handed to 2FA Codes, never kept anywhere else) or **text** (scrolls; save as a note). *Make a QR code* shows text, a link, a Wi-Fi network or a contact card for a phone to scan. Nothing is kept: no scan history. See *QR codes* below |
 
 **Today at a glance:** the launcher's top screen shows the clock, then a short summary of your day: a running focus session or timer, the next alarm (within a day, with how long until it), today's next events (or tomorrow's first), to-dos due today or overdue, what's left of this month's budget (if you set one), daily habits still to do, a countdown within a week and a nudge when today's journal entry isn't written yet. Only things with something to say get a row, and the four most important are shown (the clock grows back when there are fewer). The selected app sits in a strip below it with the usual X Actions / A Open. It refreshes when you come back from an app and every minute, and stays hidden while Folio is locked. Settings → *Today on home screen* turns it off for the big clock and app card.
@@ -37,6 +38,51 @@ The touch screen is for doing (keyboard, lists, drawing); the top screen shows t
 **Calculator modes:** tap **Modes** (inside a mode, L/R also switch). Tap a field (or highlight it with the D-Pad and press A) and type with the keypad; the first digit replaces the old value, A or **Next** moves on, ± makes a number negative, **Reset** restores the mode's defaults. Results show on the top screen; the mode and values are remembered.
 
 **Rearranging apps:** choose *Rearrange apps* in that menu. The apps wobble; drag one by its icon to a new place (hold it at a side of the screen, or press L/R, for another page), or pick it up with A, move it with the D-Pad and put it down with A (B puts it back). Y or *Reset order* restores the original order; B, START or Done finish. The order is kept in `launcher.json`.
+
+## Beam
+
+Beam moves single items between devices. Open **Beam** and choose **Receive** (or the
+tile's *Receive* quick action) on the receiving side; on the sending side choose
+**Send…** and an item, or hold an item in Notes, Contacts, Calendar, Lists or To-Do
+(or press Y) and choose **Beam…**. Then pick how:
+
+- **Nearby 3DS (wireless)**: local wireless, no router needed. The sender's top screen
+  shows a 6-digit code; the receiver types it. The code is the local network's
+  passphrase (so a 3DS without it can't even join, and the link is encrypted with it)
+  and is also checked both ways in a handshake (HMAC-SHA256 of fresh nonces with a key
+  derived from the code), so only the intended receiver connects. The receiver sees the
+  sender's console name. Networks use local-WLAN communication ID `0x0F7C3A42`
+  (Folio's title unique ID `0xF7C3A` and `B`).
+- **Infrared (3DS)**: point the backs of the two consoles at each other about 10 cm
+  (4 in) apart (the infrared window is on the back edge). No code: the range is a
+  few centimetres. The receiver still has to accept.
+- **Infrared (Palm)**: **Experimental: written from the IrDA specs and Palm OS's own
+  beaming code, needs a real Palm to test.** Beams with Palm OS's Exchange Manager
+  (IrDA at 9600 baud: IrLAP, IrLMP with IAS, TinyTP, IrOBEX). To a Palm, a contact goes
+  as a vCard 2.1 (Address), an event as a vCalendar 1.0 VEVENT (Date Book), a to-do as a
+  VTODO (To Do List), a note or list as a memo (Memo Pad, cut to 4 KB). From a Palm,
+  Folio takes vCards (2.1 and 3.0), VEVENTs, VTODOs, memos and "Beam Category" bundles.
+  On the Palm, turn on *Prefs ▸ General ▸ Beam Receive* to receive; beam with *Menu ▸
+  Record ▸ Beam …* in each app. A Palm can't wait for a person, so it hears "received"
+  as soon as the item arrives; you still accept or decline on the 3DS.
+
+**Receiving is always explicit.** Nothing listens until you choose a way to receive,
+and it stops when you leave the screen, at the HOME Menu, on sleep and when Folio
+closes. Every incoming item is previewed ("Accept “Groceries” (a list, 12 items) from
+Ada?") and added as a new item; nothing you have is ever overwritten. An item may be
+at most 64 KB, a session at most 20 items, and all text is checked (valid UTF-8, no
+control characters, length limits per field, dates and numbers in range). Scribbles,
+voice memos, the Journal, Expenses and anything password-protected are never offered.
+
+The Folio-to-Folio protocol: frames `FB`, version, type, flags, session, sequence,
+length, payload, CRC-32; the payload is the item in the same JSON the stores write. The
+sender drives (Hello/HelloAck with version negotiation and the code check, Offer, Data
+chunks each acknowledged and resent until they are, Ask until the receiver's user
+answers, Bye); either side can cancel, and both time out. Over infrared each frame is
+wrapped in IrDA SIR framing (BOF/EOF, escapes, CRC-16) at 96 kbps, since the 3DS's
+`ir:u` service sends raw bytes. The protocol layers are in `source/beam/` with no 3DS
+dependencies, tested on the PC (`tests/beam_test.cpp`, `tests/palm_test.cpp`) with lossy
+loopbacks; the 3DS parts (`IrPort`, `Uds`, `Session`) run on a worker thread.
 
 ## Handwriting
 
@@ -102,11 +148,29 @@ confirmations) so you can start over. Wrong passwords are throttled per app (aft
 of 30 s that doubles), and the count survives restarts.
 
 While an app is open its key and the decrypted entries are in memory only. They are wiped
-(best effort: `mbedtls_platform_zeroize` on the key and on the strings Folio owns; copies the
-JSON library or the C++ runtime made while parsing can't all be reached) when you leave the
-app, when the console sleeps or goes to the HOME Menu, and after **2 minutes without a tap or
-button press**, after which it asks for the password again. Each app's menu has *Change the
-password* (re-encrypts with a new salt) and *Lock now*. Passwords, 2FA codes and secrets never
+when you leave the app, when Folio closes, when the console sleeps or goes to the HOME Menu,
+and after **2 minutes without a tap or button press** (whatever is on screen: menus, dialogs
+and editors over the app close too), after which it asks for the password again. Each app's
+menu has *Change the password* (re-encrypts with a new salt) and *Lock now*.
+
+**What wiping covers.** Every block of memory Folio's code frees is overwritten with zeros
+first: Folio replaces C++'s `new`/`delete`, and the JSON library (jansson) gets a zeroing
+allocator, so the copies made while decrypting, parsing, saving (on the background writer
+too), typing, sorting or growing a buffer are gone once they are freed. What is still in use
+when an app locks is wiped there and then: the key, the entries (titles, usernames,
+passwords, websites, notes, 2FA secrets and codes, a protected journal's entries and
+expenses), the search text, the text editor's and keyboard's buffers, the password screens
+(an app's password, and Folio's PIN, pattern or password on the lock screen), the
+generator's password, and the text buffers a revealed password was drawn from (they hold
+glyph numbers, not characters, but those map back to the characters). Secrets are kept in a
+string type that also clears the few bytes short strings keep inside the object.
+**What it can't promise:** short-lived copies on the stack (local variables; overwritten
+soon but not zeroed), copies inside code Folio doesn't control (mbedtls wipes its own key
+material, but the system, the graphics driver's buffers and the screen image itself keep
+what was last drawn until it is drawn over), and anything read while an app is open by
+someone or something with access to the console's memory. The 3DS has no swap file, so
+nothing is written out to the SD card. Zeroing makes freeing memory a little slower
+(on a PC, parsing and writing a large JSON file took about a fifth longer). Passwords, 2FA codes and secrets never
 appear in Find, on the home screen (Today at a glance), on the Transfer pages or in the trace
 log; backups copy the encrypted files as they are. Fields typed in these apps (and in a
 protected Journal or Expenses) are never learned into word suggestions or handwriting.
@@ -203,6 +267,10 @@ version used.
   sleep and closing Folio all stop it. A browser must type the 6-digit code shown on the 3DS
   (new every time sharing starts; wrong guesses are throttled: after 4, a wait of 30 s that
   doubles each time) to get a session cookie, and requests must use the console's IP address.
+  The Transfer screen's QR code holds the address with the code (`/pair?code=…`), checked and
+  throttled the same way; Folio answers it with a redirect to `/` (and `Referrer-Policy:
+  no-referrer`) so the code doesn't stay in the address bar. Anyone who can see the QR code
+  can connect, just as with the typed code.
   Everything goes over **HTTPS** (TLS 1.2, ECDHE-ECDSA with ChaCha20-Poly1305 or AES-GCM):
   the code, the cookie (`Secure`, `HttpOnly`, `SameSite=Strict`) and your data are encrypted
   on the network. It listens on port 443 (8443 if 443 can't be had); the plain-HTTP port
@@ -222,6 +290,11 @@ version used.
   X on the Transfer screen, which makes a new key and certificate). The backup
   download is the same set of files a backup copies (encrypted files stay encrypted); unpack
   it into `sdmc:/3ds/Folio/backups/` to restore it from Settings.
+- **Beam** only listens while you have chosen to receive, shows every item before it is
+  added, and needs the sender's 6-digit code over local wireless (it also encrypts the
+  link). The code is short, so someone recording the radio could guess it offline
+  afterwards: beam nothing secret. Infrared has no code (its range is a few centimetres).
+  Nothing private (Journal, Expenses, passwords) can be beamed.
 - **Backups** (Settings → Backup & restore) copy everything (settings, alarms, tasks, contacts,
   notes, scribbles, events, countdowns, habits, voice memos, journal, lists, expenses, learned handwriting,
   and the `.vault` files of Passwords, 2FA Codes and protected Journal/Expenses, still encrypted) to
@@ -240,6 +313,14 @@ stays sharp at any size; SIL Open Font License, see `romfs/font/LICENSE.txt`). T
 system font is only used for the button icons, so text looks the same on a console and in
 emulators that lack the system font. `tools/make_fonts.sh` rebuilds the fonts.
 
+## Open-source credits
+
+Settings → About Folio → Open-source credits lists everything built into Folio, with each
+full license text (in `romfs/licenses/`, `romfs/font/LICENSE.txt` and the word-list license
+files): libctru, citro3d and citro2d (zlib), Jansson (MIT), Mbed TLS (Apache-2.0), Newlib
+(BSD-style notices), Noto Sans (SIL OFL 1.1), the SCOWL/Hunspell word list and the EFF large
+wordlist (CC BY 3.0 US). The list is in `source/core/Credits.cpp`; add new libraries there.
+
 ## Building
 
 The toolchain runs in a container: nothing to install besides podman.
@@ -248,7 +329,7 @@ The toolchain runs in a container: nothing to install besides podman.
     ./build.sh clean    # any make target works
     ./build.sh shell    # shell inside the toolchain container
     ./run.sh            # build + launch in Azahar (flatpak)
-    tools/test.sh       # host unit tests (calculator and its modes, dates, journal, lists, expenses, home summary, transfer, ...)
+    tools/test.sh       # host unit tests (calculator and its modes, dates, journal, lists, expenses, home summary, transfer, beam, palm, ...)
     tools/bench.sh      # stress benchmark: a heavy user's data through the stores, encryption and Find
 
 Emulator: `flatpak install flathub org.azahar_emu.Azahar`
@@ -295,6 +376,7 @@ app names (`calendar`, `to-do`...) or `editor`, `dialog`, `pin`, `pattern`, `pas
 `passwords`, `codes` (2FA Codes), `generator` (`/phrase` for passphrases). For Passwords and 2FA Codes, `/demo` opens them
 without a password with FAKE sample entries that are never saved; `/warning`, `/setup` and `/unlock` show those screens
 instead, `/detail` opens a login and `/reveal` shows its password.
+`beam` (with `/sheet`, `/udssend`, `/code`, `/wait`, `/accept`, `/ir` or `/palm`: Beam screens with a pretend peer).
 Flags: `/demo` (sample data, kept in memory), `/stress` (a heavy user's data: thousands of notes, entries, expenses and events, kept in memory with every write to the card switched off), `/dark`, `/week`, `/agenda`, `/ink`
 (pre-written words on the handwriting pad; also writes the recognition time to
 `hw-timing.txt`), `/hold` (keep the ink unread), `/typing` and `/typo` (editor with a half-typed word),
@@ -307,7 +389,8 @@ shows the decode time; `qrshow/<contact|event|note|list|todo|wifi|link|secret|lo
 the 2FA one).
 
 `tools/test.sh` runs the host unit tests, including the handwriting recognizer against a
-synthetic messy writer. `tools/gen_glyphs.py --sheet out.png` regenerates the built-in
+synthetic messy writer and (with jansson and OpenSSL's libcrypto installed) a check that
+unlocking, editing, saving and locking a vault leaves no secret in freed or live heap memory. `tools/gen_glyphs.py --sheet out.png` regenerates the built-in
 letter shapes (and a proof sheet); `tools/gen_words.py` regenerates the dictionary.
 
 ## Controls
@@ -374,7 +457,7 @@ Done saves the text and what was learned from it; if that takes a moment, a smal
 
     source/core/    App (main loop, scene stack, transitions, the "please wait" popup that
                     slow work runs behind: see Busy.hpp), Input, Clock, Date, Storage,
-                    Settings, Sound, Lock, Crypto, PrivateStore (encrypted files), Backup,
+                    Settings, Sound, Lock, Crypto, PrivateStore (encrypted files), SecureMem (wiping secrets), Backup,
                     AppVault (an app's own password: key derivation, throttling, idle/sleep lock)
     source/ui/      Gfx (drawing + stereo depth), Theme (light/dark), Widgets, Icons,
                     ListView, Wheel, BigClock, TextLayout, input methods (KeyboardIM,
@@ -389,6 +472,10 @@ Done saves the text and what was learned from it; if that takes a moment, a smal
                     Passwords/Codes/Generator scenes, VaultUi (warning, password screens, the gate shared
                     by the four protected apps), VaultStore, host-tested VaultMath (TOTP/HOTP, Base32,
                     otpauth, generator) and VaultFile (the inner encrypted format)
+    source/beam/    Beam: pure, host-tested protocol layers (Frame: Folio frames and IrDA SIR
+                    framing; FolioLink; Item: the item JSON and sanitizing; Irlap, Irlmp, Ias,
+                    Tinytp, Obex, PalmBeam, PalmFormats for the Palm) and the 3DS parts (IrPort
+                    over ir:u, Uds, Session: the worker thread)
     source/qr/      QR codes: the camera and decoder threads (QrCamera), image clean-up and the quirc wrapper
                     (QrImage), host-tested content parsers (QrContent) and formats (QrFormats), the scanner,
                     the QR Scanner app, showing codes (QrShare) and 2FA Codes' scan/export (CodesQr)

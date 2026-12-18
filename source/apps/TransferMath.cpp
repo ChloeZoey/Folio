@@ -480,4 +480,43 @@ uint64_t tarSize(const std::vector<uint64_t>& sizes)
     return total;
 }
 
+// ---------------------------------------------------------------- pairing
+bool pairRequest(const Request& req, std::string& code)
+{
+    code.clear();
+    if (req.path != "/pair") return false;
+    if (req.method == "POST") {
+        code = formValue(parseForm(req.body), "code");
+        return true;
+    }
+    if (req.method != "GET") return false;
+    const Form q = parseForm(req.query);
+    bool has = false;
+    for (const auto& kv : q) has |= kv.first == "code";
+    if (!has) return false;   // a plain visit to /pair: not an attempt
+    code = formValue(q, "code");
+    return true;
+}
+
+PairCheck checkPair(const std::string& offered, const std::string& code, PairThrottle& throttle, uint64_t nowMs)
+{
+    if (throttle.secondsLeft(nowMs) > 0) return PairCheck::Wait;
+    if (!isPairCode(offered) || code.empty() || !sameSecret(offered, code)) {
+        throttle.fail(nowMs);
+        return PairCheck::Wrong;
+    }
+    throttle.succeed();
+    return PairCheck::Paired;
+}
+
+std::string pairUrl(const std::string& ip, int port, const std::string& code)
+{
+    return httpsOrigin(ip, port) + "/pair?code=" + code;
+}
+
+std::string sessionCookie(const char* name, const std::string& token)
+{
+    return std::string(name) + "=" + token + "; Path=/; Secure; HttpOnly; SameSite=Strict";
+}
+
 } // namespace web

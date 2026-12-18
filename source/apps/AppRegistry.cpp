@@ -2,6 +2,8 @@
 
 #include <strings.h>
 
+#include "apps/BeamScene.hpp"
+#include "qr/QrScannerScene.hpp"
 #include "apps/CalculatorScene.hpp"
 #include "apps/DataStores.hpp"
 #include "apps/ExpenseStore.hpp"
@@ -26,7 +28,6 @@
 #include "apps/TimerScene.hpp"
 #include "apps/TodoScene.hpp"
 #include "apps/TransferScene.hpp"
-#include "qr/QrScannerScene.hpp"
 #include "core/Busy.hpp"
 #include "scenes/PlaceholderScene.hpp"
 #include "ui/Theme.hpp"
@@ -93,6 +94,9 @@ const AppInfo kApps[] = {
     {"2FA Codes", "Two-factor sign-in codes from the 3DS clock, behind their own password.",
      IconId::Shield, hex(0xD9C24E), hex(0x8C7710), 7,
      {"Time-based and counter codes", "Secret key or otpauth link", "UTC clock and correction", "Its own password"}},
+    {"Beam", "Send a note, contact, event, to-do or list to a nearby 3DS or a Palm, or receive one.",
+     IconId::Beam, hex(0xFF9478), hex(0xE2553A), 7,
+     {"Nearby 3DS, with a code", "Infrared, 3DS to 3DS", "Palm beaming (experimental)", "See it before it's added"}},
     {"QR Scanner", "Read QR codes with the outer camera, and show your own for a phone to scan.",
      IconId::Qr, hex(0x38B6D6), hex(0x0F7896), 7,
      {"Links, contacts, events, Wi-Fi", "2FA setup codes to 2FA Codes", "Make a code for a phone", "Nothing kept: no history"}},
@@ -161,6 +165,7 @@ std::unique_ptr<Scene> create(int index)
     case IconId::Transfer: return std::make_unique<TransferScene>();
     case IconId::Key: return std::make_unique<PasswordsScene>();
     case IconId::Shield: return std::make_unique<CodesScene>();
+    case IconId::Beam: return std::make_unique<BeamScene>();
     case IconId::Qr: return std::make_unique<QrScannerScene>();
     default:
         return std::make_unique<PlaceholderScene>(info);

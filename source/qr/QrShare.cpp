@@ -33,54 +33,89 @@ void ShareItem::wipe()
     shorter.clear();
 }
 
-namespace {
-constexpr int kTex = 128;               // texels a side: one per module, quiet zone included (117 at most)
+namespace { constexpr int kTex = 128; }   // texels a side: one per module, quiet zone included (117 at most)
+
+struct CodeImage::Tex {
+    C3D_Tex tex;
+    Tex3DS_SubTexture sub;
+    C2D_Image image;
+    bool ok = false;
+};
+
+CodeImage::CodeImage() : t_(new Tex) {}
+
+CodeImage::~CodeImage()
+{
+    clear();
+    if (t_->ok) C3D_TexDelete(&t_->tex);
+    delete t_;
+}
+
+void CodeImage::clear()
+{
+    if (t_->ok) {
+        qrimg::wipeBytes(t_->tex.data, kTex * kTex * 2);
+        GSPGPU_FlushDataCache(t_->tex.data, kTex * kTex * 2);
+    }
+    modules_ = version_ = 0;
+}
+
+bool CodeImage::set(const std::string& text, int maxVersion)
+{
+    clear();
+    qrfmt::Fit fit;
+    if (!qrfmt::encodeForScreen(text, fit, maxVersion)) return false;
+    if (!t_->ok) {
+        if (!C3D_TexInit(&t_->tex, kTex, kTex, GPU_RGB565)) { fit.wipe(); return false; }
+        t_->ok = true;
+        C3D_TexSetFilter(&t_->tex, GPU_NEAREST, GPU_NEAREST);
+    }
+    // One texel a module, white quiet zone; tiled (8x8 Morton) with the
+    // code's top row at the texture's top (v = 1).
+    uint16_t* d = (uint16_t*)t_->tex.data;
+    const int n = fit.size + 8;
+    for (int y = 0; y < kTex; y++)
+        for (int x = 0; x < kTex; x++) {
+            const int mx = x - 4, my = y - 4;
+            const bool dark = mx >= 0 && my >= 0 && mx < fit.size && my < fit.size && fit.dark(mx, my);
+            const int ty = kTex - 1 - y;
+            const u32 i = (u32)(((ty >> 3) * (kTex / 8) + (x >> 3)) * 64 + ((x & 1) | ((ty & 1) << 1) | ((x & 2) << 1) |
+                                                                             ((ty & 2) << 2) | ((x & 4) << 2) | ((ty & 4) << 3)));
+            d[i] = dark ? 0x0000 : 0xFFFF;
+        }
+    GSPGPU_FlushDataCache(d, kTex * kTex * 2);
+    t_->sub = {(u16)n, (u16)n, 0.0f, 1.0f, n / (float)kTex, 1.0f - n / (float)kTex};
+    t_->image = {&t_->tex, &t_->sub};
+    modules_ = n;
+    version_ = fit.version;
+    lowEcc_ = fit.lowEcc;
+    fit.wipe();
+    return true;
+}
+
+void CodeImage::draw(Gfx& g, float x, float y, int px) const
+{
+    if (!ready()) return;
+    g.image(t_->image, x, y, (float)px, (float)px);
+}
+
+namespace {               // texels a side: one per module, quiet zone included (117 at most)
 constexpr float kSecretSeconds = 60;    // a 2FA secret hides itself after this
 constexpr int kNormalCap = 6;           // pixels a module unless "Bigger"
 const u32 kAccent = hex(0x0F7896);
 
 class QrShowScene : public Scene {
 public:
-    QrShowScene(ShareItem item, qrfmt::Fit& fit) : item_(std::move(item))
+    QrShowScene(ShareItem item) : item_(std::move(item))
     {
-        fit_.version = fit.version;
-        fit_.size = fit.size;
-        fit_.lowEcc = fit.lowEcc;
-        fit_.modules.swap(fit.modules);
         hidden_ = item_.secret && !debugFlag("/shown");   // debug: screenshots of the shown code
+        code_.set(item_.text);
         qrimg::wipe(item_.text);   // the modules are all we need now
         for (auto& s : item_.shorter) qrimg::wipe(s.second);
-        if (!C3D_TexInit(&tex_, kTex, kTex, GPU_RGB565)) return;
-        texOk_ = true;
-        C3D_TexSetFilter(&tex_, GPU_NEAREST, GPU_NEAREST);
-        // One texel a module, white quiet zone; tiled (8x8 Morton) with the
-        // code's top row at the texture's top (v = 1).
-        uint16_t* d = (uint16_t*)tex_.data;
-        const int n = fit_.size + 8;
-        for (int y = 0; y < kTex; y++)
-            for (int x = 0; x < kTex; x++) {
-                const int mx = x - 4, my = y - 4;
-                const bool dark = mx >= 0 && my >= 0 && mx < fit_.size && my < fit_.size && fit_.dark(mx, my);
-                const int ty = kTex - 1 - y;
-                const u32 i = (u32)(((ty >> 3) * (kTex / 8) + (x >> 3)) * 64 + ((x & 1) | ((ty & 1) << 1) | ((x & 2) << 1) |
-                                                                                 ((ty & 2) << 2) | ((x & 4) << 2) | ((ty & 4) << 3)));
-                d[i] = dark ? 0x0000 : 0xFFFF;
-            }
-        GSPGPU_FlushDataCache(d, kTex * kTex * 2);
-        sub_ = {(u16)n, (u16)n, 0.0f, 1.0f, n / (float)kTex, 1.0f - n / (float)kTex};
-        image_ = {&tex_, &sub_};
-        maxPx_ = qrfmt::modulePixels(fit_.size, 240, 99);
+        if (code_.ready()) maxPx_ = qrfmt::modulePixels(code_.modules() - 8, 240, 99);
     }
 
-    ~QrShowScene() override
-    {
-        fit_.wipe();
-        if (texOk_) {
-            qrimg::wipeBytes(tex_.data, kTex * kTex * 2);
-            C3D_TexDelete(&tex_);
-        }
-        item_.wipe();
-    }
+    ~QrShowScene() override { item_.wipe(); }
 
     bool showsCodeToScan() const override { return true; }
     bool showsStatusBar() const override { return false; }
@@ -115,14 +150,14 @@ public:
     {
         g.setDepth(0);
         g.rect(0, 0, 400, 240, hex(0xFFFFFF));   // white in the dark theme too
-        if (hidden_ || !texOk_) {
+        if (hidden_ || !code_.ready()) {
             g.text(item_.secret ? "Hidden. Tap Show on the touch screen." : "Couldn't draw the code", 200, 110, 0.5f,
                    hex(0x5A6470), Align::Center);
             return;
         }
         const int px = pixels();
-        const int side = (fit_.size + 8) * px;
-        g.image(image_, (float)((400 - side) / 2), (float)((240 - side) / 2), (float)px, (float)px);
+        const int side = code_.modules() * px;
+        code_.draw(g, (float)((400 - side) / 2), (float)((240 - side) / 2), px);
         if (item_.secret) {
             char left[32];
             snprintf(left, sizeof left, "Hides in %d s", (int)(kSecretSeconds - shownFor_ + 0.99f));
@@ -137,9 +172,9 @@ public:
         drawPanel(g, 8, 40, 304, 136);
         g.textFit(item_.title.c_str(), 20, 50, 280, 0.6f, kInk);
         char info[64];
-        snprintf(info, sizeof info, "Version %d, error correction %s", fit_.version, fit_.lowEcc ? "L" : "M");
+        snprintf(info, sizeof info, "Version %d, error correction %s", code_.version(), code_.lowEcc() ? "L" : "M");
         g.text(info, 20, 80, 0.4f, kInkSoft);
-        g.textWrapped("Turn up the brightness; scan from 15–30 cm. (Folio turns it up while the code shows.)", 20,
+        g.textWrapped("Turn up the brightness; scan from 15\u201330 cm. (Folio turns it up while the code shows.)", 20,
                       100, 0.44f, kInk, 284);
         if (item_.secret)
             g.textWrapped("Anyone who sees this code can make your sign-in codes.", 20, 146, 0.42f, kDanger, 284);
@@ -148,7 +183,7 @@ public:
         } else if (canGrow()) {
             drawButton(g, kBtnX, kBtnY, kBtnW, kBtnH, bigger_ ? "Smaller" : "Bigger", false, kAccent);
         }
-        drawHints(g, " Back");
+        drawHints(g, "\uE001 Back");
     }
 
 private:
@@ -157,11 +192,7 @@ private:
     int pixels() const { return bigger_ ? maxPx_ : (maxPx_ < kNormalCap ? maxPx_ : kNormalCap); }
 
     ShareItem item_;
-    qrfmt::Fit fit_;
-    C3D_Tex tex_;
-    Tex3DS_SubTexture sub_;
-    C2D_Image image_;
-    bool texOk_ = false;
+    CodeImage code_;
     int maxPx_ = 2;
     bool bigger_ = false;
     bool hidden_ = false;
@@ -206,8 +237,9 @@ void show(App& app, ShareItem item)
 {
     qrfmt::Fit fit;
     if (qrfmt::encodeForScreen(item.text, fit)) {
+        fit.wipe();
         sound::play(Sfx::Open);
-        app.push(std::make_unique<QrShowScene>(std::move(item), fit));
+        app.push(std::make_unique<QrShowScene>(std::move(item)));
         return;
     }
     // Too dense: offer the first shorter form that fits.

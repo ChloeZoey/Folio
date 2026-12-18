@@ -51,9 +51,34 @@ $CXX -O2 -Itests/stubs -Isource tests/qr_test.cpp source/qr/QrImage.cpp source/q
   "$out"/quirc_*.o "$out/qrcodegen.o" -lm -o "$out/qr_test"
 "$out/qr_test"
 # The vault file format needs OpenSSL's libcrypto as a stand-in for mbedtls.
+has_crypto=false
 if echo 'int main(){}' | g++ -x c++ - -lcrypto -o "$out/has_crypto" 2>/dev/null; then
+  has_crypto=true
   $CXX -Isource tests/vaultfile_test.cpp source/apps/VaultFile.cpp -lcrypto -o "$out/vaultfile_test"
   "$out/vaultfile_test"
 else
   echo "vaultfile_test: skipped (needs OpenSSL's libcrypto, e.g. openssl-devel / libssl-dev)"
+fi
+BEAM="source/beam/Crc.cpp source/beam/Frame.cpp source/beam/Item.cpp source/beam/MiniJson.cpp source/apps/TransferMath.cpp source/apps/ListMath.cpp source/core/Date.cpp"
+$CXX -Itests/stubs -Isource tests/beam_test.cpp $BEAM source/beam/Sha256.cpp source/beam/FolioLink.cpp -o "$out/beam_test"
+"$out/beam_test"
+$CXX -O1 -Itests/stubs -Isource tests/palm_test.cpp $BEAM source/beam/Irlap.cpp source/beam/Irlmp.cpp source/beam/Ias.cpp \
+  source/beam/Tinytp.cpp source/beam/Obex.cpp source/beam/PalmBeam.cpp source/beam/PalmFormats.cpp -o "$out/palm_test"
+"$out/palm_test"
+# Wiping secrets (a vault unlocked, edited, saved and locked leaves nothing in
+# freed or live heap memory): needs libcrypto and jansson. If jansson's headers
+# aren't installed (jansson-devel / libjansson-dev), JANSSON_INCLUDE=<dir with
+# jansson.h> works with just the library (libjansson.so.4).
+jinc=${JANSSON_INCLUDE:+-I$JANSSON_INCLUDE}
+jlib=""
+for l in -ljansson -l:libjansson.so.4; do
+  if echo 'int main(){}' | g++ -x c++ - $l -o "$out/has_jansson" 2>/dev/null; then jlib=$l; break; fi
+done
+if $has_crypto && [ -n "$jlib" ] && echo '#include <jansson.h>' | g++ -x c++ $jinc -fsyntax-only - 2>/dev/null; then
+  # --wrap: the test sees every malloc and free Folio's code makes.
+  $CXX -O2 -Isource $jinc tests/wipe_test.cpp source/core/SecureMem.cpp source/apps/VaultFile.cpp \
+    source/apps/VaultJson.cpp source/apps/VaultMath.cpp -lcrypto $jlib -Wl,--wrap=malloc,--wrap=free -o "$out/wipe_test"
+  "$out/wipe_test"
+else
+  echo "wipe_test: skipped (needs jansson and OpenSSL's libcrypto; see tools/test.sh)"
 fi

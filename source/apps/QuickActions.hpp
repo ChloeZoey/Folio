@@ -30,6 +30,7 @@ enum class Id {
     StartSharing,                                  // Transfer
     NewLogin, GeneratePassword,                    // Passwords
     ShowCodes, AddCode,                            // 2FA Codes
+    BeamReceive,                                   // Beam
     ScanQr,                                        // QR Scanner
 };
 

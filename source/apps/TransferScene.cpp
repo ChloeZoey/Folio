@@ -16,6 +16,7 @@
 #include "ui/Segment.hpp"
 #include "ui/Theme.hpp"
 #include "ui/Widgets.hpp"
+#include <algorithm>
 
 using namespace theme;
 
@@ -43,6 +44,18 @@ TransferScene::TransferScene()
 }
 
 TransferScene::~TransferScene() { stop(); }
+
+void TransferScene::drawOffscreen(Gfx&)
+{
+    // Here the GPU is done with the last frame, so the texture can change.
+    const bool on = demo_ || server_.state() == transfer::Server::State::Listening;
+    SecureString url;
+    if (on) url = demo_ ? web::pairUrl("192.168.1.20", 443, "482913") : web::pairUrl(server_.ip(), server_.port(), site_.code());
+    if (url == pairUrl_) return;
+    pairUrl_ = url;
+    if (on) pairCode_.set(url, 10);
+    else pairCode_.clear();
+}
 
 void TransferScene::start()
 {
@@ -185,47 +198,81 @@ void TransferScene::drawTop(Gfx& g)
     }
 
     const std::string url = demo_ ? "https://192.168.1.20/" : server_.url();
-    g.text("On a computer or phone on the same Wi-Fi, open", 200, 34, 0.45f, kInkSoft, Align::Center);
-    g.textFit(url.c_str(), 200, 50, 352, 0.8f, g_dark ? hex(0xD58BF0) : kAccentTr, Align::Center);
-    g.setDepth(depth::kContent);
+    const std::string code = demo_ ? std::string("482913") : site_.code();
+    const u32 urlColor = g_dark ? hex(0xD58BF0) : kAccentTr;
+    const std::string fp = demo_ ? std::string("3F A0 92 5C  D1 07 E4 B8") : identity_.fingerprint();
+    const bool qr = pairCode_.ready();
 
-    // The lock, and the start of the certificate's fingerprint to compare
-    // with the browser's.
-    {
-        const std::string fp = demo_ ? std::string("3F A0 92 5C  D1 07 E4 B8") : identity_.fingerprint();
-        const std::string s = "Encrypted \u00B7 certificate " + fp;
-        const float w = g.textWidth(s.c_str(), 0.42f) + 16;
-        const float x = 200 - w * 0.5f;
-        drawIcon(g, IconId::Lock, x + 6, 83, 13, kGood, kBgTop0);
-        g.text(s.c_str(), x + 16, 76, 0.42f, kInkSoft);
+    // With the QR code ("Scan to connect") on the left, the address, the
+    // certificate and the typed code on the right.
+    float x0 = 30, w = 340, cx = 200;
+    if (qr) {
+        const int px = std::min(5, 176 / pairCode_.modules());
+        const int side = pairCode_.modules() * px;
+        const float qy = std::floor(28 + (204 - side) * 0.5f);
+        g.setDepth(depth::kContent);
+        g.rect(22, qy, (float)side, (float)side, hex(0xFFFFFF));
+        pairCode_.draw(g, 22, qy, px);
+        x0 = 22 + side + 12;
+        w = 378 - x0;
+        cx = x0 + w * 0.5f;
+        g.text("Scan with a phone's camera,", cx, 34, 0.42f, kInkSoft, Align::Center);
+        g.text("or on the same Wi-Fi open", cx, 50, 0.42f, kInkSoft, Align::Center);
+        g.textFit(url.c_str(), cx, 66, w, 0.58f, urlColor, Align::Center);
+        const float lw = g.textWidth("Certificate", 0.4f) + 16;
+        drawIcon(g, IconId::Lock, cx - lw * 0.5f + 6, 97, 12, kGood, kBgTop0);
+        g.text("Certificate", cx - lw * 0.5f + 16, 90, 0.4f, kInkSoft);
+        g.textFit(fp.c_str(), cx, 105, w, 0.4f, kInkSoft, Align::Center);
+        g.text("and type this code:", cx, 122, 0.42f, kInkSoft, Align::Center);
+        SegmentStyle seg;
+        seg.digitW = 16; seg.digitH = 30; seg.thickness = 4; seg.spacing = 5;
+        seg.on = kInk; seg.off = kInkGhost;
+        g.setDepth(depth::kHero);
+        const std::string a = code.substr(0, 3), b = code.substr(3);
+        const float gw = segmentWidth(a.c_str(), seg), gap = 14;
+        segmentDraw(g, a.c_str(), cx - gw - gap * 0.5f, 140, seg);
+        segmentDraw(g, b.c_str(), cx + gap * 0.5f, 140, seg);
+        g.setDepth(depth::kContent);
+    } else {
+        g.text("On a computer or phone on the same Wi-Fi, open", 200, 34, 0.45f, kInkSoft, Align::Center);
+        g.textFit(url.c_str(), 200, 50, 352, 0.8f, urlColor, Align::Center);
+        g.setDepth(depth::kContent);
+        // The lock, and the start of the certificate's fingerprint to compare
+        // with the browser's.
+        {
+            const std::string s = "Encrypted \u00B7 certificate " + fp;
+            const float tw = g.textWidth(s.c_str(), 0.42f) + 16;
+            const float x = 200 - tw * 0.5f;
+            drawIcon(g, IconId::Lock, x + 6, 83, 13, kGood, kBgTop0);
+            g.text(s.c_str(), x + 16, 76, 0.42f, kInkSoft);
+        }
+        g.text("and type this code:", 200, 94, 0.45f, kInkSoft, Align::Center);
+        SegmentStyle seg;
+        seg.digitW = 26; seg.digitH = 44; seg.thickness = 6; seg.spacing = 8;
+        seg.on = kInk; seg.off = kInkGhost;
+        g.setDepth(depth::kHero);
+        // Two groups of three, so it reads like "482 913".
+        const std::string a = code.substr(0, 3), b = code.substr(3);
+        const float gw = segmentWidth(a.c_str(), seg), gap = 24;
+        segmentDraw(g, a.c_str(), 200 - gw - gap * 0.5f, 114, seg);
+        segmentDraw(g, b.c_str(), 200 + gap * 0.5f, 114, seg);
+        g.setDepth(depth::kContent);
     }
 
-    g.text("and type this code:", 200, 94, 0.45f, kInkSoft, Align::Center);
-    const std::string code = demo_ ? std::string("482913") : site_.code();
-    SegmentStyle seg;
-    seg.digitW = 26; seg.digitH = 44; seg.thickness = 6; seg.spacing = 8;
-    seg.on = kInk; seg.off = kInkGhost;
-    g.setDepth(depth::kHero);
-    // Two groups of three, so it reads like "482 913".
-    const std::string a = code.substr(0, 3), b = code.substr(3);
-    const float gw = segmentWidth(a.c_str(), seg), gap = 24;
-    segmentDraw(g, a.c_str(), 200 - gw - gap * 0.5f, 114, seg);
-    segmentDraw(g, b.c_str(), 200 + gap * 0.5f, 114, seg);
-    g.setDepth(depth::kContent);
-
     // Who's connected, and what happened lately.
-    g.rect(30, 166, 340, 1, inkA(0x20));
+    const float sy = qr ? 178 : 166;   // under the code
+    g.rect(x0, sy, 370 - x0, 1, inkA(0x20));
     const std::string peer = demo_ ? std::string("192.168.1.31") : site_.activePeer(now);
     if (!peer.empty()) {
-        g.circle(36, 180, 4, kGood);
+        g.circle(x0 + 6, sy + 14, 4, kGood);
         const std::string s = "Connected: " + peer + (server_.busy() ? "  \u00B7  sending\u2026" : "");
-        g.textFit(s.c_str(), 46, 171, 320, 0.5f, kInk);
+        g.textFit(s.c_str(), x0 + 16, sy + 5, 354 - x0, qr ? 0.44f : 0.5f, kInk);
     } else {
         const int wait = site_.throttleSeconds(now);
         std::string s = wait > 0 ? "Too many wrong codes: wait " + std::to_string(wait) + " s"
                                  : site_.sessions() ? "Browser idle" : "Waiting for a browser…";
-        g.circle(36, 180, 4, wait > 0 ? kDanger : fade(kInkSoft, 0.6f + 0.4f * (float)(0.5 + 0.5 * std::sin(time_ * 3))));
-        g.text(s.c_str(), 46, 171, 0.5f, wait > 0 ? kDanger : kInkSoft);
+        g.circle(x0 + 6, sy + 14, 4, wait > 0 ? kDanger : fade(kInkSoft, 0.6f + 0.4f * (float)(0.5 + 0.5 * std::sin(time_ * 3))));
+        g.textFit(s.c_str(), x0 + 16, sy + 5, 354 - x0, qr ? 0.44f : 0.5f, wait > 0 ? kDanger : kInkSoft);
     }
     std::vector<TransferSite::LogLine> log = site_.log();
     if (demo_ && log.empty()) {
@@ -233,11 +280,11 @@ void TransferScene::drawTop(Gfx& g)
         log.push_back({"New note: Packing for Lisbon", now - 40000});
         log.push_back({"Added 3 items to Groceries", now - 2000});
     }
-    float y = 192;
-    for (int i = (int)log.size() - 1, shownLines = 0; i >= 0 && shownLines < 2; i--, shownLines++) {
+    float y = sy + 26;
+    for (int i = (int)log.size() - 1, shownLines = 0; i >= 0 && shownLines < (qr ? 1 : 2); i--, shownLines++) {
         const std::string when = ago(log[i].ms, now);
         const float ww = g.textWidth(when.c_str(), 0.42f);
-        g.textFit(log[i].text.c_str(), 46, y, 324 - ww - 12, 0.42f, kInk);
+        g.textFit(log[i].text.c_str(), x0 + 16, y, 354 - x0 - ww - 12, 0.42f, kInk);
         g.text(when.c_str(), 370, y, 0.42f, kInkSoft, Align::Right);
         y += 18;
     }
@@ -250,8 +297,9 @@ void TransferScene::drawBottom(Gfx& g)
 
     const bool on = sharing();
     g.textWrapped(on ? "While this screen is open, a browser that has the code can read and download your Folio "
-                       "data, and add notes and list items. The connection is encrypted. Browsers warn about it once, "
-                       "as this 3DS made its own certificate: if the fingerprint on top matches the browser's, go on."
+                       "data, and add notes and list items. A phone can scan the QR code on top instead of typing the code. "
+                       "The connection is encrypted. Browsers (a phone's too) warn about it the first time, as this "
+                       "3DS made its own certificate: if the fingerprint on top matches the browser's, go on."
                      : "Start sharing to let a browser on your network read and download your Folio data, "
                        "after typing the code shown on top.",
                   16, 36, 0.4f, kInkSoft, 288);

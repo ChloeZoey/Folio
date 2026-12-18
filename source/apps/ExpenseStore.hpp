@@ -43,7 +43,7 @@ bool exportCsv(int year, int month, std::string& file, int* count);
 bool isProtected();
 bool locked();                 // protected and not unlocked
 void unload();                 // forget (wipe) the data; the next all() reads again
-std::string toText();          // everything as expenses.json holds it
+SecureString toText();         // everything as expenses.json holds it
 // Removing protection: writes expenses.json (waits for the card) and reads it back.
 bool writePlainFile(const std::string& text);
 

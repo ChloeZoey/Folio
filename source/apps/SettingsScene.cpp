@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "apps/CreditsScene.hpp"
 #include "apps/DataStores.hpp"
 #include "apps/InkRecorderScene.hpp"
 #include "apps/JournalStore.hpp"
@@ -215,6 +216,7 @@ void SettingsScene::activate(App& app, int row)
     }
     case BackupRow: backupMenu(app); break;
     case AdvancedRow: sound::play(Sfx::Open); app.push(std::make_unique<AdvancedScene>()); break;
+    case About: sound::play(Sfx::Open); app.push(std::make_unique<CreditsScene>()); break;
     default: break;
     }
 }
@@ -280,7 +282,9 @@ void SettingsScene::drawTop(Gfx& g)
     }
     g.text("Data folder", 40, 162, 0.42f, kInkSoft);
     g.text("sdmc:/3ds/Folio/", 40, 177, 0.5f, kInk);
-    g.text(settings().encryptData ? "Personal data is encrypted" : "Data is stored as plain files", 40, 199, 0.42f, kInkSoft);
+    g.text(settings().encryptData ? "Personal data is encrypted" : "Data is stored as plain files", 40, 195, 0.42f, kInkSoft);
+    // Folio is built on open-source software: credits and full licenses one tap away.
+    drawPrompt(g, 40, 211, "\uE000", "Open-source credits and licenses", kAccentDeep, 0.42f);
 }
 
 void SettingsScene::drawBottom(Gfx& g)
@@ -317,7 +321,8 @@ void SettingsScene::drawBottom(Gfx& g)
             g.text(backups_ <= 0 ? "None yet" : (std::to_string(backups_) + " saved").c_str(), x + w - 18, vy, 0.46f,
                    kInkSoft, Align::Right);
             break;
-        case AdvancedRow: g.text(">", x + w - 18, vy, 0.46f, kInkSoft, Align::Right); break;
+        case AdvancedRow:
+        case About: g.text(">", x + w - 18, vy, 0.46f, kInkSoft, Align::Right); break;
         default: break;
         }
     });

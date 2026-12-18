@@ -14,6 +14,7 @@
 #include "core/DebugOpen.hpp"
 #include "core/Settings.hpp"
 #include "core/Sound.hpp"
+#include "apps/BeamScene.hpp"
 #include "qr/QrShare.hpp"
 #include "scenes/ActionSheetScene.hpp"
 #include "scenes/DatePickerScene.hpp"
@@ -143,14 +144,22 @@ void CalendarScene::itemMenu(App& app, const DayItem& item)
 {
     const bool event = item.kind == DayItem::EventItem;
     std::vector<std::string> opts{"Open"};
+    if (event) opts.push_back("Beam\u2026");
     if (event) opts.push_back("Show as QR code");
     if (event) opts.push_back("!Delete");
     sound::play(Sfx::Open);
     app.push(std::make_unique<ActionSheetScene>(item.title, opts, [this, item](App& a, int choice) {
         if (choice == 0) openItem(a, item);
         else if (choice == 1) {
-            if (const Event* e = events::find(item.id)) qrshare::show(a, qrshare::fromEvent(*e));
+            if (const Event* e = events::find(item.id)) {
+                beam::Item it;
+                it.kind = beam::Kind::Event;
+                it.event = *e;
+                beamui::sendSheet(a, it);
+            }
         } else if (choice == 2) {
+            if (const Event* e = events::find(item.id)) qrshare::show(a, qrshare::fromEvent(*e));
+        } else if (choice == 3) {
             const int id = item.id;
             a.push(std::make_unique<DialogScene>("Delete event?", "\"" + item.title + "\" will be removed.",
                 "Delete", "Cancel", [this, id](App&, bool ok) {

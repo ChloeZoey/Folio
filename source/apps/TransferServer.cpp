@@ -83,12 +83,14 @@ std::string responseHead(const Response& res)
     else if (res.streamLength >= 0) head += "Content-Length: " + std::to_string(res.streamLength) + "\r\n";
     // No HSTS: the certificate is self-signed for an IP address, and HSTS
     // would forbid clicking past the browser's warning.
+    bool ownReferrer = false;   // a response may set a stricter policy (pairing: no-referrer)
+    for (const auto& h : res.headers) ownReferrer |= h.first == "Referrer-Policy";
     head += "Connection: close\r\n"
             "Cache-Control: no-store\r\n"
             "X-Content-Type-Options: nosniff\r\n"
-            "X-Frame-Options: DENY\r\n"
-            "Referrer-Policy: same-origin\r\n"
-            "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; "
+            "X-Frame-Options: DENY\r\n";
+    if (!ownReferrer) head += "Referrer-Policy: same-origin\r\n";
+    head += "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; "
             "frame-ancestors 'none'\r\n";
     for (const auto& h : res.headers) head += h.first + ": " + h.second + "\r\n";
     head += "\r\n";

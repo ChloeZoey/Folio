@@ -28,7 +28,7 @@ using namespace theme;
 
 namespace {
 const u32 kAccentQr = hex(0x0F7896);
-constexpr float kBtnX = 8, kBtnW = 304, kBtnH = 38, kBtnY0 = 92, kBtnGap = 44;
+constexpr float kBtnX = 8, kBtnW = 304, kBtnH = 38, kBtnY0 = 76, kBtnGap = 44;
 constexpr float kMakeX = 8, kMakeY = 196, kMakeW = 148, kMakeH = 36;
 constexpr float kHelpX = 164, kHelpY = 196, kHelpW = 148, kHelpH = 36;
 constexpr size_t kNoteMax = 4000;   // as the Notes editor

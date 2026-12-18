@@ -1,10 +1,21 @@
 #pragma once
 // Small helpers over jansson for reading/writing data files.
 
+#include <cstdlib>
 #include <jansson.h>
 #include <string>
 
+#include "core/SecureMem.hpp"
+
 namespace json {
+
+// Makes jansson zero every block before freeing it (its parse buffers, string
+// values, object keys, json_dumps' growing output), so secrets read from or
+// written to a vault leave no copies in freed memory. Global and for every
+// thread: called once at startup, before any other thread uses jansson.
+// json_dumps' result then comes from it too: free it with freeText.
+inline void useZeroingAllocator() { json_set_alloc_funcs(std::malloc, secmem::freeZeroed); }
+inline void freeText(char* text) { secmem::freeZeroed(text); }
 
 // Owning handle so json_t references are released automatically.
 class Ref {

@@ -33,7 +33,7 @@ include $(DEVKITARM)/3ds_rules
 #---------------------------------------------------------------------------------
 TARGET		:=	Folio
 BUILD		:=	build
-SOURCES		:=	source source/core source/ui source/scenes source/apps source/hw source/third_party/quirc source/third_party/qrcodegen source/qr
+SOURCES		:=	source source/core source/ui source/scenes source/apps source/hw source/beam source/third_party/quirc source/third_party/qrcodegen source/qr
 DATA		:=	data
 INCLUDES	:=	source
 GRAPHICS	:=	gfx
@@ -54,11 +54,6 @@ CFLAGS	:=	-g -Wall -Wno-psabi -O2 -mword-relocations \
 			$(ARCH)
 
 CFLAGS	+=	$(INCLUDE) -D__3DS__
-
-# quirc (QR decoding, source/third_party/quirc): 1024 regions (254, its
-# default, can't read codes past about version 21; 16-bit pixel labels) and
-# single-precision maths for the ARM11's VFP.
-CFLAGS	+=	-DQUIRC_MAX_REGIONS=1024 -DQUIRC_FLOAT_TYPE=float -DQUIRC_USE_TGMATH
 
 # Debug: `make AUTOOPEN=<scene>` opens a scene at startup (see source/core/DebugOpen.cpp).
 ifdef AUTOOPEN

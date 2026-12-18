@@ -111,6 +111,20 @@ private:
     uint64_t until_ = 0;
 };
 
+// ---------------------------------------------------------------- pairing
+// A browser pairs by typing the code into the form (POST /pair, code=...) or
+// by opening the address in the Transfer screen's QR code (GET
+// /pair?code=...). pairRequest says whether req is one of those and gives the
+// code it offers; checkPair decides, throttling wrong codes the same way for
+// both.
+bool pairRequest(const Request& req, std::string& code);
+enum class PairCheck { Paired, Wait, Wrong };
+PairCheck checkPair(const std::string& offered, const std::string& code, PairThrottle& throttle, uint64_t nowMs);
+// The QR code's address: https://<ip>[:port]/pair?code=<code>.
+std::string pairUrl(const std::string& ip, int port, const std::string& code);
+// The session cookie set on pairing.
+std::string sessionCookie(const char* name, const std::string& token);
+
 // ------------------------------------------------------------- iCalendar
 // Events as an iCalendar (RFC 5545) file: floating local times, all-day
 // events as dates, repeats as RRULEs, text escaped and lines folded at 75
