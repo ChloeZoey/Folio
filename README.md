@@ -23,7 +23,7 @@ The touch screen is for doing (keyboard, lists, drawing); the top screen shows t
 | Journal | One entry a day with a mood (five faces, Awful to Great): entries newest first and a month view coloured by mood (L/R switch). The top screen shows the day's entry, word count, your writing streak and "On this day" (the same date in earlier months and years). A writes or edits the day, X writes today, Y has Edit, Change mood, Delete |
 | Lists | Checklists for groceries, packing and shopping: named lists with a colour and icon, quantities ("2x Eggs"), checked items sink into a foldable Done section, drag the ≡ handle (or Y → Move) to reorder, Uncheck all to reuse a packing list. Start blank or from Groceries, Packing or Party; adding items keeps the editor open for the next one. Inside a list: A checks, X adds, Y item menu, SELECT list menu, L/R next list |
 | Expenses | Spending by month against a budget: quick add with a keypad, seven renameable categories, income entries, entries grouped by day, a category donut, what's left per day and a 6-month chart on top. L/R change month; SELECT (Menu): budget, currency symbol, category names, CSV export |
-| Transfer | Wi-Fi transfer: while this screen is open, a browser on the same network can read your notes, journal, lists, contacts, calendar, to-dos and expenses, download contacts (`.vcf`), the calendar (`.ics`), a month of expenses (`.csv`) and a full backup (`.tar`), and type new notes or list items on a real keyboard. Open the address shown (e.g. `http://192.168.1.20/`) and type the 6-digit pairing code; A stops or restarts sharing |
+| Transfer | Wi-Fi transfer: while this screen is open, a browser on the same network can read your notes, journal, lists, contacts, calendar, to-dos and expenses, download contacts (`.vcf`), the calendar (`.ics`), a month of expenses (`.csv`) and a full backup (`.tar`), and type new notes or list items on a real keyboard. Open the address shown (e.g. `https://192.168.1.20/`) and type the 6-digit pairing code; the connection is encrypted (HTTPS). A stops or restarts sharing, X makes a new certificate |
 
 **Today at a glance:** the launcher's top screen shows the clock, then a short summary of your day: a running focus session or timer, the next alarm (within a day, with how long until it), today's next events (or tomorrow's first), to-dos due today or overdue, what's left of this month's budget (if you set one), daily habits still to do, a countdown within a week and a nudge when today's journal entry isn't written yet. Only things with something to say get a row, and the four most important are shown (the clock grows back when there are fewer). The selected app sits in a strip below it with the usual X Actions / A Open. It refreshes when you come back from an app and every minute, and stays hidden while Folio is locked. Settings → *Today on home screen* turns it off for the big clock and app card.
 
@@ -86,7 +86,23 @@ still score the same way.
   sleep and closing Folio all stop it. A browser must type the 6-digit code shown on the 3DS
   (new every time sharing starts; wrong guesses are throttled: after 4, a wait of 30 s that
   doubles each time) to get a session cookie, and requests must use the console's IP address.
-  Pages are plain HTTP on your local network, so use it on a network you trust. The backup
+  Everything goes over **HTTPS** (TLS 1.2, ECDHE-ECDSA with ChaCha20-Poly1305 or AES-GCM):
+  the code, the cookie (`Secure`, `HttpOnly`, `SameSite=Strict`) and your data are encrypted
+  on the network. It listens on port 443 (8443 if 443 can't be had); the plain-HTTP port
+  (80, or 8080) only redirects to the `https://` address. The certificate is made by the 3DS
+  itself (a P-256 key made once and kept in `transfer-tls.pem` in the data folder, encrypted
+  when data encryption is on; the certificate names the console's IP address and is re-issued
+  with the same key when the address changes, and every two years or so). It is not left in
+  backups. Because no authority vouches for it, the browser warns the first time: check that
+  the fingerprint it shows starts with the one on the 3DS screen (*Encrypted · certificate
+  AB 12 CD 34 …*, the start of its SHA-256 fingerprint), then go on. In Chrome on Android,
+  tap *Advanced* → *Proceed to 192.168.x.x (unsafe)*; to see the fingerprint, tap the
+  "Not secure" label left of the address, then the connection details and the certificate
+  (*SHA-256 Fingerprint*; the wording varies between versions). Chrome on a computer: that
+  label → *Certificate is not valid* → *SHA-256 Fingerprint*. Firefox: *Advanced* → *View
+  Certificate* → *Fingerprints*, *SHA-256* (with colons). Firefox remembers the exception for
+  good, Chrome for about a week; both ask again if the certificate changes (a new address, or
+  X on the Transfer screen, which makes a new key and certificate). The backup
   download is the same set of files a backup copies (encrypted files stay encrypted); unpack
   it into `sdmc:/3ds/Folio/backups/` to restore it from Settings.
 - **Backups** (Settings → Backup & restore) copy everything (settings, alarms, tasks, contacts,
@@ -161,7 +177,9 @@ app names (`calendar`, `to-do`...) or `editor`, `dialog`, `pin`, `pattern`, `scr
 Flags: `/demo` (sample data, kept in memory), `/stress` (a heavy user's data: thousands of notes, entries, expenses and events, kept in memory with every write to the card switched off), `/dark`, `/week`, `/agenda`, `/ink`
 (pre-written words on the handwriting pad; also writes the recognition time to
 `hw-timing.txt`), `/hold` (keep the ink unread), `/typing` and `/typo` (editor with a half-typed word),
-`/connected` (Transfer: a pretend browser, no network) and `/testcode` (Transfer: pairing code 123456, for scripted tests).
+`/connected` (Transfer: a pretend browser, no network), `/testcode` (Transfer: pairing code 123456, for scripted tests;
+in the emulator the site is at `https://<PC's IP>:8443/`, so `curl -k`) and `/tlsbench` (Transfer: times the handshake math and
+writes it, with every handshake's time and the longest frame, to `tls-bench.txt` in the data folder).
 
 `tools/test.sh` runs the host unit tests, including the handwriting recognizer against a
 synthetic messy writer. `tools/gen_glyphs.py --sheet out.png` regenerates the built-in
@@ -240,7 +258,8 @@ Done saves the text and what was learned from it; if that takes a moment, a smal
                     and HandwritingStore (what it learned, stored privately)
     source/apps/    one scene per app, DataStores (tasks/contacts/notes/events), Services, QuickActions, AppOrder; Journal/List/Expense stores and their host-tested *Math files
                     (alarms, timers, stopwatch in the background), AppRegistry; Transfer* (Wi-Fi transfer:
-                    non-blocking HTTP server polled from the main loop, its pages, and host-tested TransferMath)
+                    an HTTPS server whose TLS runs on a network worker while pages are built on the main
+                    loop, the console's certificate (TransferTls), its pages, and host-tested TransferMath)
     tests/          host-side unit tests
     meta/           .cia banner and settings
     romfs/          English word list for handwriting

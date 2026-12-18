@@ -6,10 +6,16 @@
 // to-dos and expenses, download them (.vcf, .ics, .csv, a full backup) and
 // add notes and list items.
 //
+// The site is served over HTTPS with a certificate the console makes itself
+// (see TransferTls.hpp); its fingerprint is shown so it can be compared with
+// the one the browser shows.
+//
 // Sharing starts when the screen opens and stops when it closes, on the HOME
-// menu, on sleep and when Folio exits. A: stop / share again. B: back.
+// menu, on sleep and when Folio exits. A: stop / share again. X: a new key
+// and certificate. B: back.
 
 #include "apps/TransferServer.hpp"
+#include "apps/TransferTls.hpp"
 #include "apps/TransferSite.hpp"
 #include "core/Scene.hpp"
 #include "ui/Widgets.hpp"
@@ -29,6 +35,10 @@ private:
     void stop();
     bool sharing() const;
 
+    void prepareIdentity(App& app);
+    void writeBench();
+
+    transfer::Identity identity_;   // before server_: it serves with it
     transfer::Server server_;
     TransferSite site_;
     BackButton back_;
@@ -36,4 +46,9 @@ private:
     bool awayStop_ = false;   // stopped by HOME or sleep
     bool demo_ = false;       // debug screenshots: pretend a browser is connected
     float time_ = 0;
+    std::string bench_;       // debug builds, "/tlsbench": handshake math timings
+    std::string benchLog_;
+    u64 benchWritten_ = 0;
+    float maxDt_ = 0;
+    u64 lastFrameMs_ = 0;         // the longest frame since the last bench write
 };
