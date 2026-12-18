@@ -317,6 +317,16 @@ void drawIcon(Gfx& g, IconId id, float cx, float cy, float size, u32 fg, u32 bg)
         R(14.5f, 21, 3, 9, fg);                                // stem
         break;
     }
+    case IconId::Games: {   // a game controller: rounded body, grips, a D-pad and two buttons
+        g.roundRect(std::round(X(2)), std::round(Y(9)), std::round(28 * u), std::round(14 * u), 6 * u, fg);
+        g.circle(X(8), Y(21), 5.5f * u, fg);    // grips
+        g.circle(X(24), Y(21), 5.5f * u, fg);
+        R(6, 14, 7, 2, bg);                      // D-pad
+        R(8.5f, 11.5f, 2, 7, bg);
+        g.circle(X(21.5f), Y(17), 1.9f * u, bg);  // buttons
+        g.circle(X(25.5f), Y(13.5f), 1.9f * u, bg);
+        break;
+    }
     }
 }
 

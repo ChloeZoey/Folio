@@ -30,6 +30,7 @@
 #include "apps/TransferScene.hpp"
 #include "apps/TunerScene.hpp"
 #include "core/Busy.hpp"
+#include "games/GamesScene.hpp"
 #include "core/DebugOpen.hpp"
 #include "scenes/PlaceholderScene.hpp"
 #include "ui/Theme.hpp"
@@ -41,7 +42,7 @@ namespace {
 const AppInfo kApps[] = {
     // The default launcher order (rows of four, 12 to a page). Page 1, everyday:
     // plan and write; time and quick tools; personal records and security.
-    // Page 2: trackers; share and utilities; Settings last. Saved custom
+    // Page 2: trackers; share and utilities; Games; Settings last. Saved custom
     // orders (launcher.json) keep theirs; apps they lack join at the end.
     {"Calendar", "Month, week and agenda views of everything that's coming up.",
      IconId::Calendar, hex(0xFF8282), hex(0xDB4343), 5,
@@ -106,6 +107,9 @@ const AppInfo kApps[] = {
     {"Tuner", "A chromatic tuner from the microphone, and a metronome.",
      IconId::Tuner, hex(0xF5C04A), hex(0xC7820E), 7,
      {"Note, octave and cents", "Guitar strings, A4 430-450 Hz", "Metronome 30-250 BPM", "Tap tempo, accented beat"}},
+    {"Games", "Solitaire and other quick games, with your progress saved.",
+     IconId::Games, hex(0x3CBF7E), hex(0x0C7050), 7,
+     {"Solitaire: turn 1 or 3", "Unlimited undo", "Best times and stats", "Saved when you leave"}},
     {"Settings", "Themes, clock format, and the password lock.",
      IconId::Settings, hex(0xB9C4CF), hex(0x7F8C99), 6,
      {"PIN, pattern or password", "Light / dark themes", "12 / 24-hour clock", nullptr}},
@@ -176,6 +180,7 @@ std::unique_ptr<Scene> create(int index)
     case IconId::Shield: return std::make_unique<CodesScene>();
     case IconId::Beam: return std::make_unique<BeamScene>();
     case IconId::Qr: return std::make_unique<QrScannerScene>();
+    case IconId::Games: return std::make_unique<GamesScene>();
     case IconId::Tuner: return std::make_unique<TunerScene>(debugFlag("/metronome") ? TunerScene::MetronomeTab : TunerScene::TunerTab);
     default:
         return std::make_unique<PlaceholderScene>(info);

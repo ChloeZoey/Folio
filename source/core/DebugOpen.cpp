@@ -50,6 +50,8 @@
 #include "scenes/DialogScene.hpp"
 #include "scenes/TextEditScene.hpp"
 
+#include "games/GamesScene.hpp"
+#include "games/SolitaireScene.hpp"
 #include "qr/QrScannerScene.hpp"
 #include "qr/QrShare.hpp"
 #include "apps/ListStore.hpp"
@@ -658,6 +660,12 @@ void debugAutoOpen(App& app)
         if (debugFlag("/ask")) raw->debugCompressDialog(app);
         else if (debugFlag("/menu")) raw->debugOptions(app);
         else if (debugFlag("/play")) raw->debugPlay(app);
+        return;
+    }
+    // Games: "solitaire" (with /demo a game part way through, /won its end).
+    if (strcmp(base, "solitaire") == 0) {
+        app.push(std::make_unique<GamesScene>());
+        app.push(std::make_unique<SolitaireScene>());
         return;
     }
     int i = apps::find(base);
