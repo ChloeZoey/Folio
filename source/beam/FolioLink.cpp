@@ -265,7 +265,10 @@ void FolioLink::onSender(const Frame& f, uint64_t now)
         switch (b.empty() ? 0 : b[0]) {
         case (uint8_t)OfferNo::TooLarge: error_ = "Too large for the other side"; break;
         case (uint8_t)OfferNo::Limit: error_ = "The other side has taken all it will this time"; break;
-        case (uint8_t)OfferNo::Unknown: error_ = "The other Folio can't take this kind of item"; break;
+        case (uint8_t)OfferNo::Unknown:
+            error_ = cur_.kind == 6 ? "The other Folio needs updating to take several at once"
+                                    : "The other Folio can't take this kind of item";
+            break;
         default: error_ = "The other side is busy"; break;
         }
         next(now);
@@ -360,8 +363,8 @@ void FolioLink::onReceiver(const Frame& f, uint64_t now)
         uint8_t no = 0;
         if (itemReady_ && !decided_) no = (uint8_t)OfferNo::Busy;
         else if (receivedCount_ >= cfg_.maxItems) no = (uint8_t)OfferNo::Limit;
-        else if (size == 0 || size > cfg_.maxItemBytes) no = (uint8_t)OfferNo::TooLarge;
-        else if (kind < 1 || kind > 5) no = (uint8_t)OfferNo::Unknown;
+        else if (kind < 1 || kind > 6) no = (uint8_t)OfferNo::Unknown;
+        else if (size == 0 || size > (kind == 6 ? cfg_.maxBundleBytes : cfg_.maxItemBytes)) no = (uint8_t)OfferNo::TooLarge;
         if (no) { reply(f, FrameType::OfferNo, Bytes{no}); return; }
         inKind_ = kind;
         inSize_ = size;

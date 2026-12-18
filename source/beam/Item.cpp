@@ -361,4 +361,58 @@ std::string summary(const Item& it)
     }
 }
 
+// ---------------------------------------------------------------- bundles
+std::string toBundle(const std::vector<Item>& items)
+{
+    std::string out = "FBN1";
+    for (const Item& it : items) {
+        const std::string j = toJson(it);
+        for (int sh = 24; sh >= 0; sh -= 8) out += (char)(j.size() >> sh & 0xFF);
+        out += j;
+    }
+    return out;
+}
+
+bool fromBundle(const std::string& data, std::vector<Item>& out, int* unreadable)
+{
+    out.clear();
+    if (unreadable) *unreadable = 0;
+    if (data.size() > kMaxBundleBytes || data.size() < 4 || data.compare(0, 4, "FBN1") != 0) return false;
+    size_t at = 4;
+    int bad = 0;
+    while (at < data.size()) {
+        if (data.size() - at < 4) { out.clear(); return false; }
+        uint32_t n = 0;
+        for (int i = 0; i < 4; i++) n = n << 8 | (uint8_t)data[at + i];
+        at += 4;
+        if (n == 0 || n > kMaxItemBytes || n > data.size() - at || (int)(out.size()) + bad >= kMaxBundleItems) {
+            out.clear();
+            return false;
+        }
+        Item it;
+        if (fromJson(data.substr(at, n), it)) out.push_back(std::move(it));
+        else bad++;
+        at += n;
+    }
+    if (unreadable) *unreadable = bad;
+    return !out.empty();
+}
+
+std::string describe(const std::vector<Item>& items)
+{
+    if (items.empty()) return "nothing";
+    if (items.size() == 1) return title(items[0]);
+    const Kind k = items[0].kind;
+    for (const Item& it : items)
+        if (it.kind != k) return plural((int)items.size(), "item", "items");
+    switch (k) {
+    case Kind::Note: return plural((int)items.size(), "note", "notes");
+    case Kind::Contact: return plural((int)items.size(), "contact", "contacts");
+    case Kind::Event: return plural((int)items.size(), "event", "events");
+    case Kind::Task: return plural((int)items.size(), "to-do", "to-dos");
+    case Kind::List: return plural((int)items.size(), "list", "lists");
+    default: return plural((int)items.size(), "item", "items");
+    }
+}
+
 } // namespace beam

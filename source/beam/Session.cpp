@@ -86,11 +86,17 @@ std::string Session::newCode()
 
 bool Session::startSend(Transport t, const Item& item, const std::string& code)
 {
+    return startSend(t, std::vector<Item>{item}, code);
+}
+
+bool Session::startSend(Transport t, const std::vector<Item>& items, const std::string& code, const std::string& name)
+{
     stop();
     transport_ = t;
     sending_ = true;
-    item_ = item;
+    items_ = items;
     code_ = code;
+    bundleName_ = name;
     return launch();
 }
 
@@ -233,7 +239,8 @@ void Session::runFolio(bool sending)
 
     std::unique_ptr<FolioLink> link = makeLink();
     if (sending) {
-        link->queue((uint8_t)item_.kind, toJson(item_));
+        if (items_.size() == 1) link->queue((uint8_t)items_[0].kind, toJson(items_[0]));
+        else if (!items_.empty()) link->queue(kBundleKind, toBundle(items_));
         link->finish();
     }
     link->start(nowMs());
@@ -266,9 +273,17 @@ void Session::runFolio(bool sending)
         if (link->takeItem(kind, payload)) {
             Incoming in;
             in.from = link->peerName();
-            Item it;
-            std::string why;
-            if (fromJson(payload, it, &why) && (uint8_t)it.kind == kind) in.items.push_back(it);
+            int unreadable = 0;
+            if (kind == kBundleKind) {
+                fromBundle(payload, in.items, &unreadable);
+            } else {
+                Item it;
+                std::string why;
+                if (fromJson(payload, it, &why) && (uint8_t)it.kind == kind) in.items.push_back(std::move(it));
+            }
+            in.unreadable = unreadable;
+            payload.clear();
+            payload.shrink_to_fit();
             const bool readable = !in.items.empty();
             LightLock_Lock(&lock_);
             if (!readable) {
@@ -355,7 +370,11 @@ void Session::runPalm(bool sending)
     PalmBeam palm(c);
     if (sending) {
         obex::Object o;
-        if (!palm::toObject(item_, o)) { set(Phase::Failed, "This can't be sent to a Palm"); return; }
+        const bool ok = items_.size() == 1 ? palm::toObject(items_[0], o) : palm::toCategoryObject(items_, bundleName_, o);
+        if (!ok) {
+            set(Phase::Failed, items_.size() == 1 ? "This can't be sent to a Palm" : "Too much for one beam to a Palm");
+            return;
+        }
         palm.setObject(o);
     }
     palm.start(nowMs());

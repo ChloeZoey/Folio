@@ -11,7 +11,7 @@ The touch screen is for doing (keyboard, lists, drawing); the top screen shows t
 | Timer | Several countdown timers at once, presets, a Circle Pad dial, and a Pomodoro **Focus** tab; all keep running in the background. On the Timers tab, Y (or hold or double tap a timer) opens its menu: pause, +1 min, reset, delete |
 | Stopwatch | Laps with best/worst highlighted |
 | Calculator | Scientific functions, degrees/radians, a scrolling tape (Circle Pad scrolls it; X reuses the highlighted result), plus everyday calculators under **Modes**: Tip (split between people, optional round-up), Discount & tax, Percent, Unit converter (length, weight, volume, temperature, speed, area), Date (days between, add days, weekdays) and Loan |
-| Contacts | A–Z rail, phones, email, address, birthday; vCard import/export (`contacts.vcf`) |
+| Contacts | A–Z rail, phones, email, address, birthday; vCard import/export (`contacts.vcf`). Mark your own contact as **My card** (*This is me* in its menu; shown as "My card" in the list) and share it in one tap: *Share my card* in Contacts' menu or the launcher's quick actions |
 | Notes | Text notes with categories and pins, plus stylus **scribble** notes |
 | Calendar | Month, week and agenda views; repeating events; shows to-dos and birthdays |
 | To-Do | Today / Upcoming / Someday / Done, priorities 1–5, due dates |
@@ -26,14 +26,14 @@ The touch screen is for doing (keyboard, lists, drawing); the top screen shows t
 | Passwords | Saved logins (title, username, password, website, notes) behind **their own password**: a searchable list sorted by title, a detail view with the password hidden until you tap Show (or Y; it hides again after 30 seconds or when you leave, and only then appears on the top screen, big, with digits blue, symbols orange and capitals underlined so look-alikes are told apart), editing on the password keyboard (nothing learned), delete with confirmation, and the **password generator**. See *Passwords and 2FA Codes* below |
 | 2FA Codes | Two-factor sign-in codes (TOTP, RFC 6238, SHA1/SHA256/SHA512, 6–8 digits, any period; counter-based HOTP too) behind **their own password**. Add an account by typing its secret key (Base32; spaces and lowercase are fine) and the website's name, or by typing its `otpauth://` link. Each row shows the code grouped ("123 456") with a countdown ring; in the last 5 seconds the next code shows too. The top screen shows the current UTC time (check it against a phone) and the clock correction, if any. Add one by **scanning its QR code** with the outer camera (a Google Authenticator export too), by typing its secret key or its `otpauth://` link; you see what will be added first. An account's menu has *Export to phone (QR)*. Menu (Y/SELECT): Clock correction, Time zone, Help |
 | Transfer | Wi-Fi transfer: while this screen is open, a browser on the same network can read your notes, journal, lists, contacts, calendar, to-dos and expenses, download contacts (`.vcf`), the calendar (`.ics`), a month of expenses (`.csv`) and a full backup (`.tar`; Passwords, 2FA Codes and protected Journal/Expenses only as their encrypted files), and type new notes or list items on a real keyboard. Open the address shown (e.g. `https://192.168.1.20/`) and type the 6-digit pairing code; the connection is encrypted (HTTPS). A stops or restarts sharing, X makes a new certificate. A phone can instead scan the QR code beside the address (**Scan to connect**): it opens the address with the code in it and pairs straight away (the phone still warns about the certificate the first time) |
-| Beam | Send one note, contact, event, to-do or whole list to someone nearby, or receive one: another 3DS over local wireless (the sender shows a 6-digit code to type) or infrared (backs of the consoles together), or a Palm by infrared (**experimental: needs a real Palm to test**). Every item that arrives is shown first: Accept adds it as a new item, Decline drops it. Also *Beam…* in the item menus of Notes, Contacts, Calendar (events), Lists and To-Do. See [Beam](#beam) |
+| Beam | Send a note, contact, event, to-do or whole list (or a whole group: all contacts, the notes in a category…) to someone nearby, or receive them: another 3DS over local wireless (the sender shows a 6-digit code to type) or infrared (backs of the consoles together), or a Palm by infrared (**experimental: needs a real Palm to test**). Everything that arrives is shown first: Accept adds it as new items, Decline drops it. Also *Share…* in the item menus of Notes, Contacts, Calendar (events), Lists and To-Do. See [Beam](#beam) |
 | QR Scanner | Reads QR codes with the outer camera and shows what they hold, with the one or two useful things to do: a **link** (shown in full; save it as a note), a **contact** (vCard or MECARD: *Add to Contacts*, always as a new contact), an **event** (iCalendar/vCalendar: *Add to Calendar*), a **Wi-Fi network** (name and security; the password hidden until you tap; save as a note), a **2FA setup code** (handed to 2FA Codes, never kept anywhere else) or **text** (scrolls; save as a note). *Make a QR code* shows text, a link, a Wi-Fi network or a contact card for a phone to scan. Nothing is kept: no scan history. See *QR codes* below |
 
 **Today at a glance:** the launcher's top screen shows the clock, then a short summary of your day: a running focus session or timer, the next alarm (within a day, with how long until it), today's next events (or tomorrow's first), to-dos due today or overdue, what's left of this month's budget (if you set one), daily habits still to do, a countdown within a week and a nudge when today's journal entry isn't written yet. Only things with something to say get a row, and the four most important are shown (the clock grows back when there are fewer). The selected app sits in a strip below it with the usual X Actions / A Open. It refreshes when you come back from an app and every minute, and stays hidden while Folio is locked. Settings → *Today on home screen* turns it off for the big clock and app card.
 
 **Find** (launcher, or Y) searches tasks, contacts, notes, events, countdowns and habits at once (tap a result to see it on top, double tap or A to open it).
 
-**Quick actions:** hold an app on the launcher (or press X on it) for shortcuts into it: New alarm, Nightstand, start a 5-minute timer or a focus session, start/stop the stopwatch, new note or scribble, new event, task, countdown or habit, record a memo, a level mode, Appearance or Lock now, write today's journal entry, a new list or your last one, add an expense, a tip calculator or unit converter, start sharing over Wi-Fi, a new login or *Generate a password* (no Passwords password needed: the generator stores nothing), show 2FA codes or add an account, or scan a QR code. Actions for Passwords, 2FA Codes and protected Journal/Expenses ask for that app's password first. Slide onto one and let go, or tap it; B or a tap elsewhere closes the menu.
+**Quick actions:** hold an app on the launcher (or press X on it) for shortcuts into it: New alarm, Nightstand, start a 5-minute timer or a focus session, start/stop the stopwatch, new contact or *Share my card*, new note or scribble, new event, task, countdown or habit, record a memo, a level mode, Appearance or Lock now, write today's journal entry, a new list or your last one, add an expense, a tip calculator or unit converter, start sharing over Wi-Fi, a new login or *Generate a password* (no Passwords password needed: the generator stores nothing), show 2FA codes or add an account, or scan a QR code. Actions for Passwords, 2FA Codes and protected Journal/Expenses ask for that app's password first. Slide onto one and let go, or tap it; B or a tap elsewhere closes the menu.
 
 **Calculator modes:** tap **Modes** (inside a mode, L/R also switch). Tap a field (or highlight it with the D-Pad and press A) and type with the keypad; the first digit replaces the old value, A or **Next** moves on, ± makes a number negative, **Reset** restores the mode's defaults. Results show on the top screen; the mode and values are remembered.
 
@@ -41,10 +41,12 @@ The touch screen is for doing (keyboard, lists, drawing); the top screen shows t
 
 ## Beam
 
-Beam moves single items between devices. Open **Beam** and choose **Receive** (or the
+Beam moves items between devices. Open **Beam** and choose **Receive** (or the
 tile's *Receive* quick action) on the receiving side; on the sending side choose
-**Send…** and an item, or hold an item in Notes, Contacts, Calendar, Lists or To-Do
-(or press Y) and choose **Beam…**. Then pick how:
+**Send…**, a kind and an item, or hold an item in Notes, Contacts, Calendar, Lists or
+To-Do (or press Y) and choose **Share…**. That one sheet lists every way to share it:
+the three ways to beam below, and *Show as QR code* for a phone (not for scribbles, which
+have no text; see [QR codes](#qr-codes)). Then pick how:
 
 - **Nearby 3DS (wireless)**: local wireless, no router needed. The sender's top screen
   shows a 6-digit code; the receiver types it. The code is the local network's
@@ -64,18 +66,31 @@ tile's *Receive* quick action) on the receiving side; on the sending side choose
   Folio takes vCards (2.1 and 3.0), VEVENTs, VTODOs, memos and "Beam Category" bundles.
   On the Palm, turn on *Prefs ▸ General ▸ Beam Receive* to receive; beam with *Menu ▸
   Record ▸ Beam …* in each app. A Palm can't wait for a person, so it hears "received"
-  as soon as the item arrives; you still accept or decline on the 3DS.
+  as soon as the item arrives; you still accept or decline on the 3DS. A group goes to
+  a Palm in one beam, the way a Palm beams a category: contacts and memos as a MIME
+  multipart (one record a part), events and to-dos as one vCalendar; at most 100 items
+  and 64 KB. Scribbles in a group stay behind (the Note Pad takes one drawing a beam:
+  share each from Notes).
+
+**Several at once.** In Beam's **Send…**, the first rows of each kind send a whole group:
+*All notes* and *Notes in* each category, *All contacts*, *All events* and *Coming up*,
+*All to-dos* and *To-dos not done*, *All lists*. To another Folio they travel as one
+bundle (one offer: the receiver sees them all, "Accept all 12 contacts from Ada?", and
+accepts or declines them together); at most 200 items and 512 KB, so a group of large
+scribbles may need splitting. A Folio from before bundles says it needs updating.
 
 **Receiving is always explicit.** Nothing listens until you choose a way to receive,
 and it stops when you leave the screen, at the HOME Menu, on sleep and when Folio
 closes. Every incoming item is previewed ("Accept “Groceries” (a list, 12 items) from
-Ada?") and added as a new item; nothing you have is ever overwritten. An item may be
-at most 64 KB, a session at most 20 items, and all text is checked (valid UTF-8, no
-control characters, length limits per field, dates and numbers in range). Scribbles,
-voice memos, the Journal, Expenses and anything password-protected are never offered.
+Ada?"; a group lists its names) and added as a new item; nothing you have is ever
+overwritten. An item may be at most 64 KB, a group at most 200 items and 512 KB, a
+session at most 20 sends, and all text is checked (valid UTF-8, no control characters,
+length limits per field, dates and numbers in range). Voice memos, the Journal, Expenses
+and anything password-protected are never offered.
 
 The Folio-to-Folio protocol: frames `FB`, version, type, flags, session, sequence,
-length, payload, CRC-32; the payload is the item in the same JSON the stores write. The
+length, payload, CRC-32; the payload is the item in the same JSON the stores write (a
+group: kind 6, `FBN1` then each item's JSON after its 4-byte length). The
 sender drives (Hello/HelloAck with version negotiation and the code check, Offer, Data
 chunks each acknowledged and resent until they are, Ask until the receiver's user
 answers, Bye); either side can cancel, and both time out. Over infrared each frame is
@@ -230,8 +245,8 @@ read within about a second of holding it still; on a New 3DS it runs on a core o
 Small, blurry or dim codes take longer or need more light; a phone screen at full
 brightness works well.
 
-**Showing a code** (*Show as QR code* in the menus of Contacts, Calendar events, Notes,
-Lists and To-Do, and *Make a QR code* in the QR Scanner) draws it big on the top screen,
+**Showing a code** (*Share… ▸ Show as QR code* in the menus of Contacts, Calendar events,
+Notes, Lists and To-Do, and *Make a QR code* in the QR Scanner) draws it big on the top screen,
 black on white even in the dark theme, with the 3D turned off and the screens at full
 brightness until you leave. Scan it from 15–30 cm. Contacts are vCard 3.0, events an
 iCalendar `VEVENT` (in UTC when Folio knows your time zone; all-day events, the simple

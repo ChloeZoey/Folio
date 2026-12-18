@@ -46,6 +46,8 @@ struct Settings {
     int phraseSep = 1;             // pwgen::kSeparators index ("-")
     bool phraseCaps = false, phraseExtra = false;
 
+    int myCard = 0;                // Contacts: the id of the user's own card ("This is me"), 0 = none
+
     void load();
     bool save() const;
 };

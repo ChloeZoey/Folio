@@ -1,19 +1,22 @@
 #pragma once
-// Beam: send one note, contact, event, to-do or list to someone nearby, or
-// receive one: another 3DS over local wireless (with a 6-digit code) or
-// infrared, or a Palm by infrared (experimental). See source/beam/.
+// Beam: send a note, contact, event, to-do or list (or several together) to
+// someone nearby, or receive them: another 3DS over local wireless (with a
+// 6-digit code) or infrared, or a Palm by infrared (experimental). See
+// source/beam/.
 //
 //  - BeamScene: the hub (the launcher tile): Receive, or Send... (pick a kind,
-//    then an item).
-//  - beamui::sendSheet: the "Beam..." sheet the apps' item menus open.
+//    then an item, or a whole group: "All contacts", "Notes in Personal").
+//  - beamui::shareSheet: the "Share..." sheet the apps' item menus open: the
+//    three ways to beam, and "Show as QR code" when the item can be one.
 //  - BeamSessionScene: one session, sending or receiving. Receiving is off
 //    until the user picks a way to receive, stops when the screen closes (and
-//    on HOME, sleep and exit), and every incoming item is shown first:
-//    Accept adds it as a new item, Decline drops it.
+//    on HOME, sleep and exit), and everything incoming is shown first:
+//    Accept adds it as new items, Decline drops it.
 // Nothing private is ever offered: no Journal, Expenses, passwords or voice
 // memos (beam::Item has no room for them).
 
 #include <string>
+#include <vector>
 
 #include "beam/Item.hpp"
 #include "beam/Session.hpp"
@@ -24,7 +27,15 @@
 class App;
 
 namespace beamui {
+// "Share…": Nearby 3DS, Infrared (3DS), Infrared (Palm), then "Show as QR
+// code" unless the item has no text (a scribble). A scribble's ink is read
+// first (a toast if it can't be).
+void shareSheet(App& app, const beam::Item& item);
+// Beam's own picker: the three ways only.
 void sendSheet(App& app, const beam::Item& item);
+// Several together (one Accept on the other side). `what` heads the sheet
+// and the session ("Notes in Personal") and names a Palm's object.
+void sendSheet(App& app, std::vector<beam::Item> items, const std::string& what);
 void receiveSheet(App& app);
 // Adds an accepted item to its store as a new item; returns the app's name.
 const char* store(const beam::Item& item);   // the app it went to; nullptr if it couldn't be saved
@@ -55,9 +66,16 @@ public:
     const char* title() const override { return "Beam"; }
 
 private:
-    beam::Item itemAt(int row) const;
+    struct Group {
+        std::string label;          // "All contacts", "Notes in Personal"
+        std::vector<int> members;   // indices into the kind's store
+    };
+    beam::Item itemAt(int index) const;   // from the kind's store
+    std::vector<beam::Item> groupItems(const Group& g) const;
+    std::string groupLine(const Group& g) const;
     beam::Kind kind_;
-    std::vector<int> rows_;   // indices into the kind's store
+    std::vector<Group> groups_;   // the first rows
+    std::vector<int> rows_;       // then single items: indices into the kind's store
     ListView list_;
     BackButton back_;
 };
@@ -65,8 +83,10 @@ private:
 class BeamSessionScene : public Scene {
 public:
     enum class Demo { None, Code, Waiting, Accept, Sending };
-    // Sending `item`, or receiving (item ignored).
-    BeamSessionScene(bool sending, beam::Transport t, const beam::Item& item = beam::Item(), Demo demo = Demo::None);
+    // Sending `items` (several go together; `what` names them, "Notes in
+    // Personal"; `note` is shown under the status), or receiving (items ignored).
+    BeamSessionScene(bool sending, beam::Transport t, std::vector<beam::Item> items = {}, Demo demo = Demo::None,
+                     std::string what = std::string(), std::string note = std::string());
     ~BeamSessionScene() override;
 
     void update(App& app, const Input& in, float dt) override;
@@ -85,8 +105,10 @@ private:
     bool running() const;
 
     bool sending_;
+    std::string what() const;   // "“Groceries”", "12 contacts"
     beam::Transport transport_;
-    beam::Item item_;
+    std::vector<beam::Item> items_;
+    std::string what_, note_;
     Demo demo_;
     beam::Session session_;
     std::string code_;            // shown (sending) or typed (receiving), wireless only

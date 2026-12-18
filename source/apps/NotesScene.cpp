@@ -15,7 +15,6 @@
 #include "core/Settings.hpp"
 #include "core/Sound.hpp"
 #include "apps/BeamScene.hpp"
-#include "qr/QrShare.hpp"
 #include "scenes/ActionSheetScene.hpp"
 #include "scenes/DialogScene.hpp"
 #include "scenes/TextEditScene.hpp"
@@ -139,8 +138,7 @@ void NotesScene::options(App& app, int noteId)
     const auto& cats = notes::categories();
     for (size_t c = 0; c < cats.size(); c++)
         if ((int)c != n->category) opts.push_back("Move to " + cats[c]);
-    opts.push_back("Beam\u2026");   // a scribble's ink goes along
-    if (!n->scribble) opts.push_back("Show as QR code");   // a scribble has no text to show
+    opts.push_back("Share\u2026");   // beam (a scribble's ink goes along) or a QR code (text only)
     opts.push_back("!Delete note");
 
     const int current = n->category;
@@ -150,14 +148,11 @@ void NotesScene::options(App& app, int noteId)
         if (!x || choice < 0) return;
         if (choice == 0) {
             x->pinned = !x->pinned;
-        } else if (opts[choice] == "Show as QR code") {
-            qrshare::show(a, qrshare::fromNote(*x));
-            return;
-        } else if (opts[choice] == "Beam\u2026") {
+        } else if (opts[choice] == "Share\u2026") {
             beam::Item it;
             it.kind = beam::Kind::Note;
             it.note = *x;
-            beamui::sendSheet(a, it);
+            beamui::shareSheet(a, it);
             return;
         } else if (choice == (int)opts.size() - 1) {
             a.push(std::make_unique<DialogScene>("Delete note?", "\"" + x->title() + "\" will be removed.",

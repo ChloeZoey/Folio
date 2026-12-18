@@ -12,6 +12,8 @@
 //   Hello(min,max ver, nonceS, name) -> HelloAck(ver, nonceR, tagR, name)
 //   Auth(tagS)                       -> AuthOk          (pairing code only)
 //   Offer(kind, size, crc, chunk)    -> OfferOk | OfferNo(reason)
+//     (kind 1-5 one item, 6 a bundle of several: Item.hpp's toBundle; a
+//     Folio from before bundles answers OfferNo(Unknown) to kind 6)
 //   Data(i, bytes) ...               -> DataAck(i)
 //   Ask                              -> Pending (the user is deciding) | Verdict(accepted)
 //   ...more offers...
@@ -76,6 +78,7 @@ public:
         uint32_t verdictMs = 180000;       // sender: how long the receiver's user may take
         int maxItems = 20;                 // receiver: items per session
         size_t maxItemBytes = 64 * 1024;   // receiver
+        size_t maxBundleBytes = 512 * 1024;   // receiver: a bundle (kind 6, several items together)
     };
 
     explicit FolioLink(const Config& c);

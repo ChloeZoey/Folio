@@ -39,6 +39,14 @@ constexpr size_t kMemoBytes = 4000;
 constexpr int kMaxItemsPerObject = 100;
 
 bool toObject(const Item& item, obex::Object& out);
+// Several items as one object, the way a Palm beams a category (Beam
+// Category): contacts and memos (notes, lists) as a MIME multipart/mixed
+// with one record a part (boundary "simple boundary", as Palm OS writes it),
+// events and to-dos as one vCalendar holding every VEVENT / VTODO. `name`
+// names the object ("Personal.txt"). False if they don't go to one Palm app,
+// hold a scribble (Note Pad takes one drawing a beam), are more than
+// kMaxItemsPerObject or come to more than kMaxItemBytes.
+bool toCategoryObject(const std::vector<Item>& items, const std::string& name, obex::Object& out);
 
 // `utcOffsetMinutes`: the console's offset, for vCalendar times in UTC (Z).
 // inkColor: the pen color for a Note Pad drawing turned into a scribble.

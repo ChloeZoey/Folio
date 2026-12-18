@@ -26,6 +26,7 @@ struct Incoming {
     std::vector<Item> items;   // one from Folio; a Palm object may hold several
     std::string from;
     bool fromPalm = false;
+    int unreadable = 0;        // a bundle's items that couldn't be read (left out)
 };
 
 class Session {
@@ -54,6 +55,10 @@ public:
     // `code`: the 6 digits (wireless only). `utcOffset`: minutes, for Palm
     // calendar times given in UTC.
     bool startSend(Transport t, const Item& item, const std::string& code);
+    // Several together: to a Folio as one bundle (one Accept for all), to a
+    // Palm as one object the way it beams a category. `name` names that
+    // object ("Personal").
+    bool startSend(Transport t, const std::vector<Item>& items, const std::string& code, const std::string& name = "");
     bool startReceive(Transport t, const std::string& code, int utcOffset);
     void stop();
     bool running() const { return thread_ != nullptr; }
@@ -78,8 +83,8 @@ private:
 
     Transport transport_ = Transport::Wireless;
     bool sending_ = false;
-    Item item_;
-    std::string code_, name_;
+    std::vector<Item> items_;
+    std::string code_, name_, bundleName_;
     int utcOffset_ = 0;
     std::vector<uint8_t> seed_;
     uint32_t nonceCount_ = 0;

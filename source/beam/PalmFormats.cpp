@@ -342,6 +342,48 @@ bool toObject(const Item& it, obex::Object& o)
     return true;
 }
 
+// Several records in one object, the way a Palm beams a category.
+bool toCategoryObject(const std::vector<Item>& items, const std::string& name, obex::Object& o)
+{
+    o = obex::Object();
+    if (items.empty() || (int)items.size() > kMaxItemsPerObject) return false;
+    const Kind k = items[0].kind;
+    const bool memo = k == Kind::Note || k == Kind::List;
+    for (const Item& it : items) {
+        const bool itMemo = it.kind == Kind::Note || it.kind == Kind::List;
+        if (it.kind == Kind::Note && it.note.scribble) return false;   // Note Pad takes one drawing a beam
+        if (memo ? !itMemo : it.kind != k) return false;
+    }
+    if (items.size() == 1) return toObject(items[0], o);
+    if (k == Kind::Event || k == Kind::Task) {   // one vCalendar, every VEVENT / VTODO in it
+        const std::string head = "BEGIN:VCALENDAR\r\nVERSION:1.0\r\n", tail = "END:VCALENDAR\r\n";
+        o.body = head;
+        for (const Item& it : items) {
+            const std::string one = k == Kind::Event ? vcalEvent(it.event) : vcalTodo(it.task);
+            o.body += one.substr(head.size(), one.size() - head.size() - tail.size());
+        }
+        o.body += tail;
+        o.name = fileName(name, "vcs", k == Kind::Event ? "Events" : "To Do");
+        o.type = "text/x-vCalendar";
+        o.creator = obex::fourCC("date");
+    } else {   // contacts and memos: MIME multipart, a record a part, as Address and Memo Pad write it
+        const char* const boundary = "simple boundary";
+        o.body = std::string("MIME-Version: 1.0\r\nContent-type: multipart/mixed; boundary=\"") + boundary + "\"\r\n\r\n";
+        for (const Item& it : items) {
+            obex::Object one;
+            if (!toObject(it, one)) return false;
+            o.body += std::string("--") + boundary + "\r\nContent-type: " + one.type + "\r\n\r\n" + one.body;
+            if (o.body.size() < 2 || o.body.compare(o.body.size() - 2, 2, "\r\n") != 0) o.body += "\r\n";
+        }
+        o.body += std::string("--") + boundary + "--\r\n";
+        o.name = fileName(name, memo ? "txt" : "vcf", memo ? "Memos" : "Contacts");
+        o.type = memo ? "text/plain" : "text/x-vCard";
+        o.creator = obex::fourCC(memo ? "memo" : "addr");
+    }
+    o.description = name;
+    return o.body.size() <= kMaxItemBytes;
+}
+
 // ------------------------------------------------------------------ import
 namespace {
 struct Line {

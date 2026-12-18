@@ -49,19 +49,34 @@ Tick what works; note anything odd (and the console: Old 3DS or New 3DS).
       light goes off while away.
 - [ ] Make a code (text, link, Wi-Fi, contact card); a phone reads it.
 
-## 6. Show as QR code (item menus)
+## 6. Show as QR code (item menus: Share… → Show as QR code)
+- [ ] A scribble's Share… sheet has no Show as QR code (it has no text); the three beam ways are there.
 - [ ] Show a contact, an event, a note, a list and a to-do as a QR code; scan with an iPhone
       and/or Android camera at 15–30 cm. The contact and event open as a contact and event.
 - [ ] Brightness goes to maximum and comes back; 3D turns off while a code is shown.
 - [ ] A very long note offers to leave things out or explains it's too long.
 
 ## 7. Beam (needs two consoles, or the Palm)
-- [ ] Nearby 3DS: one Receives, the other picks an item → Beam… → Nearby 3DS; type the code
+- [ ] Nearby 3DS: one Receives, the other picks an item → Share… → Nearby 3DS; type the code
       shown on the sender; the receiver previews and Accepts; the item appears. Decline works.
 - [ ] Infrared (3DS): hold the backs of the consoles close together; same as above.
 - [ ] Palm m105 (experimental): Folio Receive → Infrared (Palm); on the Palm, beam a memo, then
       a business card / address, then a Date Book event. Each previews on the 3DS.
 - [ ] Palm the other way: send a note and a contact from Folio to the Palm (Palm asks to accept).
+- [ ] Several at once (3DS to 3DS): Beam → Send… → Contacts → All contacts → Nearby 3DS. The
+      receiver sees "Accept all N contacts from …?" with their names; Accept adds them all,
+      and the sender says "… accepted them". Repeat with Notes in a category that holds a
+      scribble, over Infrared (3DS).
+- [ ] Several at once to an older Folio (if one is around): the sender says it needs updating.
+- [ ] **Palm m105, several at once (needs the Palm):** send All contacts, then a notes
+      category, then All to-dos, then All events. Each should arrive as ONE beam, the way
+      the Palm's own Beam Category does (one "Accept?" on the Palm, all records added).
+      Note what each Palm app does: Address and Memo Pad get MIME multipart, To Do and
+      Date Book one vCalendar with several VTODOs / VEVENTs. If one app takes only the
+      first record or refuses it, note which.
+- [ ] My card: in Contacts, hold yourself → This is me; "My card" shows under your name.
+      Launcher → Contacts → X → Share my card opens the Share sheet. Delete that contact:
+      Share my card then asks you to choose one.
 - [ ] Note any failure message as written; it says which step failed.
 
 ## 8. Wiping and general

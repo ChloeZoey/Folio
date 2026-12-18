@@ -9,6 +9,7 @@
 #include "apps/DataStores.hpp"
 #include "apps/ListStore.hpp"
 #include "beam/FolioLink.hpp"
+#include "beam/PalmFormats.hpp"
 #include "core/App.hpp"
 #include "core/Clock.hpp"
 #include "core/Date.hpp"
@@ -17,6 +18,7 @@
 #include "core/PrivateStore.hpp"
 #include "core/Settings.hpp"
 #include "core/Sound.hpp"
+#include "qr/QrShare.hpp"
 #include "scenes/ActionSheetScene.hpp"
 #include "ui/Gfx.hpp"
 #include "ui/Focus.hpp"
@@ -71,36 +73,135 @@ beam::Item demoList()
 } // namespace
 
 // ================================================================ helpers
-namespace beamui {
+namespace {
+// A scribble's ink goes along. Empty if it can't (`why` says so).
+bool loadInk(beam::Item& item, const char** why)
+{
+    if (item.kind != Kind::Note || !item.note.scribble || !item.ink.empty()) return true;
+    std::string ink;
+    if (secure::read(datastores::scribbleFile(item.note.id), ink) != secure::Read::Ok) { *why = "Couldn't read the scribble"; return false; }
+    if (ink.size() > beam::kMaxInkBytes) { *why = "This scribble is too detailed to beam"; return false; }
+    if (ink.size() < 8) { *why = "This scribble is empty"; return false; }
+    item.ink = std::move(ink);
+    return true;
+}
 
-void sendSheet(App& app, const beam::Item& original)
+Transport wayAt(int choice)
+{
+    return choice == 0 ? Transport::Wireless : choice == 1 ? Transport::Infrared : Transport::Palm;
+}
+
+// What a QR code of the item holds; false for a scribble (no text).
+bool qrItem(const beam::Item& it, qrshare::ShareItem& out)
+{
+    switch (it.kind) {
+    case Kind::Note: if (it.note.scribble) return false; out = qrshare::fromNote(it.note); return true;
+    case Kind::Contact: out = qrshare::fromContact(it.contact); return true;
+    case Kind::Event: out = qrshare::fromEvent(it.event); return true;
+    case Kind::Task: out = qrshare::fromTask(it.task); return true;
+    case Kind::List: out = qrshare::fromList(it.list); return true;
+    default: return false;
+    }
+}
+
+void waysSheet(App& app, const beam::Item& original, bool withQr)
 {
     beam::Item item = original;
-    if (item.kind == Kind::Note && item.note.scribble && item.ink.empty()) {   // the ink goes along
-        std::string ink;
-        if (secure::read(datastores::scribbleFile(item.note.id), ink) != secure::Read::Ok) {
-            sound::play(Sfx::Error);
-            app.toast("Couldn't read the scribble");
-            return;
-        }
-        if (ink.size() > beam::kMaxInkBytes) {
-            sound::play(Sfx::Error);
-            app.toast("This scribble is too detailed to beam");
-            return;
-        }
-        if (ink.size() < 8) {
-            sound::play(Sfx::Error);
-            app.toast("This scribble is empty");
-            return;
-        }
-        item.ink = std::move(ink);
+    const char* why = nullptr;
+    if (!loadInk(item, &why)) {
+        sound::play(Sfx::Error);
+        app.toast(why);
+        return;
     }
+    std::vector<std::string> opts{kWays[0], kWays[1], kWays[2]};
+    const bool qr = withQr && item.kind != Kind::None && !(item.kind == Kind::Note && item.note.scribble);
+    if (qr) opts.push_back("Show as QR code");
     sound::play(Sfx::Open);
-    app.push(std::make_unique<ActionSheetScene>("Beam " + quoted(beam::title(item)),
-        std::vector<std::string>{kWays[0], kWays[1], kWays[2]}, [item](App& a, int choice) {
+    app.push(std::make_unique<ActionSheetScene>((withQr ? "Share " : "Beam ") + quoted(beam::title(item)), opts,
+        [item](App& a, int choice) {
             if (choice < 0) return;
-            const Transport t = choice == 0 ? Transport::Wireless : choice == 1 ? Transport::Infrared : Transport::Palm;
-            a.push(std::make_unique<BeamSessionScene>(true, t, item));
+            if (choice == 3) {   // made again here: the sheet's copy is only the item
+                qrshare::ShareItem s;
+                if (qrItem(item, s)) qrshare::show(a, std::move(s));
+                return;
+            }
+            a.push(std::make_unique<BeamSessionScene>(true, wayAt(choice), std::vector<beam::Item>{item}));
+        }));
+}
+} // namespace
+
+namespace beamui {
+
+void shareSheet(App& app, const beam::Item& item) { waysSheet(app, item, true); }
+void sendSheet(App& app, const beam::Item& item) { waysSheet(app, item, false); }
+
+void sendSheet(App& app, std::vector<beam::Item> items, const std::string& what)
+{
+    if (items.size() == 1) { sendSheet(app, items[0]); return; }
+    int skipped = 0;   // scribbles whose ink can't go
+    for (size_t i = 0; i < items.size();) {
+        const char* why = nullptr;
+        if (loadInk(items[i], &why)) i++;
+        else { items.erase(items.begin() + i); skipped++; }
+    }
+    char msg[96];
+    if (items.empty()) {
+        sound::play(Sfx::Error);
+        app.toast("Nothing here can be beamed");
+        return;
+    }
+    if ((int)items.size() > beam::kMaxBundleItems) {
+        sound::play(Sfx::Error);
+        snprintf(msg, sizeof msg, "Too many at once: %d (at most %d)", (int)items.size(), beam::kMaxBundleItems);
+        app.toast(msg);
+        return;
+    }
+    const size_t bytes = beam::toBundle(items).size();
+    if (bytes > beam::kMaxBundleBytes) {
+        sound::play(Sfx::Error);
+        snprintf(msg, sizeof msg, "Too much to beam at once: %u KB (at most %u KB)", (unsigned)(bytes / 1024),
+                 (unsigned)(beam::kMaxBundleBytes / 1024));
+        app.toast(msg);
+        return;
+    }
+    std::string note;
+    if (skipped) note = std::to_string(skipped) + (skipped == 1 ? " scribble couldn't be read and stays here." : " scribbles couldn't be read and stay here.");
+    sound::play(Sfx::Open);
+    app.push(std::make_unique<ActionSheetScene>("Beam " + beam::describe(items) + " · " + what,
+        std::vector<std::string>{kWays[0], kWays[1], kWays[2]}, [items, what, note](App& a, int choice) {
+            if (choice < 0) return;
+            const Transport t = wayAt(choice);
+            if (t != Transport::Palm) {
+                a.push(std::make_unique<BeamSessionScene>(true, t, items, BeamSessionScene::Demo::None, what, note));
+                return;
+            }
+            // A Palm takes them as one object, the way it beams a category;
+            // drawings go to its Note Pad one at a time.
+            std::vector<beam::Item> palmItems;
+            int drawings = 0;
+            for (const beam::Item& it : items) {
+                if (it.kind == Kind::Note && it.note.scribble) drawings++;
+                else palmItems.push_back(it);
+            }
+            beam::obex::Object probe;
+            if (palmItems.empty()) {
+                sound::play(Sfx::Error);
+                a.toast("A Palm takes scribbles one at a time: beam each from Notes");
+                return;
+            }
+            if (!beam::palm::toCategoryObject(palmItems, what, probe)) {
+                sound::play(Sfx::Error);
+                char m[96];
+                snprintf(m, sizeof m, "Too much for one beam to a Palm (at most %d items, %u KB)", beam::palm::kMaxItemsPerObject,
+                         (unsigned)(beam::kMaxItemBytes / 1024));
+                a.toast(m);
+                return;
+            }
+            std::string n = note;
+            if (drawings)
+                n += std::string(n.empty() ? "" : " ") + std::to_string(drawings) +
+                     (drawings == 1 ? " scribble stays here" : " scribbles stay here") + ": a Palm takes them one at a time.";
+            a.push(std::make_unique<BeamSessionScene>(true, t, palmItems, BeamSessionScene::Demo::None, what, n));
         }));
 }
 
@@ -110,8 +211,7 @@ void receiveSheet(App& app)
     app.push(std::make_unique<ActionSheetScene>("Receive from",
         std::vector<std::string>{kWays[0], kWays[1], kWays[2]}, [](App& a, int choice) {
             if (choice < 0) return;
-            const Transport t = choice == 0 ? Transport::Wireless : choice == 1 ? Transport::Infrared : Transport::Palm;
-            a.push(std::make_unique<BeamSessionScene>(false, t));
+            a.push(std::make_unique<BeamSessionScene>(false, wayAt(choice)));
         }));
 }
 
@@ -164,26 +264,59 @@ const char* store(const beam::Item& item)
 
 void debugOpen(App& app)
 {
+    // Several contacts (the demo data), for the "several together" screens.
+    auto people = []() {
+        std::vector<beam::Item> v;
+        for (const Contact& c : contacts::all()) {
+            beam::Item it;
+            it.kind = Kind::Contact;
+            it.contact = c;
+            v.push_back(it);
+        }
+        return v;
+    };
     app.push(std::make_unique<BeamScene>());
     if (debugFlag("/sheet")) {
-        sendSheet(app, demoList());
+        shareSheet(app, demoList());
+    } else if (debugFlag("/manysheet")) {
+        sendSheet(app, people(), "All contacts");
+    } else if (debugFlag("/picknotes")) {
+        app.push(std::make_unique<BeamPickScene>(Kind::Note));
+    } else if (debugFlag("/pick")) {
+        app.push(std::make_unique<BeamPickScene>(Kind::Contact));
     } else if (debugFlag("/udssend")) {
-        app.push(std::make_unique<BeamSessionScene>(true, Transport::Wireless, demoList(), BeamSessionScene::Demo::Sending));
+        app.push(std::make_unique<BeamSessionScene>(true, Transport::Wireless, std::vector<beam::Item>{demoList()},
+                                                    BeamSessionScene::Demo::Sending));
+    } else if (debugFlag("/sendmany")) {
+        app.push(std::make_unique<BeamSessionScene>(true, Transport::Wireless, people(), BeamSessionScene::Demo::Sending,
+                                                    "All contacts"));
     } else if (debugFlag("/code")) {
-        app.push(std::make_unique<BeamSessionScene>(false, Transport::Wireless, beam::Item(), BeamSessionScene::Demo::Code));
+        app.push(std::make_unique<BeamSessionScene>(false, Transport::Wireless, std::vector<beam::Item>{}, BeamSessionScene::Demo::Code));
     } else if (debugFlag("/wait")) {
-        app.push(std::make_unique<BeamSessionScene>(false, Transport::Infrared, beam::Item(), BeamSessionScene::Demo::Waiting));
+        app.push(std::make_unique<BeamSessionScene>(false, Transport::Infrared, std::vector<beam::Item>{}, BeamSessionScene::Demo::Waiting));
+    } else if (debugFlag("/acceptmany")) {
+        auto v = people();
+        for (int i = 0; i < 14; i++) {   // enough to need "and N more"
+            beam::Item it;
+            it.kind = Kind::Contact;
+            it.contact.first = "Guest";
+            it.contact.last = std::to_string(i + 1);
+            v.push_back(it);
+        }
+        app.push(std::make_unique<BeamSessionScene>(false, Transport::Wireless, v, BeamSessionScene::Demo::Accept));
     } else if (debugFlag("/accept")) {
-        app.push(std::make_unique<BeamSessionScene>(false, Transport::Wireless, demoList(), BeamSessionScene::Demo::Accept));
+        app.push(std::make_unique<BeamSessionScene>(false, Transport::Wireless, std::vector<beam::Item>{demoList()},
+                                                    BeamSessionScene::Demo::Accept));
     } else if (debugFlag("/ir")) {
-        app.push(std::make_unique<BeamSessionScene>(true, Transport::Infrared, demoList(), BeamSessionScene::Demo::Waiting));
+        app.push(std::make_unique<BeamSessionScene>(true, Transport::Infrared, std::vector<beam::Item>{demoList()},
+                                                    BeamSessionScene::Demo::Waiting));
     } else if (debugFlag("/palm")) {
         beam::Item c;
         c.kind = Kind::Contact;
         c.contact.first = "Ada";
         c.contact.last = "Lovelace";
         // "/palm/real": a real attempt (on an emulator it fails: the Retry screen).
-        app.push(std::make_unique<BeamSessionScene>(true, Transport::Palm, c,
+        app.push(std::make_unique<BeamSessionScene>(true, Transport::Palm, std::vector<beam::Item>{c},
                                                     debugFlag("/real") ? BeamSessionScene::Demo::None
                                                                        : BeamSessionScene::Demo::Waiting));
     }
@@ -200,7 +333,7 @@ void BeamScene::pickKind(App& app)
 {
     sound::play(Sfx::Open);
     app.push(std::make_unique<ActionSheetScene>("Send what?",
-        std::vector<std::string>{"A note", "A contact", "An event", "A to-do", "A list"}, [](App& a, int choice) {
+        std::vector<std::string>{"Notes", "Contacts", "Events", "To-dos", "Lists"}, [](App& a, int choice) {
             if (choice < 0) return;
             const Kind k[] = {Kind::Note, Kind::Contact, Kind::Event, Kind::Task, Kind::List};
             a.push(std::make_unique<BeamPickScene>(k[choice]));
@@ -226,8 +359,8 @@ void BeamScene::drawTop(Gfx& g)
     g.setDepth(depth::kContent);
     drawAppTile(g, IconId::Beam, 32, 42, 46, kBeamTop, kBeamBottom);
     g.text("Beam", 92, 40, 0.75f, kInk);
-    g.textWrapped("Send a note, contact, event, to-do or list to someone nearby, or receive one. "
-                  "You see everything that arrives before it's added.", 92, 62, 0.45f, kInkSoft, 280);
+    g.textWrapped("Send a note, contact, event, to-do or list (or a whole group of them) to someone nearby, "
+                  "or receive them. You see everything that arrives before it's added.", 92, 62, 0.45f, kInkSoft, 280);
     struct Way { const char* head; const char* body; };
     const Way ways[] = {
         {"Nearby 3DS", "Local wireless. The sender's screen shows a code to type."},
@@ -258,45 +391,64 @@ void BeamScene::drawBottom(Gfx& g)
 BeamPickScene::BeamPickScene(Kind kind) : kind_(kind)
 {
     switch (kind) {
-    case Kind::Note:
-        for (int i = 0; i < (int)notes::all().size(); i++) if (!notes::all()[i].scribble) rows_.push_back(i);
+    case Kind::Note: {
+        for (int i = 0; i < (int)notes::all().size(); i++) rows_.push_back(i);
+        std::stable_sort(rows_.begin(), rows_.end(), [](int a, int b) { return notes::all()[a].modified > notes::all()[b].modified; });
+        if (rows_.size() >= 2) groups_.push_back({"All notes", rows_});
+        const auto& cats = notes::categories();
+        for (int c = 0; c < (int)cats.size(); c++) {
+            Group g{"Notes in " + cats[c], {}};
+            for (int i : rows_) if (notes::all()[i].category == c) g.members.push_back(i);
+            if (!g.members.empty() && g.members.size() < rows_.size()) groups_.push_back(g);
+        }
         break;
+    }
     case Kind::Contact:
         for (int i = 0; i < (int)contacts::all().size(); i++) rows_.push_back(i);
+        if (rows_.size() >= 2) groups_.push_back({"All contacts", rows_});
         break;
     case Kind::Event: {
         for (int i = 0; i < (int)events::all().size(); i++) rows_.push_back(i);
         const int today = date::today();
+        auto past = [&](int i) { const Event& e = events::all()[i]; return e.date < today && !e.repeat; };
         std::stable_sort(rows_.begin(), rows_.end(), [&](int a, int b) {   // coming up first, then the past
             const Event& x = events::all()[a];
             const Event& y = events::all()[b];
-            const bool px = x.date < today && !x.repeat, py = y.date < today && !y.repeat;
+            const bool px = past(a), py = past(b);
             if (px != py) return !px;
             return px ? x.date > y.date : x.date < y.date;
         });
+        Group soon{"Coming up", {}};
+        for (int i : rows_) if (!past(i)) soon.members.push_back(i);
+        if (rows_.size() >= 2) groups_.push_back({"All events", rows_});
+        if (!soon.members.empty() && soon.members.size() < rows_.size()) groups_.push_back(soon);
         break;
     }
-    case Kind::Task:
+    case Kind::Task: {
         for (int g : {todos::Today, todos::Upcoming, todos::Someday, todos::Done})
             for (int i : todos::inGroup((todos::Group)g)) rows_.push_back(i);
+        Group open{"To-dos not done", {}};
+        for (int i : rows_) if (!todos::all()[i].done) open.members.push_back(i);
+        if (rows_.size() >= 2) groups_.push_back({"All to-dos", rows_});
+        if (open.members.size() >= 2 && open.members.size() < rows_.size()) groups_.push_back(open);
         break;
+    }
     case Kind::List:
         for (int i = 0; i < (int)lists::all().size(); i++) rows_.push_back(i);
+        if (rows_.size() >= 2) groups_.push_back({"All lists", rows_});
         break;
     default: break;
     }
     list_.setBounds(0, 38, 320, 180);
     list_.setRowHeight(40);
-    list_.setCount((int)rows_.size());
+    list_.setCount((int)(groups_.size() + rows_.size()));
     list_.setSelectFirst(true);
 }
 
-beam::Item BeamPickScene::itemAt(int row) const
+beam::Item BeamPickScene::itemAt(int i) const
 {
     beam::Item it;
     it.kind = kind_;
-    if (row < 0 || row >= (int)rows_.size()) { it.kind = Kind::None; return it; }
-    const int i = rows_[row];
     switch (kind_) {
     case Kind::Note: it.note = notes::all()[i]; break;
     case Kind::Contact: it.contact = contacts::all()[i]; break;
@@ -308,12 +460,54 @@ beam::Item BeamPickScene::itemAt(int row) const
     return it;
 }
 
+std::vector<beam::Item> BeamPickScene::groupItems(const Group& g) const
+{
+    std::vector<beam::Item> v;
+    v.reserve(g.members.size());
+    for (int i : g.members) v.push_back(itemAt(i));
+    return v;
+}
+
+// "12 contacts, sent together", or why they can't be.
+std::string BeamPickScene::groupLine(const Group& g) const
+{
+    const int n = (int)g.members.size();
+    std::string what;
+    switch (kind_) {
+    case Kind::Note: {
+        int drawings = 0;
+        for (int i : g.members) drawings += notes::all()[i].scribble ? 1 : 0;
+        what = std::to_string(n) + (n == 1 ? " note" : " notes");
+        if (drawings) what += drawings == n ? (n == 1 ? ", a scribble" : ", all scribbles")
+                                            : ", " + std::to_string(drawings) + (drawings == 1 ? " scribble" : " scribbles");
+        break;
+    }
+    case Kind::Contact: what = std::to_string(n) + (n == 1 ? " contact" : " contacts"); break;
+    case Kind::Event: what = std::to_string(n) + (n == 1 ? " event" : " events"); break;
+    case Kind::Task: what = std::to_string(n) + (n == 1 ? " to-do" : " to-dos"); break;
+    case Kind::List: what = std::to_string(n) + (n == 1 ? " list" : " lists"); break;
+    default: break;
+    }
+    if (n > beam::kMaxBundleItems) return what + ": too many at once (" + std::to_string(beam::kMaxBundleItems) + " at most)";
+    return what + ", sent together";
+}
+
 void BeamPickScene::update(App& app, const Input& in, float dt)
 {
     const bool backTap = back_.update(in);
     const int picked = list_.update(in, dt);
-    if (picked >= 0) {
-        beamui::sendSheet(app, itemAt(picked));
+    if (picked >= 0 && picked < (int)groups_.size()) {
+        const Group& g = groups_[picked];
+        if ((int)g.members.size() > beam::kMaxBundleItems) {
+            sound::play(Sfx::Error);
+            app.toast("Too many at once: try a smaller group");
+            return;
+        }
+        beamui::sendSheet(app, groupItems(g), g.label);
+        return;
+    }
+    if (picked >= 0 && picked - (int)groups_.size() < (int)rows_.size()) {
+        beamui::sendSheet(app, itemAt(rows_[picked - groups_.size()]));
         return;
     }
     if (in.pressed(KEY_B) || backTap) {
@@ -331,29 +525,58 @@ void BeamPickScene::drawTop(Gfx& g)
         drawEmptyState(g, 200, 120, "Nothing to send yet", "Add something in its app first.");
         return;
     }
-    const beam::Item it = itemAt(list_.selected());
+    const int sel = list_.selected();
+    if (sel >= 0 && sel < (int)groups_.size()) {
+        const Group& grp = groups_[sel];
+        g.textFit(grp.label.c_str(), 32, 40, 336, 0.7f, kInk);
+        g.textFit(groupLine(grp).c_str(), 32, 66, 336, 0.45f, (int)grp.members.size() > beam::kMaxBundleItems ? kDanger : kInkSoft);
+        // The first few, in two columns.
+        const int shown = std::min<int>((int)grp.members.size(), 10);
+        for (int k = 0; k < shown; k++) {
+            const float x = 32 + (k / 5) * 170, y = 90 + (k % 5) * 17;
+            g.textFit(("· " + beam::title(itemAt(grp.members[k]))).c_str(), x, y, 162, 0.42f, kInk);
+        }
+        if ((int)grp.members.size() > shown)
+            g.text(("and " + std::to_string(grp.members.size() - shown) + " more").c_str(), 202, 90 + 4 * 17 + 17, 0.42f, kInkSoft);
+        g.textWrapped("Press  to beam them together: the other 3DS sees them all and accepts or declines them at once. "
+                      "A Palm gets them in one beam, like its Beam Category.", 32, 182, 0.42f, kInkSoft, 336);
+        return;
+    }
+    const beam::Item it = itemAt(rows_[std::max(0, sel - (int)groups_.size())]);
     g.textFit(beam::title(it).c_str(), 32, 40, 336, 0.7f, kInk);
     g.text(beam::summary(it).c_str(), 32, 66, 0.45f, kInkSoft);
-    g.textWrapped("Press  (or tap it twice) to beam it.", 32, 200, 0.45f, kInkSoft, 336);
+    g.textWrapped("Press  (or tap it twice) to beam it.", 32, 200, 0.45f, kInkSoft, 336);
 }
 
 void BeamPickScene::drawBottom(Gfx& g)
 {
     back_.draw(g);
-    const char* heads[] = {"", "Send a note", "Send a contact", "Send an event", "Send a to-do", "Send a list"};
+    const char* heads[] = {"", "Send notes", "Send contacts", "Send events", "Send to-dos", "Send lists"};
     g.text(heads[(int)kind_], 160, 10, 0.55f, kInk, Align::Center);
     if (rows_.empty()) {
         drawEmptyState(g, 160, 120, "None here", "");
     } else {
         list_.draw(g, [&](Gfx& g, int i, float x, float y, float w, float h, bool sel) {
-            const beam::Item it = itemAt(i);
+            if (i < (int)groups_.size()) {   // a group: tinted, with a stack of cards
+                const Group& grp = groups_[i];
+                g.roundRect(x + 4, y + 2, w - 14, h - 4, 10, sel ? ui(hex(0xFFFFFF)) : ui(hex(0xFFFFFF, 0x90)));
+                g.roundRect(x + 4, y + 2, w - 14, h - 4, 10, fade(accent(), sel ? 0.16f : 0.10f));
+                if (sel) g.roundRect(x + 4, y + 2, 4, h - 4, 2, accent());
+                for (int k = 2; k >= 0; k--)   // the stack
+                    g.roundRect(x + 16 + k * 3, y + 9 + (2 - k) * 3, 16, 20, 3, k ? fade(accent(), 0.35f + 0.2f * (2 - k)) : accent());
+                g.textFit(grp.label.c_str(), x + 46, y + 4, w - 66, 0.5f, kInk);
+                g.textFit(groupLine(grp).c_str(), x + 46, y + 21, w - 66, 0.4f,
+                          (int)grp.members.size() > beam::kMaxBundleItems ? kDanger : kInkSoft);
+                return;
+            }
+            const beam::Item it = itemAt(rows_[i - groups_.size()]);
             g.roundRect(x + 4, y + 2, w - 14, h - 4, 10, sel ? ui(hex(0xFFFFFF)) : ui(hex(0xFFFFFF, 0x90)));
             if (sel) g.roundRect(x + 4, y + 2, 4, h - 4, 2, accent());
             g.textFit(beam::title(it).c_str(), x + 14, y + 4, w - 34, 0.5f, kInk);
             g.textFit(beam::summary(it).c_str(), x + 14, y + 21, w - 34, 0.4f, kInkSoft);
         });
     }
-    drawHints(g, " Beam    Back");
+    drawHints(g, " Beam    Back");
 }
 
 // ============================================================== a session
@@ -372,14 +595,15 @@ int keyAt(const Input& in)
 }
 } // namespace
 
-BeamSessionScene::BeamSessionScene(bool sending, Transport t, const beam::Item& item, Demo demo)
-    : sending_(sending), transport_(t), item_(item), demo_(demo)
+BeamSessionScene::BeamSessionScene(bool sending, Transport t, std::vector<beam::Item> items, Demo demo, std::string what,
+                                   std::string note)
+    : sending_(sending), transport_(t), items_(std::move(items)), what_(std::move(what)), note_(std::move(note)), demo_(demo)
 {
     if (demo_ != Demo::None) {
         code_ = sending_ ? "482913" : demo_ == Demo::Code ? "48" : "";
         typing_ = demo_ == Demo::Code;
         if (demo_ == Demo::Accept) {
-            pending_.items.push_back(item);
+            pending_.items = items_;
             pending_.from = "Ada";
             hasPending_ = true;
         }
@@ -401,8 +625,15 @@ void BeamSessionScene::begin()
     started_ = true;
     awayStop_ = false;
     const int offset = settings().homeZoneSet ? settings().homeUtcOffset + (settings().homeDst ? 60 : 0) : 0;
-    if (sending_) session_.startSend(transport_, item_, code_);
+    if (sending_) session_.startSend(transport_, items_, code_, what_);
     else session_.startReceive(transport_, code_, offset);
+}
+
+std::string BeamSessionScene::what() const
+{
+    if (items_.size() == 1) return quoted(beam::title(items_[0]));
+    const std::string n = beam::describe(items_);
+    return what_.empty() ? n : n + " · " + what_;
 }
 
 // A send that didn't get through (failed, or stopped by HOME or sleep): offer Retry.
@@ -430,7 +661,7 @@ void BeamSessionScene::decide(App& app, bool accept)
         char msg[96];
         if (stored < (int)pending_.items.size()) snprintf(msg, sizeof msg, "Couldn't save %d of them", (int)pending_.items.size() - stored);
         else if (stored == 1) snprintf(msg, sizeof msg, "Added to %s", where);
-        else snprintf(msg, sizeof msg, "Added %d items", stored);
+        else snprintf(msg, sizeof msg, "Added %s", beam::describe(pending_.items).c_str());
         sound::play(stored == (int)pending_.items.size() ? Sfx::Success : Sfx::Error);
         app.toast(msg);
     } else {
@@ -526,8 +757,8 @@ std::string BeamSessionScene::statusLine(const beam::Session::Status& s) const
     case P::Done:
         if (!sending_) return added_ ? "Done" : "Finished";
         if (transport_ == Transport::Palm) return "Sent to " + peer;
-        if (s.accepted) return peer + " accepted it";
-        if (s.declined) return peer + " declined it";
+        if (s.accepted) return peer + (items_.size() > 1 ? " accepted them" : " accepted it");
+        if (s.declined) return peer + (items_.size() > 1 ? " declined them" : " declined it");
         return s.error.empty() ? "Not sent" : "Not sent: " + s.error;
     case P::Failed: return s.error.empty() ? "Something went wrong" : s.error;
     case P::Cancelled: return "Cancelled";
@@ -599,12 +830,23 @@ void BeamSessionScene::drawPreview(Gfx& g)
     const std::string from = pending_.from.empty() ? "someone" : pending_.from;
     g.text(("From " + from).c_str(), 32, 36, 0.45f, accent());
     float y = 54;
-    if (items.size() > 1) {
-        g.text((std::to_string(items.size()) + " items").c_str(), 32, y, 0.7f, kInk);
-        y += 30;
-        for (size_t i = 0; i < items.size() && i < 7; i++, y += 18)
-            g.textFit((beam::title(items[i]) + "  ·  " + beam::summary(items[i])).c_str(), 40, y, 330, 0.45f, kInk);
-        if (items.size() > 7) g.text(("and " + std::to_string(items.size() - 7) + " more").c_str(), 40, y, 0.45f, kInkSoft);
+    if (items.size() > 1) {   // several: what they are, then their names in two columns
+        g.text(beam::describe(items).c_str(), 32, y, 0.7f, kInk);
+        y += 28;
+        if (pending_.unreadable) {
+            g.text((std::to_string(pending_.unreadable) + " more couldn't be read and are left out").c_str(), 32, y, 0.42f, kDanger);
+            y += 18;
+        }
+        g.rect(32, y, 336, 1, inkA(0x20));
+        y += 6;
+        const int rows = (int)((214 - y) / 17), cap = rows * 2;
+        const int shown = (int)items.size() > cap ? cap - 1 : (int)items.size();
+        for (int i = 0; i < shown; i++) {
+            const float x = 32 + (i / rows) * 172, yy = y + (i % rows) * 17;
+            g.textFit(("· " + beam::title(items[i])).c_str(), x, yy, 164, 0.45f, kInk);
+        }
+        if (shown < (int)items.size())
+            g.text(("and " + std::to_string(items.size() - shown) + " more").c_str(), 32 + 172, y + (rows - 1) * 17, 0.45f, kInkSoft);
         return;
     }
     g.textFit(beam::title(it).c_str(), 32, y, 336, 0.7f, kInk);
@@ -680,7 +922,7 @@ void BeamSessionScene::drawTop(Gfx& g)
         y += 28;
     }
     if (sending_) {
-        g.textFit(("Beam " + quoted(beam::title(item_))).c_str(), 200, y, 336, 0.55f, kInk, Align::Center);
+        g.textFit(("Beam " + what()).c_str(), 200, y, 336, 0.55f, kInk, Align::Center);
         y += 22;
     }
     if (transport_ == Transport::Wireless) {
@@ -698,7 +940,7 @@ void BeamSessionScene::drawTop(Gfx& g)
         const char* how = palm ? (sending_ ? "On the Palm, set Prefs > General > Beam Receive to On. Point its top at the back of this 3DS, about 10 cm (4 in) away."
                                            : "On the Palm, pick an item and choose its Beam command. Point its top at the back of this 3DS, about 10 cm (4 in) away.")
                                : (sending_ ? "On the other 3DS, open Beam > Receive > Infrared (3DS). Point the backs of the consoles at each other, about 10 cm (4 in) apart."
-                                           : "On the other 3DS, choose Beam… > Infrared (3DS). Point the backs of the consoles at each other, about 10 cm (4 in) apart.");
+                                           : "On the other 3DS, choose Share… > Infrared (3DS). Point the backs of the consoles at each other, about 10 cm (4 in) apart.");
         g.textWrapped(how, 32, y, 0.45f, kInkSoft, 336);
         drawHow(g, palm ? 124 : (sending_ ? 104 : 84));
     }
@@ -750,7 +992,7 @@ void BeamSessionScene::drawBottom(Gfx& g)
         const beam::Item& it = pending_.items[0];
         std::string q = pending_.items.size() == 1
             ? "Accept " + quoted(beam::title(it)) + " (" + beam::summary(it) + ") from " + (pending_.from.empty() ? "someone" : pending_.from) + "?"
-            : "Accept " + std::to_string(pending_.items.size()) + " items from " + pending_.from + "?";
+            : "Accept all " + beam::describe(pending_.items) + " from " + (pending_.from.empty() ? "someone" : pending_.from) + "?";
         g.textWrapped(q.c_str(), 24, 44, 0.5f, kInk, 272);
         g.textWrapped("They're added as new items; nothing you have is changed.", 24, 100, 0.4f, kInkSoft, 272);
         drawButton(g, kYesX, kAnsY, kAnsW, kAnsH, "Accept", held_ == 0, kGood);
@@ -762,6 +1004,7 @@ void BeamSessionScene::drawBottom(Gfx& g)
     const bool on = running();
     std::string info;
     if (sending_) info = on ? "Keep this screen open until it's done." : "";
+    if (sending_ && !note_.empty()) info += (info.empty() ? "" : " ") + note_;
     else info = on ? "Listening until you leave this screen. You'll see each item before it's added."
                    : (added_ ? std::to_string(added_) + (added_ == 1 ? " item added." : " items added.") : "Nothing was added.");
     if (transport_ == Transport::Palm && on && !sending_)

@@ -49,6 +49,7 @@ void Settings::load()
     phraseSep = (int)json::integer(r, "phraseSep", phraseSep);
     phraseCaps = json::boolean(r, "phraseCaps", phraseCaps);
     phraseExtra = json::boolean(r, "phraseExtra", phraseExtra);
+    myCard = (int)json::integer(r, "myCard", myCard);
 }
 
 bool Settings::save() const
@@ -93,5 +94,6 @@ bool Settings::save() const
     json::set(r, "phraseSep", phraseSep);
     json::set(r, "phraseCaps", phraseCaps);
     json::set(r, "phraseExtra", phraseExtra);
+    json::set(r, "myCard", myCard);
     return json::save(storage::path(kFile), r);
 }

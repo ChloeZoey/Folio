@@ -130,7 +130,10 @@ std::vector<Action> actionsFor(int appIndex)
         a.push_back({Id::CalcTip, "Tip calculator", false});
         a.push_back({Id::CalcUnits, "Unit converter", false});
         break;
-    case IconId::Contacts: a.push_back({Id::NewContact, "New contact", true}); break;
+    case IconId::Contacts:
+        a.push_back({Id::NewContact, "New contact", true});
+        a.push_back({Id::ShareMyCard, "Share my card", false});
+        break;
     case IconId::Notes:
         a.push_back({Id::NewNote, "New note", true});
         a.push_back({Id::NewScribble, "New scribble", true});
@@ -213,6 +216,10 @@ void run(App& app, Id id)
         app.push(std::make_unique<ContactEditScene>(c.id, true));
         break;
     }
+    case Id::ShareMyCard:
+        openApp<ContactsScene>(app);
+        shareMyCard(app);
+        break;
     case Id::NewNote: openApp<NotesScene>(app)->newTextNote(app); break;
     case Id::NewScribble: openApp<NotesScene>(app)->newScribbleNote(app); break;
     case Id::NewEvent: openApp<CalendarScene>(app)->newEvent(app); break;

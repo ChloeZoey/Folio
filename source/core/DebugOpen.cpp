@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "apps/AppRegistry.hpp"
+#include "apps/ContactsScene.hpp"
 #include "apps/CodesScene.hpp"
 #include "apps/GeneratorScene.hpp"
 #include "apps/PasswordsScene.hpp"
@@ -340,6 +341,7 @@ void debugAutoOpen(App& app)
     }
     if (debugDemo()) seedDemoData();
     if (debugFlag("/dark")) settings().theme = 1;
+    if (debugFlag("/mycard") && !contacts::all().empty()) settings().myCard = contacts::all()[0].id;   // "My card" (not saved)
     const char* name = FOLIO_AUTOOPEN;
     // "app/extra" opens the app; scenes may read the extra via debugExtra().
     char base[32];
@@ -474,7 +476,7 @@ void debugAutoOpen(App& app)
                                                "Delete", "Cancel", nullptr, true));
         return;
     }
-    if (strcmp(base, "beam") == 0) {   // "/sheet", "/udssend", "/code", "/wait", "/accept", "/ir", "/palm"
+    if (strcmp(base, "beam") == 0) {   // "/sheet", "/manysheet", "/pick", "/picknotes", "/udssend", "/sendmany", "/code", "/wait", "/accept", "/acceptmany", "/ir", "/palm"
         beamui::debugOpen(app);
         return;
     }
@@ -533,6 +535,13 @@ void debugAutoOpen(App& app)
             it.kind = "Link"; it.title = "https://example.com/folio"; it.text = "https://example.com/folio";
         }
         qrshare::show(app, std::move(it));
+        return;
+    }
+    if (strcmp(base, "contacts") == 0 && debugFlag("/menu")) {   // the Y menu (This is me, Share my card)
+        auto c = std::make_unique<ContactsScene>();
+        ContactsScene* raw = c.get();
+        app.push(std::move(c));
+        raw->menu(app);
         return;
     }
     int i = apps::find(base);
