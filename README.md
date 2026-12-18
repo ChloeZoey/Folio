@@ -321,6 +321,42 @@ slow encoder. Then a background worker at the lowest priority compresses the mem
   the fly (12 kHz, plays anywhere); memos not compressed yet download as `.wav`.
 - Backups and the Transfer `.tar` include `.opus` files.
 
+## Games
+
+### Word guess
+
+Find a hidden five-letter word in six tries. Every guess must be a word; its letters are
+then marked on the top screen as **right place** (filled, with a bar under the letter),
+**in the word elsewhere** (filled, with a notch in the corner) or **not in the word**
+(grey). Repeated letters count: only as many of a letter are marked as the word has, right
+places first. The marks don't depend on colour, and *… ▸ High-contrast colours* switches
+the tiles to orange and blue. A guess that isn't in the word list shakes and uses no try.
+
+- **Daily:** one word a day, the same for everyone on that date (the day number picks it
+  from a fixed shuffled list), with a countdown to the next. **Practice:** a new random
+  word whenever you like (*New word* once one is done; *… ▸ Give up* counts as a loss).
+- **Typing:** the bottom-screen keyboard (its keys take the marks of the letters guessed),
+  or **Write**: write the letters on the pad, one at a time or the whole word, and Folio's
+  handwriting recognizer reads them (letters only; a whole word written at once prefers a
+  reading that is in the word list).
+- **Buttons:** D-Pad / Circle Pad move on the keyboard, A presses a key, Y deletes,
+  X or START enters the guess, L / R Daily / Practice, SELECT statistics, B leaves.
+- **Statistics** (Stats or SELECT, on the top screen, and by themselves after each game),
+  separately for Daily and Practice: games played, win %, current and best streak (Daily:
+  on consecutive days), and a bar chart of wins by number of guesses.
+- Both games in progress (including a half-typed row), the stats and the options are saved
+  in `sdmc:/3ds/Folio/games/wordguess.json` after every guess, when leaving, and on HOME,
+  sleep and exit.
+- **Words:** `source/games/WordGuessWords.inc`, made by `tools/gen_words5.py` from the word
+  list Folio already ships (`romfs/words.txt`, SCOWL / Hunspell en_US, so covered by the
+  SCOWL notice in `romfs/words-LICENSE.txt`): about 5,100 accepted guesses (every five-letter
+  word in it, minus words that are only names and a blocklist of slurs and vulgar words)
+  and about 860 answers, the common ones (those also in the EFF large wordlist, CC BY 3.0
+  US), without plain plurals and past tenses and a few words that make poor answers. The
+  tool reads only those files (and, to spot names, the system's Hunspell `en_US.dic` when
+  installed); re-running it gives the same file. The answer order is part of the game:
+  don't change the tool's seed.
+
 ## Privacy and security
 
 - **Password lock** (Settings): a PIN, a 3×3 pattern or a password typed on the full
