@@ -87,8 +87,10 @@ SecureString normalizeSecret(const std::string& in, std::string* error)
 {
     std::vector<uint8_t> key;
     if (!base32Decode(in, key, error)) { secmem::wipe(key); return ""; }
-    if (key.size() < 10) {   // 80 bits: RFC 4226 asks for at least 128, 80 is common in practice
-        if (error) *error = "The key is too short (16 or more letters expected)";
+    // No minimum length: some services and test pages use short keys, and
+    // refusing them only stops the user from adding the account.
+    if (key.empty()) {
+        if (error) *error = "The key is empty";
         secmem::wipe(key);
         return "";
     }

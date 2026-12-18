@@ -23,6 +23,7 @@ public:
     void drawOffscreen(Gfx& g) override;
     const char* title() const override { return "QR Scanner"; }
     bool showsStatusBar() const override { return !scanning_; }
+    void help(App& app);
 
 private:
     enum class Act { SaveNote, AddContact, AddEvent, OpenCodes, ShowPassword, ScanAgain };
@@ -32,7 +33,6 @@ private:
     void act(App& app, Act a);
     void saveNote(App& app, const std::string& body);
     void makeMenu(App& app);
-    void help(App& app);
     int actionCount() const;
     Act action(int i) const;
     const char* actionLabel(int i) const;

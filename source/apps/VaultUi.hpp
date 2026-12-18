@@ -88,7 +88,7 @@ public:
     void update(App& app, const Input& in, float dt) override;
     void drawTop(Gfx& g) override;
     void drawBottom(Gfx& g) override;
-    const char* title() const override { return "Please read"; }
+    const char* title() const override { return mustRead_ ? "Please read" : heading_.c_str(); }
     bool usesFocus() const override { return false; }
 
 private:

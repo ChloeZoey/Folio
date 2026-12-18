@@ -77,6 +77,17 @@ std::string page(const std::string& title, const std::string& body, bool nav = t
     return o;
 }
 
+// After pairing from the QR code's link: on to / from this page (see above).
+std::string connectedPage()
+{
+    return std::string("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+                       "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+                       "<meta http-equiv=\"refresh\" content=\"0;url=/\">"
+                       "<title>Folio: Connected</title><style>") + kStyle +
+           "</style></head><body><header><a href=\"/\">Folio</a></header><main>"
+           "<p>Connected. <a href=\"/\">Continue to Folio</a></p></main></body></html>";
+}
+
 void html(transfer::Response& res, int status, const std::string& title, const std::string& body, bool nav = true)
 {
     res.status = status;
@@ -552,7 +563,16 @@ void TransferSite::handle(const web::Request& req, const std::string& peer, tran
         res.headers.emplace_back("Set-Cookie", web::sessionCookie(kCookie, token));
         // Off to / so the code leaves the address bar, and isn't sent on.
         res.headers.emplace_back("Referrer-Policy", "no-referrer");
-        redirect(res, "/");
+        if (req.method == "POST") {
+            redirect(res, "/");
+            return;
+        }
+        // Opened from the QR code: the browser counts that visit as coming
+        // from another site, and a redirect stays part of it, so it would
+        // hold back the SameSite=Strict cookie just set and / would ask for
+        // the code again. A page of our own moving on to / is same-site.
+        res.status = 200;
+        res.body = connectedPage();
         return;
     }
     if (!signedIn(req)) {

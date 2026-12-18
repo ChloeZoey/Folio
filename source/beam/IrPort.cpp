@@ -44,6 +44,8 @@ bool IrPort::open(Rate rate)
         return false;
     }
     open_ = true;
+    pendingLen_ = pendingAt_ = 0;
+    heard_ = lost_ = 0;
     // No IRU_SetIRLEDState: 3dbrew documents only 1 (on), and the transfer
     // commands drive the LED themselves.
     if (R_FAILED(IRU_SetBitRate(rate))) { close(); error_ = "Couldn't set the infrared speed"; return false; }
@@ -78,14 +80,43 @@ bool IrPort::startRecv()
 void IrPort::stopRecv()
 {
     if (!receiving_) return;
+    u32 live = 0;
+    if (R_FAILED(recvCount(&live))) live = 0;
     u32 n = 0;
     IRU_WaitRecvTransfer(&n);   // cancels it
     receiving_ = false;
+    // Keep what arrived but wasn't read yet: the next receive starts over at
+    // the front of the buffer and would write over it. (This lost the
+    // Palm's answer, which comes right after each discovery frame we send.)
+    u32 total = n > live ? n : live;
+    if (total < consumed_) return;
+    if (total - consumed_ > kShared) {
+        lost_ += total - consumed_ - kShared;
+        consumed_ = total - kShared;
+    }
+    const uint8_t* ring = (const uint8_t*)shared_;
+    // Unread pending bytes stay in front of these.
+    if (pendingAt_ > 0) {
+        memmove(pending_, pending_ + pendingAt_, pendingLen_ - pendingAt_);
+        pendingLen_ -= pendingAt_;
+        pendingAt_ = 0;
+    }
+    while (consumed_ < total) {
+        if (pendingLen_ >= kShared) { lost_ += total - consumed_; break; }
+        pending_[pendingLen_++] = ring[consumed_++ % kShared];
+        heard_++;
+    }
 }
 
 size_t IrPort::read(uint8_t* buf, size_t max)
 {
     if (!open_) return 0;
+    if (pendingAt_ < pendingLen_) {
+        size_t n = 0;
+        while (pendingAt_ < pendingLen_ && n < max) buf[n++] = pending_[pendingAt_++];
+        if (pendingAt_ == pendingLen_) pendingAt_ = pendingLen_ = 0;
+        return n;
+    }
     u32 total = 0;
     if (!receiving_ || R_FAILED(recvCount(&total))) {
         // The transfer stopped (an error ends it): start a new one.
@@ -101,6 +132,7 @@ size_t IrPort::read(uint8_t* buf, size_t max)
     const uint8_t* ring = (const uint8_t*)shared_;
     size_t n = 0;
     while (consumed_ < total && n < max) buf[n++] = ring[consumed_++ % kShared];
+    heard_ += n;
     return n;
 }
 

@@ -486,7 +486,12 @@ void debugAutoOpen(App& app)
     // QR Scanner: qr/fake/<url|vcard|mecard|event|wifi|otp|text> (a made-up
     // camera, Azahar's left alone; /hold keeps scanning, /timing shows decode
     // times). qrshow/<contact|event|note|list|todo|wifi|link|long|secret>.
-    if (strcmp(base, "qr") == 0) { app.push(std::make_unique<QrScannerScene>()); return; }
+    if (strcmp(base, "qr") == 0) {
+        auto* q = new QrScannerScene();
+        app.push(std::unique_ptr<QrScannerScene>(q));
+        if (debugFlag("/help")) q->help(app);
+        return;
+    }
     if (strcmp(base, "qrshow") == 0) {
         qrshare::ShareItem it;
         if (debugFlag("/contact")) {

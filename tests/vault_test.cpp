@@ -271,7 +271,8 @@ void testBase32()
     CHECK(!otp::base32Decode("MY==MY", out, &err), "letters after padding");
     CHECK(!otp::base32Decode("GEZD\xC3\xA9", out, &err), "non-ASCII");
     CHECK(otp::normalizeSecret("jbsw y3dp ehpk 3pxp") == "JBSWY3DPEHPK3PXP", "normalize");
-    CHECK(otp::normalizeSecret("MZXW6", &err).empty() && err.find("short") != std::string::npos, "too short");
+    CHECK(otp::normalizeSecret("MZXW6", &err) == "MZXW6", "short keys are accepted");
+    CHECK(otp::normalizeSecret("", &err).empty(), "an empty key isn't");
 }
 
 void testUri()

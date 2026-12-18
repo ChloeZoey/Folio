@@ -352,14 +352,15 @@ void VaultWarningScene::drawTop(Gfx& g)
     g.circle(66, 76, 26, accent_);
     drawIcon(g, icon_, 66, 76, 32, kWhite, accent_);
     g.textFit(heading_.c_str(), 104, 56, 260, 0.68f, kInk);
-    g.text("Please read this before you use it.", 104, 86, 0.46f, kInkSoft);
+    g.text(mustRead_ ? "Please read this before you use it." : "On the touch screen.", 104, 86, 0.46f, kInkSoft);
     const float maxScroll = std::max(1.0f, contentH_ - kTextH);
     const float f = contentH_ <= kTextH ? 1.0f : std::clamp(scroll_ / maxScroll, 0.0f, 1.0f);
     g.roundRect(44, 132, 312, 8, 4, inkA(0x18));
     g.roundRect(44, 132, std::max(8.0f, 312 * f), 8, 4, readToEnd_ ? kGood : accent_);
     g.textWrapped(readToEnd_ ? (mustRead_ ? "Thanks. Tap \"I understand\" to go on." : "That's all of it.")
-                             : "Scroll the text on the touch screen to the end (drag it, or the D-Pad), then tap "
-                               "\"I understand\".",
+                             : mustRead_ ? "Scroll the text on the touch screen to the end (drag it, or the D-Pad), then "
+                                           "tap \"I understand\"."
+                                         : "There's more: scroll the touch screen (drag it, or the D-Pad).",
                   44, 150, 0.46f, kInkSoft, 312);
     if (mustRead_) drawPrompt(g, 44, 204, "", "Leave", kInkSoft, 0.4f);
 }

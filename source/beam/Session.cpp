@@ -362,13 +362,17 @@ void Session::runPalm(bool sending)
     SirDeframer deframer(2048 + 16);
     uint8_t buf[1024];
     uint64_t finishedAt = 0, lastRx = 0;
+    int palmFrames = 0;
 
     while (!quit_) {
         uint64_t now = nowMs();
         size_t n;
         while ((n = ir.read(buf, sizeof buf)) > 0) { deframer.feed(buf, n); lastRx = now; }
         Bytes f;
-        while (deframer.take(f)) palm.onFrame(f, now);
+        while (deframer.take(f)) {
+            if (!f.empty() && !(f[0] & 1)) palmFrames++;   // a reply (ours are commands)
+            palm.onFrame(f, now);
+        }
         palm.tick(now);
         bool first = true;
         while (palm.takeFrame(f)) {
@@ -406,7 +410,14 @@ void Session::runPalm(bool sending)
             LightLock_Lock(&lock_);
             status_.phase = ph;
             status_.peer = palm.peerName();
-            if (palm.phase() == PalmBeam::Phase::Failed) status_.error = palm.error();
+            if (palm.phase() == PalmBeam::Phase::Failed) {
+                status_.error = palm.error();
+                // What the infrared port heard, to tell "nothing arrived"
+                // from "something arrived we couldn't read" on hardware.
+                if (palmFrames == 0)
+                    status_.error += ir.heard() == 0 ? " (the 3DS heard nothing)"
+                                                     : " (the 3DS heard " + std::to_string(ir.heard()) + " bytes, no reply)";
+            }
             status_.done = palm.bytesDone();
             status_.total = palm.bytesTotal();
             status_.received = palm.received();

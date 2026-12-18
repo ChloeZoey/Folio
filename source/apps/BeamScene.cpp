@@ -165,7 +165,10 @@ void debugOpen(App& app)
         c.kind = Kind::Contact;
         c.contact.first = "Ada";
         c.contact.last = "Lovelace";
-        app.push(std::make_unique<BeamSessionScene>(true, Transport::Palm, c, BeamSessionScene::Demo::Waiting));
+        // "/palm/real": a real attempt (on an emulator it fails: the Retry screen).
+        app.push(std::make_unique<BeamSessionScene>(true, Transport::Palm, c,
+                                                    debugFlag("/real") ? BeamSessionScene::Demo::None
+                                                                       : BeamSessionScene::Demo::Waiting));
     }
 }
 
@@ -385,6 +388,12 @@ void BeamSessionScene::begin()
     else session_.startReceive(transport_, code_, offset);
 }
 
+// A send that didn't get through (failed, or stopped by HOME or sleep): offer Retry.
+bool BeamSessionScene::sendFailed() const
+{
+    return awayStop_ || session_.status().phase == beam::Session::Phase::Failed;
+}
+
 bool BeamSessionScene::running() const
 {
     if (demo_ != Demo::None) return true;
@@ -463,7 +472,7 @@ void BeamSessionScene::update(App& app, const Input& in, float dt)
             session_.stop();
             sound::play(Sfx::Close);
             if (sending_ || demo_ != Demo::None) { app.pop(); return; }
-        } else if (sending_ && !awayStop_) {
+        } else if (sending_ && !sendFailed()) {
             sound::play(Sfx::Close);
             app.pop();
             return;
@@ -738,7 +747,7 @@ void BeamSessionScene::drawBottom(Gfx& g)
     if (transport_ == Transport::Palm && on && !sending_)
         info += " A Palm doesn't wait: it hears \"received\" as soon as the item arrives here.";
     g.textWrapped(info.c_str(), 24, 50, 0.45f, kInkSoft, 272);
-    const char* label = on ? "Cancel" : sending_ && !awayStop_ ? "Done" : sending_ ? "Try again" : "Receive again";
+    const char* label = on ? "Cancel" : sending_ && !sendFailed() ? "Done" : sending_ ? "Retry" : "Receive again";
     drawButton(g, kActX, kActY, kActW, kActH, label, held_ == 0, on ? kDanger : kBeamBottom);
-    drawHints(g, on ? " Cancel    Back" : sending_ && !awayStop_ ? " Done    Back" : " Again    Back");
+    drawHints(g, on ? " Cancel    Back" : sending_ && !sendFailed() ? " Done    Back" : sending_ ? " Retry    Back" : " Again    Back");
 }

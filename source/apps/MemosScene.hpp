@@ -58,6 +58,7 @@ private:
     int lastSel_ = -1;
     bool scrubbing_ = false;
     float scrubFrac_ = 0;
+    float stickAcc_ = 0;   // Circle Pad scrubbing: seconds not yet applied
     int held_ = -1;                    // 0 stop, 1 play, 2 record
     BackButton back_;
 };

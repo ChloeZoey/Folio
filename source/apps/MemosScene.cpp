@@ -332,6 +332,26 @@ void MemosScene::update(App& app, const Input& in, float dt)
         return;
     }
 
+    // Circle Pad left/right scrubs through the selected memo: the further it
+    // is pushed, the faster (about 2x to 30x). Mostly-vertical pushes are
+    // left to the list.
+    {
+        circlePosition cp;
+        hidCircleRead(&cp);
+        const int dx = cp.dx, ady = cp.dy < 0 ? -cp.dy : cp.dy;
+        const int adx = dx < 0 ? -dx : dx;
+        if (sel >= 0 && adx > 40 && adx > ady && audio_->canPlay()) {
+            const float mag = std::clamp((adx - 40) / 116.0f, 0.0f, 1.0f);
+            stickAcc_ += (dx < 0 ? -1.0f : 1.0f) * (2.0f + 28.0f * mag * mag) * dt;
+            if (stickAcc_ >= 0.2f || stickAcc_ <= -0.2f) {   // a few seeks a second, not every frame
+                skip(app, stickAcc_);
+                stickAcc_ = 0;
+            }
+            return;
+        }
+        stickAcc_ = 0;
+    }
+
     if (in.pressed(KEY_A) || recTap) {
         startRecording(app);   // no click: the mic would record it
     } else if (in.pressed(KEY_X) || in.tappedIn(kPlayX, kCtlY, kChipW, kCtlH)) {

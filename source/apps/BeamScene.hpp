@@ -81,6 +81,7 @@ private:
     void drawPreview(Gfx& g);
     void drawHow(Gfx& g, float y);
     std::string statusLine(const beam::Session::Status& s) const;
+    bool sendFailed() const;
     bool running() const;
 
     bool sending_;

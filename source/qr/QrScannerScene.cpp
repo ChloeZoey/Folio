@@ -8,6 +8,7 @@
 #include "apps/DataStores.hpp"
 #include "apps/QuickActions.hpp"
 #include "apps/TransferMath.hpp"
+#include "apps/VaultUi.hpp"
 #include "core/App.hpp"
 #include "core/Clock.hpp"
 #include "core/Date.hpp"
@@ -296,13 +297,17 @@ void QrScannerScene::act(App& app, Act a)
 void QrScannerScene::help(App& app)
 {
     sound::play(Sfx::Open);
-    app.push(std::make_unique<DialogScene>("QR Scanner",
-        "Point the outer camera at a QR code, 10–20 cm away in good light; it reads by itself. Links, contacts, "
-        "events, Wi-Fi networks and 2FA setup codes get their own buttons; anything else shows as text.\n\n"
-        "Nothing is kept: there is no scan history, and what a code said is wiped when you scan another or leave. "
-        "2FA setup codes only ever go to 2FA Codes.\n\nMake a QR code shows text, a link, a Wi-Fi network or a "
-        "contact card for a phone to scan.",
-        "OK", nullptr, nullptr, false));
+    // The scrolling help screen: a dialog card can't fit this much text.
+    app.push(std::make_unique<VaultWarningScene>("QR Scanner help", IconId::Qr, kAccentQr, std::vector<WarnSection>{
+        {"Scanning", "Point the outer camera at a QR code, 10–20 cm away in good light; it reads by itself. Links, "
+                     "contacts, events, Wi-Fi networks and 2FA setup codes get their own buttons; anything else "
+                     "shows as text. Links are shown, never opened."},
+        {"Nothing is kept", "There is no scan history: what a code said is wiped when you scan another or leave. "
+                            "2FA setup codes only ever go to 2FA Codes."},
+        {"Making a code", "Make a QR code shows text, a link, a Wi-Fi network or a contact card for a phone to "
+                          "scan. Items in Contacts, Calendar, Notes, Lists and To-Do have \"Show as QR code\" in "
+                          "their menus too."},
+    }, false, nullptr));
 }
 
 void QrScannerScene::makeMenu(App& app)

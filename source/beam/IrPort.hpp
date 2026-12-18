@@ -41,6 +41,7 @@ public:
 
     const char* error() const { return error_; }
     u32 lost() const { return lost_; }   // bytes overwritten before we read them
+    u32 heard() const { return heard_; } // bytes received in all
 
 private:
     bool startRecv();
@@ -50,7 +51,10 @@ private:
     u32* shared_ = nullptr;
     bool open_ = false, receiving_ = false, closedIrrst_ = false;
     u32 consumed_ = 0;
-    u32 lost_ = 0;
+    u32 lost_ = 0, heard_ = 0;
+    // Bytes that came in before a receive was stopped (to send), not yet read.
+    uint8_t pending_[kShared];
+    u32 pendingLen_ = 0, pendingAt_ = 0;
     const char* error_ = "";
 };
 
