@@ -37,7 +37,9 @@ TransferScene::TransferScene()
     demo_ = debugFlag("/connected");
     server_.setIdentity(&identity_);
     if (debugFlag("/tlsbench")) bench_ = transfer::benchmark();
-    start();
+    // Off until the user starts it. Debug builds can start it straight away
+    // for scripted tests ("/start", or the flags that need a running server).
+    if (debugFlag("/start") || debugFlag("/testcode") || debugFlag("/tlsbench")) start();
 }
 
 TransferScene::~TransferScene() { stop(); }
@@ -47,6 +49,7 @@ void TransferScene::start()
     site_.reset();
     if (debugFlag("/testcode")) site_.setCode("123456");   // debug builds: a known code for scripted tests
     awayStop_ = false;
+    everStarted_ = true;
     if (!demo_) server_.start();
 }
 
@@ -165,9 +168,14 @@ void TransferScene::drawTop(Gfx& g)
             break;
         default:
             head = "Sharing is off";
-            body = awayStop_ ? "It stopped when the 3DS went to sleep or the HOME Menu. Press  to share again "
-                               "(with a new code)."
-                             : "Press  to share again. Each time gets a new pairing code.";
+            if (awayStop_)
+                body = "It stopped when the 3DS went to sleep or the HOME Menu. Press \uE000 to share again "
+                       "(with a new code).";
+            else if (!everStarted_)
+                body = "Nothing is shared until you start it. Press \uE000 or Start sharing below; it stops "
+                       "again when you leave this screen.";
+            else
+                body = "Press \uE000 to share again. Each time gets a new pairing code.";
             break;
         }
         drawIcon(g, IconId::Transfer, 200, 82, 56, iconColor, kBgTop0);
@@ -244,9 +252,10 @@ void TransferScene::drawBottom(Gfx& g)
     g.textWrapped(on ? "While this screen is open, a browser that has the code can read and download your Folio "
                        "data, and add notes and list items. The connection is encrypted. Browsers warn about it once, "
                        "as this 3DS made its own certificate: if the fingerprint on top matches the browser's, go on."
-                     : "Share again to let a browser on your network read and download your Folio data.",
+                     : "Start sharing to let a browser on your network read and download your Folio data, "
+                       "after typing the code shown on top.",
                   16, 36, 0.4f, kInkSoft, 288);
-    drawButton(g, kBtnX, kBtnY, kBtnW, kBtnH, on ? "Stop sharing" : "Share again", held_, on ? kDanger : kAccentTr);
+    drawButton(g, kBtnX, kBtnY, kBtnW, kBtnH, on ? "Stop sharing" : everStarted_ ? "Share again" : "Start sharing", held_, on ? kDanger : kAccentTr);
     g.text(on ? "Leaving this screen also stops sharing." : "", 160, 192, 0.4f, kInkSoft, Align::Center);
     drawHints(g, on ? "\uE000 Stop   \uE002 New certificate   \uE001 Back"
                     : "\uE000 Share   \uE002 New certificate   \uE001 Back");

@@ -10,9 +10,10 @@
 // (see TransferTls.hpp); its fingerprint is shown so it can be compared with
 // the one the browser shows.
 //
-// Sharing starts when the screen opens and stops when it closes, on the HOME
-// menu, on sleep and when Folio exits. A: stop / share again. X: a new key
-// and certificate. B: back.
+// Sharing is off when the screen opens: the user starts it (A or the button,
+// or the launcher's "Start sharing" quick action). It stops when the screen
+// closes, on the HOME menu, on sleep and when Folio exits. A: start / stop.
+// X: a new key and certificate. B: back.
 
 #include "apps/TransferServer.hpp"
 #include "apps/TransferTls.hpp"
@@ -30,6 +31,9 @@ public:
     void drawBottom(Gfx& g) override;
     const char* title() const override { return "Transfer"; }
 
+    // Starts sharing now (the "Start sharing" quick action).
+    void startSharing() { start(); }
+
 private:
     void start();
     void stop();
@@ -44,6 +48,7 @@ private:
     BackButton back_;
     bool held_ = false;
     bool awayStop_ = false;   // stopped by HOME or sleep
+    bool everStarted_ = false;   // shared at least once since the screen opened
     bool demo_ = false;       // debug screenshots: pretend a browser is connected
     float time_ = 0;
     std::string bench_;       // debug builds, "/tlsbench": handshake math timings

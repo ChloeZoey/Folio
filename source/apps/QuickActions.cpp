@@ -160,7 +160,7 @@ std::vector<Action> actionsFor(int appIndex)
         a.push_back({Id::NewExpense, "Add expense", true});
         a.push_back({Id::ExpensesThisMonth, "This month", false});
         break;
-    case IconId::Transfer: a.push_back({Id::StartSharing, "Share over Wi-Fi", false}); break;
+    case IconId::Transfer: a.push_back({Id::StartSharing, "Start sharing", false}); break;
     default: break;
     }
     return a;
@@ -227,7 +227,7 @@ void run(App& app, Id id)
     case Id::RecentList: openApp<ListsScene>(app)->openRecent(app); break;
     case Id::NewExpense: openApp<ExpensesScene>(app)->startNew(app); break;
     case Id::ExpensesThisMonth: openApp<ExpensesScene>(app)->showThisMonth(); break;
-    case Id::StartSharing: openApp<TransferScene>(app); break;
+    case Id::StartSharing: openApp<TransferScene>(app)->startSharing(); break;
     }
 }
 

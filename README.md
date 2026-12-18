@@ -29,7 +29,7 @@ The touch screen is for doing (keyboard, lists, drawing); the top screen shows t
 
 **Find** (launcher, or Y) searches tasks, contacts, notes, events, countdowns and habits at once (tap a result to see it on top, double tap or A to open it).
 
-**Quick actions:** hold an app on the launcher (or press X on it) for shortcuts into it: New alarm, Nightstand, start a 5-minute timer or a focus session, start/stop the stopwatch, new note or scribble, new event, task, countdown or habit, record a memo, a level mode, Appearance or Lock now, write today's journal entry, a new list or your last one, add an expense, a tip calculator or unit converter, share over Wi-Fi. Slide onto one and let go, or tap it; B or a tap elsewhere closes the menu.
+**Quick actions:** hold an app on the launcher (or press X on it) for shortcuts into it: New alarm, Nightstand, start a 5-minute timer or a focus session, start/stop the stopwatch, new note or scribble, new event, task, countdown or habit, record a memo, a level mode, Appearance or Lock now, write today's journal entry, a new list or your last one, add an expense, a tip calculator or unit converter, start sharing over Wi-Fi. Slide onto one and let go, or tap it; B or a tap elsewhere closes the menu.
 
 **Calculator modes:** tap **Modes** (inside a mode, L/R also switch). Tap a field (or highlight it with the D-Pad and press A) and type with the keypad; the first digit replaces the old value, A or **Next** moves on, ± makes a number negative, **Reset** restores the mode's defaults. Results show on the top screen; the mode and values are remembered.
 
@@ -83,7 +83,8 @@ still score the same way.
   lock. **If you forget your PIN, pattern or password, that data cannot be recovered.** A short PIN
   can be brute-forced by someone who copies the SD card, so use a long password if it matters.
   Settings, alarms, timers, exported `.vcf` files and Expenses' CSV exports (`exports/`) are never encrypted.
-- **Wi-Fi transfer** only runs while the Transfer screen is open: leaving it, the HOME Menu,
+- **Wi-Fi transfer** is off when the Transfer screen opens; you start it (or use the "Start sharing"
+  quick action), and it only runs while the screen is open: leaving it, the HOME Menu,
   sleep and closing Folio all stop it. A browser must type the 6-digit code shown on the 3DS
   (new every time sharing starts; wrong guesses are throttled: after 4, a wait of 30 s that
   doubles each time) to get a session cookie, and requests must use the console's IP address.
