@@ -410,12 +410,46 @@ void Gfx::textWrapped(const char* s, float x, float y, float scale, u32 color, f
     const Face* face = faceFor(scale);
     bool all = face != nullptr;
     if (all) forRuns(s, face, [&](const char*, size_t, bool mine) { all = all && mine; });
-    C2D_Text t;
-    if (all) C2D_TextFontParse(&t, face->font, buf_, s);
-    else C2D_TextParse(&t, buf_, s);
-    C2D_TextOptimize(&t);
-    const float fs = all ? faceScale(*face, scale) : scale;
-    C2D_DrawText(&t, C2D_WithColor | C2D_WordWrap, x + ox_, y, 0.0f, fs, fs, color, maxWidth);
+    if (all) {
+        C2D_Text t;
+        C2D_TextFontParse(&t, face->font, buf_, s);
+        C2D_TextOptimize(&t);
+        const float fs = faceScale(*face, scale);
+        C2D_DrawText(&t, C2D_WithColor | C2D_WordWrap, x + ox_, y, 0.0f, fs, fs, color, maxWidth);
+        return;
+    }
+    // Mixed fonts (e.g. a button symbol from the system font in a sentence):
+    // citro2d would set the whole paragraph in the system font, so wrap here
+    // by words and draw each line with text(), which mixes fonts per run.
+    const float lh = lineHeight(scale);
+    std::string line, word;
+    float lineW = 0;
+    const float spaceW = textWidth(" ", scale);
+    auto flushLine = [&]() {
+        text(line.c_str(), x, y, scale, color);
+        y += lh;
+        line.clear();
+        lineW = 0;
+    };
+    auto addWord = [&]() {
+        if (word.empty()) return;
+        const float ww = textWidth(word.c_str(), scale);
+        if (!line.empty() && lineW + spaceW + ww > maxWidth) flushLine();
+        if (!line.empty()) { line += ' '; lineW += spaceW; }
+        line += word;
+        lineW += ww;
+        word.clear();
+    };
+    for (const char* p = s;; p++) {
+        if (*p == ' ' || *p == '\n' || *p == '\0') {
+            addWord();
+            if (*p == '\n') flushLine();
+            if (*p == '\0') break;
+        } else {
+            word += *p;
+        }
+    }
+    if (!line.empty()) flushLine();
 }
 
 float Gfx::textWidth(const char* s, float scale)

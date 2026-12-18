@@ -4,6 +4,7 @@
 #include <cstdio>
 
 #include "apps/AppRegistry.hpp"
+#include "apps/BeamScene.hpp"
 #include "apps/CalculatorScene.hpp"
 #include "apps/CalendarScene.hpp"
 #include "apps/CodesScene.hpp"
@@ -173,6 +174,7 @@ std::vector<Action> actionsFor(int appIndex)
         a.push_back({Id::ShowCodes, "Show 2FA codes", false});
         a.push_back({Id::AddCode, "Add an account", true});
         break;
+    case IconId::Beam: a.push_back({Id::BeamReceive, "Receive", false}); break;
     default: break;
     }
     return a;
@@ -247,6 +249,10 @@ void run(App& app, Id id)
         break;
     case Id::ShowCodes: openApp<CodesScene>(app); break;
     case Id::AddCode: openApp<CodesScene>(app)->requestAdd(); break;
+    case Id::BeamReceive:
+        openApp<BeamScene>(app);
+        beamui::receiveSheet(app);
+        break;
     }
 }
 

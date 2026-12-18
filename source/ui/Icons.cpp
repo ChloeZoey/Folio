@@ -269,6 +269,27 @@ void drawIcon(Gfx& g, IconId id, float cx, float cy, float size, u32 fg, u32 bg)
         g.line(X(14), Y(19.5f), X(21.5f), Y(10.5f), 3 * u, bg);
         break;
     }
+
+    case IconId::Beam: {   // a handheld (screen cut out) with waves going out to the right
+        g.roundRect(X(3), Y(7), 11 * u, 18 * u, 2.5f * u, fg);
+        g.rect(X(5.5f), Y(9.5f), 6 * u, 6 * u, bg);
+        g.circle(X(8.5f), Y(20.5f), 1.6f * u, bg);
+        auto arc = [&](float r) {
+            const int n = 8;
+            const float a0 = -kPi * 0.27f, a1 = kPi * 0.27f;
+            for (int i = 0; i < n; i++) {
+                const float t0 = a0 + (a1 - a0) * i / n, t1 = a0 + (a1 - a0) * (i + 1) / n;
+                g.line(X(14 + r * std::cos(t0)), Y(16 + r * std::sin(t0)), X(14 + r * std::cos(t1)),
+                       Y(16 + r * std::sin(t1)), 2.8f * u, fg);
+                g.circle(X(14 + r * std::cos(t1)), Y(16 + r * std::sin(t1)), 1.4f * u, fg);
+            }
+            g.circle(X(14 + r * std::cos(a0)), Y(16 + r * std::sin(a0)), 1.4f * u, fg);
+        };
+        arc(5.5f);
+        arc(10.5f);
+        arc(15.5f);
+        break;
+    }
     }
 }
 

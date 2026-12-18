@@ -26,6 +26,7 @@ The touch screen is for doing (keyboard, lists, drawing); the top screen shows t
 | Passwords | Saved logins (title, username, password, website, notes) behind **their own password**: a searchable list sorted by title, a detail view with the password hidden until you tap Show (or Y; it hides again after 30 seconds or when you leave, and only then appears on the top screen, big, with digits blue, symbols orange and capitals underlined so look-alikes are told apart), editing on the password keyboard (nothing learned), delete with confirmation, and the **password generator**. See *Passwords and 2FA Codes* below |
 | 2FA Codes | Two-factor sign-in codes (TOTP, RFC 6238, SHA1/SHA256/SHA512, 6–8 digits, any period; counter-based HOTP too) behind **their own password**. Add an account by typing its secret key (Base32; spaces and lowercase are fine) and the website's name, or by typing its `otpauth://` link. Each row shows the code grouped ("123 456") with a countdown ring; in the last 5 seconds the next code shows too. The top screen shows the current UTC time (check it against a phone) and the clock correction, if any. Menu (Y/SELECT): Clock correction, Time zone, Help. No QR scanning yet |
 | Transfer | Wi-Fi transfer: while this screen is open, a browser on the same network can read your notes, journal, lists, contacts, calendar, to-dos and expenses, download contacts (`.vcf`), the calendar (`.ics`), a month of expenses (`.csv`) and a full backup (`.tar`; Passwords, 2FA Codes and protected Journal/Expenses only as their encrypted files), and type new notes or list items on a real keyboard. Open the address shown (e.g. `https://192.168.1.20/`) and type the 6-digit pairing code; the connection is encrypted (HTTPS). A stops or restarts sharing, X makes a new certificate |
+| Beam | Send one note, contact, event, to-do or whole list to someone nearby, or receive one: another 3DS over local wireless (the sender shows a 6-digit code to type) or infrared (backs of the consoles together), or a Palm by infrared (**experimental: needs a real Palm to test**). Every item that arrives is shown first: Accept adds it as a new item, Decline drops it. Also *Beam…* in the item menus of Notes, Contacts, Calendar (events), Lists and To-Do. See [Beam](#beam) |
 
 **Today at a glance:** the launcher's top screen shows the clock, then a short summary of your day: a running focus session or timer, the next alarm (within a day, with how long until it), today's next events (or tomorrow's first), to-dos due today or overdue, what's left of this month's budget (if you set one), daily habits still to do, a countdown within a week and a nudge when today's journal entry isn't written yet. Only things with something to say get a row, and the four most important are shown (the clock grows back when there are fewer). The selected app sits in a strip below it with the usual X Actions / A Open. It refreshes when you come back from an app and every minute, and stays hidden while Folio is locked. Settings → *Today on home screen* turns it off for the big clock and app card.
 
@@ -36,6 +37,51 @@ The touch screen is for doing (keyboard, lists, drawing); the top screen shows t
 **Calculator modes:** tap **Modes** (inside a mode, L/R also switch). Tap a field (or highlight it with the D-Pad and press A) and type with the keypad; the first digit replaces the old value, A or **Next** moves on, ± makes a number negative, **Reset** restores the mode's defaults. Results show on the top screen; the mode and values are remembered.
 
 **Rearranging apps:** choose *Rearrange apps* in that menu. The apps wobble; drag one by its icon to a new place (hold it at a side of the screen, or press L/R, for another page), or pick it up with A, move it with the D-Pad and put it down with A (B puts it back). Y or *Reset order* restores the original order; B, START or Done finish. The order is kept in `launcher.json`.
+
+## Beam
+
+Beam moves single items between devices. Open **Beam** and choose **Receive** (or the
+tile's *Receive* quick action) on the receiving side; on the sending side choose
+**Send…** and an item, or hold an item in Notes, Contacts, Calendar, Lists or To-Do
+(or press Y) and choose **Beam…**. Then pick how:
+
+- **Nearby 3DS (wireless)**: local wireless, no router needed. The sender's top screen
+  shows a 6-digit code; the receiver types it. The code is the local network's
+  passphrase (so a 3DS without it can't even join, and the link is encrypted with it)
+  and is also checked both ways in a handshake (HMAC-SHA256 of fresh nonces with a key
+  derived from the code), so only the intended receiver connects. The receiver sees the
+  sender's console name. Networks use local-WLAN communication ID `0x0F7C3A42`
+  (Folio's title unique ID `0xF7C3A` and `B`).
+- **Infrared (3DS)**: point the backs of the two consoles at each other about 10 cm
+  (4 in) apart (the infrared window is on the back edge). No code: the range is a
+  few centimetres. The receiver still has to accept.
+- **Infrared (Palm)**: **Experimental: written from the IrDA specs and Palm OS's own
+  beaming code, needs a real Palm to test.** Beams with Palm OS's Exchange Manager
+  (IrDA at 9600 baud: IrLAP, IrLMP with IAS, TinyTP, IrOBEX). To a Palm, a contact goes
+  as a vCard 2.1 (Address), an event as a vCalendar 1.0 VEVENT (Date Book), a to-do as a
+  VTODO (To Do List), a note or list as a memo (Memo Pad, cut to 4 KB). From a Palm,
+  Folio takes vCards (2.1 and 3.0), VEVENTs, VTODOs, memos and "Beam Category" bundles.
+  On the Palm, turn on *Prefs ▸ General ▸ Beam Receive* to receive; beam with *Menu ▸
+  Record ▸ Beam …* in each app. A Palm can't wait for a person, so it hears "received"
+  as soon as the item arrives; you still accept or decline on the 3DS.
+
+**Receiving is always explicit.** Nothing listens until you choose a way to receive,
+and it stops when you leave the screen, at the HOME Menu, on sleep and when Folio
+closes. Every incoming item is previewed ("Accept “Groceries” (a list, 12 items) from
+Ada?") and added as a new item; nothing you have is ever overwritten. An item may be
+at most 64 KB, a session at most 20 items, and all text is checked (valid UTF-8, no
+control characters, length limits per field, dates and numbers in range). Scribbles,
+voice memos, the Journal, Expenses and anything password-protected are never offered.
+
+The Folio-to-Folio protocol: frames `FB`, version, type, flags, session, sequence,
+length, payload, CRC-32; the payload is the item in the same JSON the stores write. The
+sender drives (Hello/HelloAck with version negotiation and the code check, Offer, Data
+chunks each acknowledged and resent until they are, Ask until the receiver's user
+answers, Bye); either side can cancel, and both time out. Over infrared each frame is
+wrapped in IrDA SIR framing (BOF/EOF, escapes, CRC-16) at 96 kbps, since the 3DS's
+`ir:u` service sends raw bytes. The protocol layers are in `source/beam/` with no 3DS
+dependencies, tested on the PC (`tests/beam_test.cpp`, `tests/palm_test.cpp`) with lossy
+loopbacks; the 3DS parts (`IrPort`, `Uds`, `Session`) run on a worker thread.
 
 ## Handwriting
 
@@ -179,6 +225,11 @@ the CSV export is only offered inside the unlocked app.
   X on the Transfer screen, which makes a new key and certificate). The backup
   download is the same set of files a backup copies (encrypted files stay encrypted); unpack
   it into `sdmc:/3ds/Folio/backups/` to restore it from Settings.
+- **Beam** only listens while you have chosen to receive, shows every item before it is
+  added, and needs the sender's 6-digit code over local wireless (it also encrypts the
+  link). The code is short, so someone recording the radio could guess it offline
+  afterwards: beam nothing secret. Infrared has no code (its range is a few centimetres).
+  Nothing private (Journal, Expenses, passwords) can be beamed.
 - **Backups** (Settings → Backup & restore) copy everything (settings, alarms, tasks, contacts,
   notes, scribbles, events, countdowns, habits, voice memos, journal, lists, expenses, learned handwriting,
   and the `.vault` files of Passwords, 2FA Codes and protected Journal/Expenses, still encrypted) to
@@ -213,7 +264,7 @@ The toolchain runs in a container: nothing to install besides podman.
     ./build.sh clean    # any make target works
     ./build.sh shell    # shell inside the toolchain container
     ./run.sh            # build + launch in Azahar (flatpak)
-    tools/test.sh       # host unit tests (calculator and its modes, dates, journal, lists, expenses, home summary, transfer, ...)
+    tools/test.sh       # host unit tests (calculator and its modes, dates, journal, lists, expenses, home summary, transfer, beam, palm, ...)
     tools/bench.sh      # stress benchmark: a heavy user's data through the stores, encryption and Find
 
 Emulator: `flatpak install flathub org.azahar_emu.Azahar`
@@ -260,6 +311,7 @@ app names (`calendar`, `to-do`...) or `editor`, `dialog`, `pin`, `pattern`, `pas
 `passwords`, `codes` (2FA Codes), `generator` (`/phrase` for passphrases). For Passwords and 2FA Codes, `/demo` opens them
 without a password with FAKE sample entries that are never saved; `/warning`, `/setup` and `/unlock` show those screens
 instead, `/detail` opens a login and `/reveal` shows its password.
+`beam` (with `/sheet`, `/udssend`, `/code`, `/wait`, `/accept`, `/ir` or `/palm`: Beam screens with a pretend peer).
 Flags: `/demo` (sample data, kept in memory), `/stress` (a heavy user's data: thousands of notes, entries, expenses and events, kept in memory with every write to the card switched off), `/dark`, `/week`, `/agenda`, `/ink`
 (pre-written words on the handwriting pad; also writes the recognition time to
 `hw-timing.txt`), `/hold` (keep the ink unread), `/typing` and `/typo` (editor with a half-typed word),
@@ -350,6 +402,10 @@ Done saves the text and what was learned from it; if that takes a moment, a smal
                     Passwords/Codes/Generator scenes, VaultUi (warning, password screens, the gate shared
                     by the four protected apps), VaultStore, host-tested VaultMath (TOTP/HOTP, Base32,
                     otpauth, generator) and VaultFile (the inner encrypted format)
+    source/beam/    Beam: pure, host-tested protocol layers (Frame: Folio frames and IrDA SIR
+                    framing; FolioLink; Item: the item JSON and sanitizing; Irlap, Irlmp, Ias,
+                    Tinytp, Obex, PalmBeam, PalmFormats for the Palm) and the 3DS parts (IrPort
+                    over ir:u, Uds, Session: the worker thread)
     tests/          host-side unit tests
     meta/           .cia banner and settings
     romfs/          English word list for handwriting; the EFF large wordlist (passphrases) and its licence

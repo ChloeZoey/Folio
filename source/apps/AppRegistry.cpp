@@ -2,6 +2,7 @@
 
 #include <strings.h>
 
+#include "apps/BeamScene.hpp"
 #include "apps/CalculatorScene.hpp"
 #include "apps/DataStores.hpp"
 #include "apps/ExpenseStore.hpp"
@@ -92,6 +93,9 @@ const AppInfo kApps[] = {
     {"2FA Codes", "Two-factor sign-in codes from the 3DS clock, behind their own password.",
      IconId::Shield, hex(0xD9C24E), hex(0x8C7710), 7,
      {"Time-based and counter codes", "Secret key or otpauth link", "UTC clock and correction", "Its own password"}},
+    {"Beam", "Send a note, contact, event, to-do or list to a nearby 3DS or a Palm, or receive one.",
+     IconId::Beam, hex(0xFF9478), hex(0xE2553A), 7,
+     {"Nearby 3DS, with a code", "Infrared, 3DS to 3DS", "Palm beaming (experimental)", "See it before it's added"}},
 };
 
 } // namespace
@@ -157,6 +161,7 @@ std::unique_ptr<Scene> create(int index)
     case IconId::Transfer: return std::make_unique<TransferScene>();
     case IconId::Key: return std::make_unique<PasswordsScene>();
     case IconId::Shield: return std::make_unique<CodesScene>();
+    case IconId::Beam: return std::make_unique<BeamScene>();
     default:
         return std::make_unique<PlaceholderScene>(info);
     }
