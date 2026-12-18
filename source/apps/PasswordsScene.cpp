@@ -26,7 +26,8 @@ namespace {
 const u32 kAccentPw = hex(0x4A5F7A);
 constexpr float kFindX = 40, kFindY = 6, kFindW = 186, kFindH = 26;
 constexpr float kNewX = 232, kNewW = 82;
-constexpr float kListX = 6, kListY = 38, kListW = 308, kListH = 178;
+constexpr float kListX = 6, kListY = 38, kListW = 308, kListH = 164;
+constexpr float kShowX = 6, kShowY = 206, kShowW = 110, kShowH = 28;   // Show / Hide the selected password
 constexpr float kRevealSeconds = 30;
 
 AppVault& pwVault() { return AppVault::get(AppVault::Passwords); }
@@ -72,7 +73,8 @@ std::vector<WarnSection> helpText()
     return {
         {"Passwords", "Saved logins: a title, username, password, website and notes. Tap one to see it; double tap "
                       "or A opens it. X or + New adds one. Find (or SELECT) filters by typing."},
-        {"Seeing a password", "It shows as dots until you tap Show (or Y). It hides again after 30 seconds or when "
+        {"Seeing a password", "It shows as dots until you tap Show: in the list (or R) for the selected login, or "
+                              "inside a login (or Y). It hides again after 30 seconds or when "
                               "you leave. The top screen never shows it unless you reveal it. Digits are blue, "
                               "symbols orange and capitals underlined, so look-alikes are easy to tell apart."},
         {"The generator", "Random passwords or passphrases of words, from the console's secure random numbers. Open "
@@ -118,6 +120,16 @@ PasswordsScene::PasswordsScene()
     list_.setBounds(kListX, kListY, kListW, kListH);
     list_.setRowHeight(38);
     list_.setSelectFirst(true);
+}
+
+PasswordsScene::~PasswordsScene() { hide(); }
+
+void PasswordsScene::hide()
+{
+    if (!revealId_) return;
+    revealId_ = 0;
+    revealLeft_ = 0;
+    secmem::requestScrub();   // the shown password may still be in the frame's glyph buffers
 }
 
 void PasswordsScene::refresh()
@@ -212,8 +224,14 @@ void PasswordsScene::update(App& app, const Input& in, float dt)
         filter_.wipe();
         refresh();
     }
-    if (!ready) return;
+    if (!ready) { hide(); return; }
+    if (revealId_ && (revealId_ != selectedId() || (revealLeft_ -= dt) <= 0)) hide();
     if (pendingNew_) { pendingNew_ = false; newLogin(app); return; }
+    static bool shownList = false;   // screenshots: a password shown in the list (debug builds only)
+    if (!shownList && debugFlag("/show") && !rows_.empty()) {
+        shownList = true;
+        if (const Login* l = logins::find(selectedId())) { revealId_ = l->id; revealLeft_ = kRevealSeconds; }
+    }
     static bool shownDetail = false;   // screenshots: a login opened (debug builds only)
     if (!shownDetail && debugFlag("/detail") && !rows_.empty()) {
         shownDetail = true;
@@ -230,7 +248,17 @@ void PasswordsScene::update(App& app, const Input& in, float dt)
         app.push(std::make_unique<LoginScene>(rows_[picked], false));
         return;
     }
-    held_ = in.holdingIn(kFindX, kFindY, kFindW, kFindH) ? 0 : in.holdingIn(kNewX, kFindY, kNewW, kFindH) ? 1 : -1;
+    held_ = in.holdingIn(kFindX, kFindY, kFindW, kFindH) ? 0 : in.holdingIn(kNewX, kFindY, kNewW, kFindH) ? 1
+          : in.holdingIn(kShowX, kShowY, kShowW, kShowH) ? 2 : -1;
+    // Show: the selected login's password on the top screen, without opening it.
+    if (in.pressed(KEY_R) || in.tappedIn(kShowX, kShowY, kShowW, kShowH)) {
+        const Login* l = logins::find(selectedId());
+        if (revealId_) hide();
+        else if (l && !l->password.empty()) { revealId_ = l->id; revealLeft_ = kRevealSeconds; }
+        else { sound::play(Sfx::Error); return; }
+        sound::play(Sfx::Toggle);
+        return;
+    }
     if (in.tappedIn(kFindX, kFindY, kFindW, kFindH) || in.pressed(KEY_SELECT)) {
         sound::play(Sfx::Open);
         app.push(privateEditor("Find a login", filter_, false, 40, false, [this](App&, bool saved, const std::string& t) {
@@ -273,13 +301,32 @@ void PasswordsScene::drawTop(Gfx& g)
             y += 24;
         };
         if (!l->username.empty()) row("username", l->username);
-        row("password", l->password.empty() ? std::string("(none)") : std::string("••••••••••"));
+        const bool shown = revealId_ == l->id && !l->password.empty();
+        if (shown) {   // look-alikes told apart, as in the login itself
+            g.text("password", 104, y + 2, 0.42f, kInkSoft, Align::Right);
+            const float sc = l->password.size() > 40 ? 0.42f : l->password.size() > 20 ? 0.5f : 0.6f;
+            g.setDepth(depth::kHero);
+            y = drawSecretText(g, l->password, 114, y - 2, 262, sc, false) + 6;   // returns its bottom
+            g.setDepth(depth::kContent);
+        } else {
+            row("password", l->password.empty() ? std::string("(none)") : std::string("••••••••••"));
+        }
         if (!l->notes.empty()) {
             SecureString n = l->notes;
             std::replace(n.begin(), n.end(), '\n', ' ');
             row("notes", n);
         }
-        g.text("Open it (A) to see or edit the password", 200, 180, 0.42f, kInkSoft, Align::Center);
+        if (shown) {
+            char buf[96];
+            snprintf(buf, sizeof buf, "Hides in %d s. Blue: digits, orange: symbols, underlined: capitals.",
+                     (int)(revealLeft_ + 0.99f));
+            g.text(buf, 200, 186, 0.38f, kInkSoft, Align::Center);
+        } else if (!l->password.empty()) {
+            g.text("Show (\uE005) reveals the password for 30 s; A opens it to edit", 200, 180, 0.42f, kInkSoft,
+                   Align::Center);
+        } else {
+            g.text("Open it (A) to edit", 200, 180, 0.42f, kInkSoft, Align::Center);
+        }
     }
     g.text("For low-stakes accounts. Keep another copy of anything important.", 200, 210, 0.4f, kInkSoft,
            Align::Center);
@@ -312,7 +359,12 @@ void PasswordsScene::drawBottom(Gfx& g)
             if (!sub.empty()) g.textFit(sub.c_str(), x + 38, y + 20, w - 56, 0.4f, kInkSoft);
         });
     }
-    g.text(" Menu: generator, help, password", 160, 222, 0.38f, kInkSoft, Align::Center);
+    if (!rows_.empty()) {
+        const Login* sel = logins::find(selectedId());
+        const bool can = sel && !sel->password.empty();
+        drawChip(g, kShowX, kShowY, kShowW, kShowH, revealId_ ? " Hide" : " Show", can, held_ == 2, kAccentPw);
+    }
+    g.text(" Menu: generator, help", 216, 214, 0.38f, kInkSoft, Align::Center);
 }
 
 // ================================================================ LoginScene

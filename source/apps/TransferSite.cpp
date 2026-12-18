@@ -14,6 +14,8 @@
 #include "apps/ExpenseStore.hpp"
 #include "apps/JournalStore.hpp"
 #include "apps/ListStore.hpp"
+#include "apps/ScribbleScene.hpp"
+#include "core/PrivateStore.hpp"
 #include "core/Backup.hpp"
 #include "core/Clock.hpp"
 #include "core/Crypto.hpp"
@@ -59,7 +61,9 @@ const char* kStyle =
     "input[type=text],textarea{width:100%;box-sizing:border-box;padding:6px;border:1px solid var(--line);"
     "border-radius:8px;background:var(--bg)}"
     "button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:6px 18px;cursor:pointer}"
-    "ul{padding-left:22px;margin:6px 0}a{color:var(--accent)}";
+    "ul{padding-left:22px;margin:6px 0}a{color:var(--accent)}"
+    ".ink{display:block;width:100%;max-width:640px;height:auto;margin-top:8px;border-radius:8px;"
+    "border:1px solid rgba(128,128,128,.3)}";
 
 std::string page(const std::string& title, const std::string& body, bool nav = true)
 {
@@ -184,7 +188,7 @@ std::string homePage()
     const int today = date::today();
     const date::Ymd t = date::unpack(today);
     int textNotes = 0;
-    for (const Note& n : notes::all()) textNotes += !n.scribble;
+    textNotes = (int)notes::all().size();
     std::string o = "<h1>Your Folio</h1><div class=\"card\"><h2>Read</h2><ul>";
     o += "<li><a href=\"/notes\">Notes</a> <span class=\"meta\">" + num(textNotes) + "</span></li>";
     o += "<li><a href=\"/journal\">Journal</a> <span class=\"meta\">" +
@@ -208,6 +212,47 @@ std::string homePage()
     return o;
 }
 
+// A scribble as an inline SVG (the page's CSP allows no images, but inline
+// SVG is part of the page). "" if the ink can't be read.
+std::string scribbleSvg(int noteId)
+{
+    std::string data;
+    if (secure::read(datastores::scribbleFile(noteId), data) != secure::Read::Ok) return "";
+    std::vector<ScribbleScene::Stroke> strokes;
+    int bg = 0;
+    const bool ok = ScribbleScene::decode(data, strokes, &bg);
+    secmem::wipe(data);
+    if (!ok) return "";
+    auto css = [](uint32_t c) {   // citro2d's ABGR to #rrggbb
+        char b[8];
+        snprintf(b, sizeof b, "#%02x%02x%02x", (unsigned)(c & 0xFF), (unsigned)(c >> 8 & 0xFF), (unsigned)(c >> 16 & 0xFF));
+        return std::string(b);
+    };
+    std::string o = "<svg class=\"ink\" viewBox=\"0 0 320 200\" role=\"img\" aria-label=\"Scribble\">"
+                    "<rect width=\"320\" height=\"200\" fill=\"" + css(ScribbleScene::bgColor(bg)) + "\"/>";
+    char num[96];
+    for (const auto& st : strokes) {
+        if (st.pts.empty()) continue;
+        const std::string col = css(ScribbleScene::inkOn(st.color, bg));
+        if (st.pts.size() == 1) {   // a dot: square when thin, as on the 3DS
+            const float w = st.width, x = st.pts[0].x - w * 0.5f, y = st.pts[0].y - w * 0.5f;
+            if (st.width > 2) snprintf(num, sizeof num, "<circle cx=\"%d\" cy=\"%d\" r=\"%.1f\"", st.pts[0].x, st.pts[0].y, w * 0.5f);
+            else snprintf(num, sizeof num, "<rect x=\"%.1f\" y=\"%.1f\" width=\"%d\" height=\"%d\"", x, y, st.width, st.width);
+            o += num;
+            o += " fill=\"" + col + "\"/>";
+            continue;
+        }
+        o += "<polyline fill=\"none\" stroke=\"" + col + "\" stroke-width=\"" + std::to_string(st.width) +
+             "\" stroke-linecap=\"" + (st.width > 2 ? "round" : "square") + "\" stroke-linejoin=\"round\" points=\"";
+        for (const auto& p : st.pts) {
+            snprintf(num, sizeof num, "%d,%d ", p.x, p.y);
+            o += num;
+        }
+        o += "\"/>";
+    }
+    return o + "</svg>";
+}
+
 std::string notesPage(const std::string& flash)
 {
     std::string o = "<h1>Notes</h1>" + flash + "<p><a href=\"/notes/new\">New note</a></p>";
@@ -219,7 +264,10 @@ std::string notesPage(const std::string& flash)
                                                                   : n.title()) + "</h2>";
         o += "<div class=\"meta\">" + htmlEscape(cat) + (n.pinned ? " &middot; pinned" : "") + " &middot; " +
              htmlEscape(whenMs(n.modified)) + "</div>";
-        if (n.scribble) o += "<p class=\"meta\">A scribble (drawing): open it on the 3DS.</p>";
+        if (n.scribble) {
+            const std::string svg = scribbleSvg(n.id);
+            o += svg.empty() ? "<p class=\"meta\">A scribble that couldn't be read.</p>" : svg;
+        }
         else {
             const size_t nl = n.body.find('\n');   // the text under the title, line breaks kept
             if (nl != std::string::npos && nl + 1 < n.body.size()) o += "<p>" + htmlLines(n.body.substr(nl + 1)) + "</p>";

@@ -422,7 +422,7 @@ void debugAutoOpen(App& app)
         app.push(std::make_unique<FindScene>());
         return;
     }
-    if (strcmp(base, "notes") == 0 && debugFlag("/scribble")) {   // a pinned scribble, for the top-screen preview
+    if ((strcmp(base, "notes") == 0 || strcmp(base, "transfer") == 0) && debugFlag("/scribble")) {   // a pinned scribble (notes preview, web page)
         ScribbleScene seed(-1, true);
         seed.debugSeed();
         Note n;

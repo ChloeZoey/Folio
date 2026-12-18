@@ -17,6 +17,7 @@
 class PasswordsScene : public Scene {
 public:
     PasswordsScene();
+    ~PasswordsScene() override;
     void update(App& app, const Input& in, float dt) override;
     void drawTop(Gfx& g) override;
     void drawBottom(Gfx& g) override;
@@ -39,6 +40,9 @@ private:
     int held_ = -1;
     bool pendingNew_ = false;
     bool wasReady_ = false;
+    int revealId_ = 0;        // the login whose password the top screen shows (0: none)
+    float revealLeft_ = 0;
+    void hide();
     BackButton back_;
 };
 
