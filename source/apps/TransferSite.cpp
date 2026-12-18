@@ -10,6 +10,10 @@
 #include <sys/stat.h>
 
 #include "apps/DataStores.hpp"
+#include "apps/FindSearch.hpp"
+#include "apps/MemoFormat.hpp"
+#include "apps/MemoStore.hpp"
+#include "apps/TransferImage.hpp"
 #include "core/SecureMem.hpp"
 #include "apps/ExpenseStore.hpp"
 #include "apps/JournalStore.hpp"
@@ -37,6 +41,8 @@ constexpr size_t kItemMax = 80;        // as the Lists editor
 constexpr int kMaxItemsAtOnce = 200;
 constexpr int kJournalPage = 30;
 constexpr int kAgendaDays = 60;
+constexpr size_t kQueryMax = 100;
+constexpr size_t kMaxHitsPerKind = 50;
 
 // --------------------------------------------------------------- page frame
 const char* kStyle =
@@ -63,7 +69,11 @@ const char* kStyle =
     "button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:6px 18px;cursor:pointer}"
     "ul{padding-left:22px;margin:6px 0}a{color:var(--accent)}"
     ".ink{display:block;width:100%;max-width:640px;height:auto;margin-top:8px;border-radius:8px;"
-    "border:1px solid rgba(128,128,128,.3)}";
+    "border:1px solid rgba(128,128,128,.3)}"
+    "header input[type=search]{font:inherit;border:0;border-radius:8px;padding:1px 8px;width:9em;"
+    "background:#fffc;color:#24303c}"
+    "mark{background:#f5d46a;color:#24303c;border-radius:3px}"
+    ".dup{color:var(--soft)}input[type=file]{max-width:100%}";
 
 std::string page(const std::string& title, const std::string& body, bool nav = true)
 {
@@ -74,7 +84,9 @@ std::string page(const std::string& title, const std::string& body, bool nav = t
     if (nav) {
         o += "<a href=\"/notes\">Notes</a><a href=\"/journal\">Journal</a><a href=\"/lists\">Lists</a>"
              "<a href=\"/contacts\">Contacts</a><a href=\"/calendar\">Calendar</a><a href=\"/todos\">To-Do</a>"
-             "<a href=\"/expenses\">Expenses</a>"
+             "<a href=\"/expenses\">Expenses</a><a href=\"/memos\">Memos</a>"
+             "<form method=\"get\" action=\"/search\" role=\"search\"><input type=\"search\" name=\"q\" "
+             "placeholder=\"Search\" aria-label=\"Search Folio\" maxlength=\"100\"></form> "
              "<form method=\"post\" action=\"/logout\"><button>Sign out</button></form>";
     }
     o += "</header><main>" + body + "</main></body></html>";
@@ -198,12 +210,21 @@ std::string homePage()
     o += "<li><a href=\"/calendar\">Calendar</a> <span class=\"meta\">" + num(events::all().size()) + " events</span></li>";
     o += "<li><a href=\"/todos\">To-Do</a> <span class=\"meta\">" + num(todos::all().size()) + " tasks</span></li>";
     o += "<li><a href=\"/expenses\">Expenses</a> <span class=\"meta\">" +
-         std::string(expenses::isProtected() ? "protected" : "this month") + "</span></li></ul></div>";
+         std::string(expenses::isProtected() ? "protected" : "this month") + "</span></li>";
+    o += "<li><a href=\"/memos\">Voice memos</a> <span class=\"meta\">" +
+         (memos::blocked() ? std::string("locked") : num(memos::all().size())) + "</span></li></ul>";
+    o += "<form method=\"get\" action=\"/search\"><p><input type=\"text\" name=\"q\" maxlength=\"100\" "
+         "placeholder=\"Search notes, contacts, calendar, to-dos and lists\" aria-label=\"Search\"></p></form></div>";
     o += "<div class=\"card\"><h2>Write</h2><ul><li><a href=\"/notes/new\">New note</a></li>"
-         "<li><a href=\"/lists\">Add items to a list</a></li></ul></div>";
+         "<li><a href=\"/lists\">Add items to a list</a></li>"
+         "<li><a href=\"/import\">Import contacts or a calendar</a> <span class=\"meta\">from a .vcf or .ics "
+         "file</span></li></ul></div>";
     o += "<div class=\"card\"><h2>Download</h2><ul>"
          "<li><a href=\"/contacts.vcf\">Contacts</a> <span class=\"meta\">vCard (.vcf)</span></li>"
          "<li><a href=\"/calendar.ics\">Calendar</a> <span class=\"meta\">iCalendar (.ics)</span></li>"
+         "<li><a href=\"/memos\">Voice memos</a> <span class=\"meta\">WAV, one at a time</span></li>"
+         "<li><a href=\"/notes\">Scribbles</a> <span class=\"meta\">SVG or PNG, under each one on the Notes "
+         "page</span></li>"
          "<li><a href=\"/expenses.csv?m=" + monthKey(t.y, t.m) + "\">Expenses this month</a> "
          "<span class=\"meta\">CSV (other months: on the Expenses page)</span></li>"
          "<li><a href=\"/backup.tar\">Full backup</a> <span class=\"meta\">.tar of everything Folio keeps. "
@@ -212,24 +233,39 @@ std::string homePage()
     return o;
 }
 
-// A scribble as an inline SVG (the page's CSP allows no images, but inline
-// SVG is part of the page). "" if the ink can't be read.
-std::string scribbleSvg(int noteId)
+// A scribble's strokes and page, false if the ink can't be read.
+bool loadScribble(int noteId, std::vector<ScribbleScene::Stroke>& strokes, int& bg)
 {
     std::string data;
-    if (secure::read(datastores::scribbleFile(noteId), data) != secure::Read::Ok) return "";
-    std::vector<ScribbleScene::Stroke> strokes;
-    int bg = 0;
+    if (secure::read(datastores::scribbleFile(noteId), data) != secure::Read::Ok) return false;
+    bg = 0;
     const bool ok = ScribbleScene::decode(data, strokes, &bg);
     secmem::wipe(data);
-    if (!ok) return "";
-    auto css = [](uint32_t c) {   // citro2d's ABGR to #rrggbb
+    return ok;
+}
+
+uint32_t rgbOf(uint32_t c)   // citro2d's ABGR to 0xRRGGBB
+{
+    return (c & 0xFF) << 16 | (c >> 8 & 0xFF) << 8 | (c >> 16 & 0xFF);
+}
+
+// A scribble as SVG: inline in the page (the page's CSP allows no images,
+// but inline SVG is part of the page), or `standalone` as a file of its own.
+// "" if the ink can't be read.
+std::string scribbleSvg(int noteId, bool standalone = false)
+{
+    std::vector<ScribbleScene::Stroke> strokes;
+    int bg = 0;
+    if (!loadScribble(noteId, strokes, bg)) return "";
+    auto css = [](uint32_t c) {
         char b[8];
-        snprintf(b, sizeof b, "#%02x%02x%02x", (unsigned)(c & 0xFF), (unsigned)(c >> 8 & 0xFF), (unsigned)(c >> 16 & 0xFF));
+        snprintf(b, sizeof b, "#%06x", (unsigned)rgbOf(c));
         return std::string(b);
     };
-    std::string o = "<svg class=\"ink\" viewBox=\"0 0 320 200\" role=\"img\" aria-label=\"Scribble\">"
-                    "<rect width=\"320\" height=\"200\" fill=\"" + css(ScribbleScene::bgColor(bg)) + "\"/>";
+    std::string o = standalone ? "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" "
+                                 "width=\"640\" height=\"400\" viewBox=\"0 0 320 200\">"
+                               : "<svg class=\"ink\" viewBox=\"0 0 320 200\" role=\"img\" aria-label=\"Scribble\">";
+    o += "<rect width=\"320\" height=\"200\" fill=\"" + css(ScribbleScene::bgColor(bg)) + "\"/>";
     char num[96];
     for (const auto& st : strokes) {
         if (st.pts.empty()) continue;
@@ -250,8 +286,29 @@ std::string scribbleSvg(int noteId)
         }
         o += "\"/>";
     }
-    return o + "</svg>";
+    return o + "</svg>" + (standalone ? "\n" : "");
 }
+
+// The same as a PNG, twice the 3DS's size. "" if the ink can't be read.
+std::string scribblePng(int noteId)
+{
+    std::vector<ScribbleScene::Stroke> strokes;
+    int bg = 0;
+    if (!loadScribble(noteId, strokes, bg)) return "";
+    std::vector<inkimg::Stroke> ink;
+    ink.reserve(strokes.size());
+    for (const auto& st : strokes) {
+        inkimg::Stroke s;
+        s.rgb = rgbOf(ScribbleScene::inkOn(st.color, bg));
+        s.width = st.width;
+        s.pts.reserve(st.pts.size());
+        for (const auto& p : st.pts) s.pts.push_back({p.x, p.y});
+        ink.push_back(std::move(s));
+    }
+    return inkimg::scribblePng(320, 200, 2, rgbOf(ScribbleScene::bgColor(bg)), ink);
+}
+
+std::string scribbleTitle(const Note& n) { return n.body.empty() ? std::string("Scribble") : n.title(); }
 
 std::string notesPage(const std::string& flash)
 {
@@ -260,13 +317,15 @@ std::string notesPage(const std::string& flash)
     int shown = 0;
     for (const Note& n : notes::all()) {
         const std::string cat = n.category >= 0 && n.category < (int)cats.size() ? cats[n.category] : "";
-        o += "<div class=\"card\"><h2>" + htmlEscape(n.scribble ? (n.body.empty() ? std::string("Scribble") : n.body)
-                                                                  : n.title()) + "</h2>";
+        o += "<div class=\"card\" id=\"note-" + num(n.id) + "\"><h2>" + htmlEscape(n.scribble ? scribbleTitle(n) : n.title()) +
+             "</h2>";
         o += "<div class=\"meta\">" + htmlEscape(cat) + (n.pinned ? " &middot; pinned" : "") + " &middot; " +
              htmlEscape(whenMs(n.modified)) + "</div>";
         if (n.scribble) {
             const std::string svg = scribbleSvg(n.id);
-            o += svg.empty() ? "<p class=\"meta\">A scribble that couldn't be read.</p>" : svg;
+            o += svg.empty() ? "<p class=\"meta\">A scribble that couldn't be read.</p>"
+                             : svg + "<p class=\"meta\">Download: <a href=\"/scribble.png?id=" + num(n.id) + "\">PNG</a> "
+                               "&middot; <a href=\"/scribble.svg?id=" + num(n.id) + "\">SVG</a></p>";
         }
         else {
             const size_t nl = n.body.find('\n');   // the text under the title, line breaks kept
@@ -336,10 +395,11 @@ std::string listsPage(const std::string& flash)
 
 std::string contactsPage()
 {
-    std::string o = "<h1>Contacts</h1><p><a href=\"/contacts.vcf\">Download all as .vcf</a></p>";
+    std::string o = "<h1>Contacts</h1><p><a href=\"/contacts.vcf\">Download all as .vcf</a> &middot; "
+                    "<a href=\"/import\">Import a .vcf file</a></p>";
     if (contacts::all().empty()) o += "<p class=\"meta\">No contacts yet.</p>";
     for (const Contact& c : contacts::all()) {
-        o += "<div class=\"card\"><h2>" + htmlEscape(c.displayName()) + "</h2>";
+        o += "<div class=\"card\" id=\"contact-" + num(c.id) + "\"><h2>" + htmlEscape(c.displayName()) + "</h2>";
         if (!c.company.empty() && c.displayName() != c.company) o += "<div class=\"meta\">" + htmlEscape(c.company) + "</div>";
         o += "<table>";
         auto row = [&](const char* label, const std::string& v) {
@@ -363,7 +423,8 @@ std::string contactsPage()
 std::string calendarPage()
 {
     const int today = date::today();
-    std::string o = "<h1>Calendar</h1><p><a href=\"/calendar.ics\">Download as .ics</a></p>";
+    std::string o = "<h1>Calendar</h1><p><a href=\"/calendar.ics\">Download as .ics</a> &middot; "
+                    "<a href=\"/import\">Import an .ics file</a></p>";
     o += "<div class=\"card\"><h2>Next " + num(kAgendaDays) + " days</h2>";
     bool any = false;
     for (int k = 0; k < kAgendaDays; k++) {
@@ -393,7 +454,7 @@ std::string calendarPage()
     for (const Event& e : events::all()) all.push_back(&e);
     std::stable_sort(all.begin(), all.end(), [](const Event* a, const Event* b) { return a->date < b->date; });
     for (const Event* e : all) {
-        o += "<tr><td>" + htmlEscape(dateText(e->date)) + "</td><td>" + htmlEscape(e->title) + "</td><td>" +
+        o += "<tr id=\"event-" + num(e->id) + "\"><td>" + htmlEscape(dateText(e->date)) + "</td><td>" + htmlEscape(e->title) + "</td><td>" +
              (e->repeat ? events::repeatName(e->repeat) : "") + "</td></tr>";
     }
     return o + "</table></div>";
@@ -413,7 +474,7 @@ std::string todosPage()
         o += "<table>";
         for (int i : idx) {
             const Task& t = todos::all()[i];
-            o += "<tr><td class=\"n\">P" + num(t.priority) + "</td><td" + (t.done ? " class=\"done\"" : "") + ">" +
+            o += "<tr id=\"task-" + num(t.id) + "\"><td class=\"n\">P" + num(t.priority) + "</td><td" + (t.done ? " class=\"done\"" : "") + ">" +
                  htmlEscape(t.title) + (t.notes.empty() ? "" : "<div class=\"meta\">" + htmlLines(t.notes) + "</div>") +
                  "</td><td class=\"n\">" + htmlEscape(t.done ? (t.doneOn ? "Done " + date::formatShort(t.doneOn) : "Done")
                                                              : (t.due ? date::relative(t.due) : "")) + "</td></tr>";
@@ -463,6 +524,261 @@ std::string expensesPage(int y, int m)
              htmlEscape(e.note) + "</td><td class=\"n\">" + htmlEscape(money::format(e.cents, cur, e.income)) + "</td></tr>";
     }
     return o + "</table></div>";
+}
+
+// ------------------------------------------------------------ voice memos
+std::string durationText(long long ms)
+{
+    const long long s = ms / 1000;
+    char b[24];
+    snprintf(b, sizeof b, "%lld:%02lld", s / 60, s % 60);
+    return b;
+}
+
+std::string memosPage()
+{
+    std::string o = "<h1>Voice memos</h1>";
+    if (memos::blocked()) return o + "<div class=\"card\"><p class=\"err\">The memos couldn't be read on the 3DS.</p></div>";
+    if (memos::all().empty()) return o + "<p class=\"meta\">No memos yet.</p>";
+    o += "<p class=\"meta\">Each one downloads as a WAV file (mono, 10.9 kHz), which plays on any computer or phone.</p>"
+         "<div class=\"card\"><table><tr><th>Memo</th><th>Recorded</th><th class=\"n\">Length</th><th></th></tr>";
+    for (const Memo& m : memos::all()) {
+        o += "<tr><td>" + htmlEscape(m.name.empty() ? memos::defaultName(m.created) : m.name) + "</td><td>" +
+             htmlEscape(whenMs(m.created)) + "</td><td class=\"n\">" + durationText(m.durationMs()) +
+             "</td><td class=\"n\"><a href=\"/memo.wav?id=" + num(m.id) + "\">Download</a></td></tr>";
+    }
+    return o + "</table></div>";
+}
+
+// A memo as a WAV file, a block at a time: the 44-byte header, then the
+// samples as they're read (and decrypted) from the card. The length is
+// promised up front, so a file that turns out shorter is padded with
+// silence (and one that's longer is cut); damage ends the download early.
+class MemoWavBody : public transfer::Body {
+public:
+    MemoWavBody(std::unique_ptr<memos::AudioStream> in, uint32_t samples)
+        : in_(std::move(in)), buf_(memofmt::wavHeader(samples)), left_((uint64_t)samples * 2) {}
+
+    long read(char* out, size_t max) override
+    {
+        if (pos_ >= buf_.size()) {
+            if (left_ == 0) return 0;
+            buf_.clear();
+            pos_ = 0;
+            if (!ended_ && !in_->next(buf_)) {
+                ended_ = true;
+                if (in_->failed()) return -1;
+            }
+            if (ended_) buf_.assign((size_t)std::min<uint64_t>(left_, 32768), '\0');   // silence to the promised length
+            if (buf_.size() > left_) buf_.resize((size_t)left_);
+            left_ -= buf_.size();
+        }
+        const size_t n = std::min(max, buf_.size() - pos_);
+        memcpy(out, buf_.data() + pos_, n);
+        pos_ += n;
+        return (long)n;
+    }
+
+private:
+    std::unique_ptr<memos::AudioStream> in_;
+    std::string buf_;   // the header, then each block of samples
+    size_t pos_ = 0;
+    uint64_t left_;     // sample bytes still to send
+    bool ended_ = false;
+};
+
+// ------------------------------------------------------------------ import
+constexpr const char* kImportForm =
+    "<div class=\"card\"><form method=\"post\" action=\"/import\" enctype=\"multipart/form-data\" accept-charset=\"utf-8\">"
+    "<p><label>A contacts file (<code>.vcf</code>) or a calendar file (<code>.ics</code>, <code>.vcs</code>)<br>"
+    "<input type=\"file\" name=\"file\" accept=\".vcf,.vcard,.ics,.vcs,.ical,text/vcard,text/calendar\"></label></p>"
+    "<p><label>Or paste its text here<br><textarea name=\"text\" rows=\"8\" placeholder=\"BEGIN:VCARD ...\">"
+    "</textarea></label></p><p><button>Read the file</button></p></form>"
+    "<p class=\"meta\">Up to 4 MB. Nothing is added yet: you'll see what's in the file first and pick what to add. "
+    "Contact photos are left out (Folio doesn't keep them), so a phone's whole address book usually fits; if it "
+    "doesn't, export it without photos. Calendar to-dos go to To-Do.</p></div>";
+
+std::string importPage(const std::string& message)
+{
+    return "<h1>Import contacts or a calendar</h1>" + message + kImportForm;
+}
+
+std::string entryDetail(const importer::Entry& e)
+{
+    switch (e.kind) {
+    case importer::Kind::Contact: {
+        const Contact& c = e.contact;
+        std::string d = !c.mobile.empty() ? c.mobile : !c.home.empty() ? c.home : c.work;
+        if (!c.email.empty()) d += (d.empty() ? "" : ", ") + c.email;
+        if (d.empty()) d = c.company;
+        return d;
+    }
+    case importer::Kind::Event: {
+        const Event& v = e.event;
+        std::string d = dateText(v.date) + (v.allDay ? ", all day" : ", " + timeText(v.start) + "\xE2\x80\x93" + timeText(v.end));
+        if (v.repeat) d += std::string(", repeats ") + events::repeatName(v.repeat);
+        return d;
+    }
+    case importer::Kind::Task: {
+        const Task& t = e.task;
+        return (t.due ? "Due " + dateText(t.due) : std::string("No due date")) + (t.done ? ", done" : "");
+    }
+    }
+    return "";
+}
+
+std::string countText(int n, const char* one, const char* many) { return num(n) + " " + (n == 1 ? one : many); }
+
+std::string previewPage(const std::vector<importer::Entry>& entries, const std::string& id, const importer::Result& r,
+                        const std::string& fileName)
+{
+    int kinds[3] = {0, 0, 0}, fresh = 0;
+    for (const importer::Entry& e : entries) {
+        kinds[(int)e.kind]++;
+        fresh += e.dup == importer::Dup::None;
+    }
+    std::string what;
+    auto add = [&](int n, const char* one, const char* many) {
+        if (n) what += (what.empty() ? "" : ", ") + countText(n, one, many);
+    };
+    add(kinds[0], "contact", "contacts");
+    add(kinds[1], "event", "events");
+    add(kinds[2], "to-do", "to-dos");
+    std::string o = "<h1>Import: check what's in it</h1><div class=\"card\"><p>" +
+                    (fileName.empty() ? std::string("The text") : "<b>" + htmlEscape(fileName) + "</b>") + " has " +
+                    what + ". " + countText(fresh, "is new", "are new") +
+                    (fresh < (int)entries.size() ? "; the others look like ones Folio already has (they're unticked)." : ".") +
+                    "</p>";
+    if (r.truncated) o += "<p class=\"err\">Only the first " + num(importer::kMaxEntries) + " are shown and can be added.</p>";
+    if (r.skipped) o += "<p class=\"meta\">" + countText(r.skipped, "part", "parts") + " couldn't be read and " +
+                        (r.skipped == 1 ? "is" : "are") + " left out.</p>";
+    if (r.binaryDropped) o += "<p class=\"meta\">" + countText(r.binaryDropped, "photo or other picture", "photos and other pictures") +
+                              " left out.</p>";
+    o += "<p class=\"meta\">Nothing has been added yet. Untick anything you don't want, then add.</p></div>";
+    o += "<form method=\"post\" action=\"/import/add\" accept-charset=\"utf-8\"><input type=\"hidden\" name=\"import\" value=\"" +
+         htmlEscape(id) + "\"><p><button name=\"pick\" value=\"checked\">Add the ticked ones</button> "
+         "<a href=\"/import\">Cancel</a></p><div class=\"card\"><table>";
+    static const char* const kKind[] = {"Contact", "Event", "To-do"};
+    for (size_t i = 0; i < entries.size(); i++) {
+        const importer::Entry& e = entries[i];
+        const bool dup = e.dup != importer::Dup::None;
+        o += "<tr" + std::string(dup ? " class=\"dup\"" : "") + "><td><input type=\"checkbox\" name=\"e\" value=\"" + num(i) +
+             "\" id=\"e" + num(i) + "\"" + (dup ? "" : " checked") + "></td><td><label for=\"e" + num(i) + "\">" +
+             htmlEscape(importer::title(e)) + "</label><div class=\"meta\">" + kKind[(int)e.kind] + " &middot; " +
+             htmlEscape(entryDetail(e)) + "</div></td><td class=\"meta\">" +
+             (e.dup == importer::Dup::InFolio ? "Already in Folio" : e.dup == importer::Dup::InFile ? "Twice in this file" : "") +
+             "</td></tr>";
+    }
+    return o + "</table></div><p><button name=\"pick\" value=\"checked\">Add the ticked ones</button></p></form>";
+}
+
+// ------------------------------------------------------------------ search
+struct SearchHit {
+    std::string title, snippet, href;
+};
+
+bool contains(const std::string& text, const std::string& lowerQuery)
+{
+    if (lowerQuery.size() > text.size()) return false;
+    std::string t = text;
+    for (char& c : t) c = (char)tolower((unsigned char)c);
+    return t.find(lowerQuery) != std::string::npos;
+}
+
+std::string searchPage(const std::string& query)
+{
+    std::string o = "<h1>Search</h1><div class=\"card\"><form method=\"get\" action=\"/search\"><p><input type=\"text\" "
+                    "name=\"q\" maxlength=\"100\" autofocus value=\"" + htmlEscape(query) + "\"></p><p><button>Search</button>"
+                    "</p></form></div>";
+    if (query.empty()) return o + "<p class=\"meta\">Type a word to look for in notes, contacts, the calendar, to-dos, "
+                                  "lists, the journal and expenses (not when they're protected with their own password).</p>";
+    static const char* const kGroup[] = {"To-Do", "Contacts", "Notes", "Calendar", "Countdowns", "Habits", "Journal"};
+    std::vector<SearchHit> groups[findsearch::kKinds];
+    for (const findsearch::Hit& h : findsearch::search(query)) {
+        SearchHit x{h.title, h.snippet, ""};
+        switch (h.kind) {
+        case findsearch::TaskHit: x.href = "/todos#task-" + num(h.id); break;
+        case findsearch::ContactHit: x.href = "/contacts#contact-" + num(h.id); break;
+        case findsearch::NoteHit: {
+            x.href = "/notes#note-" + num(h.id);
+            const Note* n = notes::find(h.id);
+            if (n && n->scribble) {
+                x.title = scribbleTitle(*n);
+                x.snippet = "Scribble";
+            }
+            break;
+        }
+        case findsearch::EventHit: x.href = "/calendar#event-" + num(h.id); break;
+        case findsearch::JournalHit: {
+            int page = 1;   // the journal page it's on (newest first, kJournalPage a page)
+            const auto& all = journal::all();
+            for (size_t i = 0; i < all.size(); i++)
+                if (all[i].date == h.id) page = (int)i / kJournalPage + 1;
+            x.href = "/journal?page=" + num(page);
+            break;
+        }
+        default: break;   // countdowns and habits have no page here
+        }
+        if (groups[h.kind].size() < kMaxHitsPerKind) groups[h.kind].push_back(x);
+    }
+    std::string lq = query;
+    for (char& c : lq) c = (char)tolower((unsigned char)c);
+    // Lists: their names and items.
+    std::vector<SearchHit> listHits;
+    for (const CheckList& l : lists::all()) {
+        const std::string name = l.name.empty() ? "List" : l.name;
+        std::string found;
+        int more = 0;
+        for (const listmath::Item& it : l.items)
+            if (contains(it.text, lq)) {
+                if (found.empty()) found = listmath::withQty(it.text, it.qty);
+                else more++;
+            }
+        if (found.empty() && !contains(name, lq)) continue;
+        if (listHits.size() >= kMaxHitsPerKind) break;
+        listHits.push_back({name, found.empty() ? num(l.items.size()) + " items" : found + (more ? " (and " + num(more) + " more)" : ""),
+                            "/lists#list-" + num(l.id)});
+    }
+    // Expenses: the notes, unless Expenses has its own password.
+    std::vector<SearchHit> expenseHits;
+    if (!expenses::isProtected()) {
+        const std::string& cur = expenses::currency();
+        for (const Expense& e : expenses::all()) {
+            const std::string note = e.note, cat = e.income ? std::string("Income") : expenses::categoryName(e.category);
+            if (!contains(note, lq) && !contains(cat, lq)) continue;
+            if (expenseHits.size() >= kMaxHitsPerKind) break;
+            const date::Ymd d = date::unpack(e.date);
+            expenseHits.push_back({note.empty() ? cat : note,
+                                   htmlEscape(cat) + " &middot; " + htmlEscape(money::format(e.cents, cur, e.income)) +
+                                       " &middot; " + htmlEscape(dateText(e.date)),
+                                   "/expenses?m=" + monthKey(d.y, d.m)});
+        }
+    }
+
+    int total = (int)(listHits.size() + expenseHits.size());
+    for (const auto& g : groups) total += (int)g.size();
+    if (!total) return o + "<p class=\"meta\">Nothing found for &ldquo;" + htmlEscape(query) + "&rdquo;.</p>";
+    auto section = [&](const char* name, const std::vector<SearchHit>& hits, bool snippetIsHtml) {
+        if (hits.empty()) return;
+        o += "<div class=\"card\"><h2>" + std::string(name) + " <span class=\"meta\">" + num(hits.size()) +
+             (hits.size() >= kMaxHitsPerKind ? "+" : "") + "</span></h2><ul>";
+        for (const SearchHit& h : hits) {
+            const std::string t = web::highlight(h.title.empty() ? std::string("Untitled") : h.title, query);
+            o += "<li>" + (h.href.empty() ? t : "<a href=\"" + htmlEscape(h.href) + "\">" + t + "</a>");
+            if (!h.snippet.empty())
+                o += "<div class=\"meta\">" + (snippetIsHtml ? h.snippet : web::highlight(h.snippet, query)) + "</div>";
+            o += "</li>";
+        }
+        o += "</ul></div>";
+    };
+    const int order[] = {findsearch::NoteHit, findsearch::ContactHit, findsearch::EventHit, findsearch::TaskHit};
+    for (int k : order) section(kGroup[k], groups[k], false);
+    section("Lists", listHits, false);
+    section(kGroup[findsearch::JournalHit], groups[findsearch::JournalHit], false);
+    section("Expenses", expenseHits, true);   // its line is built from escaped parts
+    section(kGroup[findsearch::CountdownHit], groups[findsearch::CountdownHit], false);
+    section(kGroup[findsearch::HabitHit], groups[findsearch::HabitHit], false);
+    return o;
 }
 
 // ----------------------------------------------------------- backup as tar
@@ -538,6 +854,127 @@ void TransferSite::reset()
     log_.clear();
     lastPeer_.clear();
     lastPeerMs_ = 0;
+    std::vector<importer::Entry>().swap(pending_);
+    pendingId_.clear();
+    pendingSession_.clear();
+}
+
+bool TransferSite::admitUpload(const web::Request& head, const std::string& host, int port) const
+{
+    return web::hostMatches(head.header("host"), host, port) && head.method == "POST" && head.path == web::kUploadPath &&
+           web::formFromSelf(head.header("origin"), head.header("sec-fetch-site"), web::httpsOrigin(host, port)) &&
+           signedIn(head);
+}
+
+void TransferSite::importFile(const web::Request& req, transfer::Response& res)
+{
+    // The file (or the pasted text), as a range of the body: no copy.
+    size_t offset = 0, length = 0;
+    std::string fileName, pasted;
+    const std::string type = req.header("content-type");
+    std::vector<web::Part> parts;
+    if (web::parseMultipart(type, req.body, parts)) {
+        const web::Part* file = web::findPart(parts, "file");
+        const web::Part* text = web::findPart(parts, "text");
+        if (file && file->length) {
+            offset = file->offset;
+            length = file->length;
+            fileName = web::cleanText(file->filename, 120, false);
+        } else if (text) {
+            offset = text->offset;
+            length = text->length;
+        }
+    } else if (type.compare(0, 33, "application/x-www-form-urlencoded") == 0) {
+        pasted = web::formValue(web::parseForm(req.body), "text");
+        length = pasted.size();
+    } else {
+        html(res, 400, "Import", importPage("<p class=\"err\">That form didn't arrive whole. Please try again.</p>"));
+        return;
+    }
+    const std::string& data = pasted.empty() ? req.body : pasted;
+    if (!length) {
+        html(res, 400, "Import", importPage("<p class=\"err\">Pick a file, or paste its text.</p>"));
+        return;
+    }
+    if (length >= 2 && ((data[offset] == '\xFF' && data[offset + 1] == '\xFE') || (data[offset] == '\xFE' && data[offset + 1] == '\xFF'))) {
+        html(res, 400, "Import", importPage("<p class=\"err\">That file is in UTF-16, which Folio can't read. Save or export it "
+                                            "as UTF-8 and try again.</p>"));
+        return;
+    }
+    const Settings& st = settings();
+    const int utcOffset = st.homeZoneSet ? st.homeUtcOffset + (st.homeDst ? 60 : 0) : 0;
+    importer::Result r = importer::parse(data, offset, length, utcOffset);
+    if (!r.recognized || r.entries.empty()) {
+        html(res, 400, "Import", importPage(r.recognized
+            ? "<p class=\"err\">Nothing in that file could be read.</p>"
+            : "<p class=\"err\">That doesn't look like a contacts (.vcf) or calendar (.ics) file.</p>"));
+        return;
+    }
+    importer::markDuplicates(r.entries, contacts::all(), events::all(), todos::all());
+    pending_.swap(r.entries);
+    std::vector<importer::Entry>().swap(r.entries);
+    pendingId_ = newToken();
+    pendingSession_ = web::cookieValue(req.header("cookie"), kCookie);
+    note("Reading an import: " + num(pending_.size()) + " entries");
+    html(res, 200, "Import", previewPage(pending_, pendingId_, r, fileName));
+}
+
+void TransferSite::importAdd(const web::Request& req, transfer::Response& res)
+{
+    const web::Form f = web::parseForm(req.body);
+    const std::string token = web::cookieValue(req.header("cookie"), kCookie);
+    if (pendingId_.empty() || !web::sameSecret(web::formValue(f, "import"), pendingId_) || !web::sameSecret(token, pendingSession_)) {
+        html(res, 409, "Import", importPage("<p class=\"err\">That import was already added or has expired. Pick the file "
+                                            "again to see it.</p>"));
+        return;
+    }
+    std::vector<bool> pick(pending_.size(), false);
+    for (const auto& kv : f) {
+        if (kv.first != "e") continue;
+        char* end = nullptr;
+        const long i = strtol(kv.second.c_str(), &end, 10);
+        if (end && !*end && i >= 0 && (size_t)i < pick.size()) pick[(size_t)i] = true;
+    }
+    int added[3] = {0, 0, 0};
+    for (size_t i = 0; i < pending_.size(); i++) {
+        if (!pick[i]) continue;
+        importer::Entry& e = pending_[i];
+        switch (e.kind) {
+        case importer::Kind::Contact:
+            e.contact.id = contacts::newId();
+            contacts::all().push_back(std::move(e.contact));
+            break;
+        case importer::Kind::Event:
+            e.event.id = events::newId();
+            events::all().push_back(std::move(e.event));
+            break;
+        case importer::Kind::Task:
+            e.task.id = todos::newId();
+            todos::all().push_back(std::move(e.task));
+            break;
+        }
+        added[(int)e.kind]++;
+    }
+    std::vector<importer::Entry>().swap(pending_);
+    pendingId_.clear();
+    pendingSession_.clear();
+    if (added[0]) { contacts::sort(); contacts::save(); }
+    if (added[1]) events::save();
+    if (added[2]) todos::save();
+    std::string what;
+    auto add = [&](int n, const char* one, const char* many, const char* href) {
+        if (n) what += std::string(what.empty() ? "" : ", ") + "<a href=\"" + href + "\">" + countText(n, one, many) + "</a>";
+    };
+    add(added[0], "contact", "contacts", "/contacts");
+    add(added[1], "event", "events", "/calendar");
+    add(added[2], "to-do", "to-dos", "/todos");
+    if (what.empty()) {
+        html(res, 200, "Import", importPage("<p class=\"meta\">Nothing was ticked, so nothing was added.</p>"));
+        return;
+    }
+    note("Imported " + num(added[0] + added[1] + added[2]) + " entries");
+    html(res, 200, "Import", "<h1>Imported</h1><div class=\"card\"><p class=\"ok\">Added " + what + " to Folio.</p>"
+                             "<p><a href=\"/import\">Import another file</a></p></div>");
 }
 
 void TransferSite::note(const std::string& text)
@@ -695,6 +1132,14 @@ void TransferSite::handle(const web::Request& req, const std::string& peer, tran
         redirect(res, "/lists?added=" + std::to_string(added) + "#list-" + std::to_string(l->id));
         return;
     }
+    if (p == web::kUploadPath && post) {
+        importFile(req, res);
+        return;
+    }
+    if (p == "/import/add" && post) {
+        importAdd(req, res);
+        return;
+    }
     if (post) {
         html(res, 404, "Not found", "<p>Nothing here.</p>");
         return;
@@ -726,6 +1171,41 @@ void TransferSite::handle(const web::Request& req, const std::string& peer, tran
                      money::toCsv(expenses::all(), y, m, expenses::categoryNames()));
             note("Downloaded expenses " + monthKey(y, m));
         }
+    } else if (p == "/import") {
+        html(res, 200, "Import", importPage(""));
+    } else if (p == "/search") {
+        const std::string q = web::cleanText(web::formValue(query, "q"), kQueryMax, false);
+        html(res, 200, "Search", searchPage(q));
+    } else if (p == "/memos") {
+        html(res, 200, "Voice memos", memosPage());
+    } else if (p == "/memo.wav") {
+        const Memo* m = memos::blocked() ? nullptr : memos::find(atoi(web::formValue(query, "id").c_str()));
+        auto in = std::make_unique<memos::AudioStream>();
+        const memos::Load l = m ? in->open(m->id) : memos::Load::Missing;
+        if (l != memos::Load::Ok) {
+            html(res, l == memos::Load::Missing ? 404 : 500, "Voice memos",
+                 l == memos::Load::Missing ? "<p class=\"err\">That memo is gone.</p>"
+                                           : "<p class=\"err\">That memo couldn't be read on the 3DS.</p>");
+            return;
+        }
+        const uint32_t samples = std::min(in->knownSamples() ? in->knownSamples() : m->samples, memofmt::kMaxSamples + memofmt::kChunkSamples);
+        const std::string name = m->name.empty() ? memos::defaultName(m->created) : m->name;
+        res.contentType = "audio/wav";
+        res.headers.emplace_back("Content-Disposition", "attachment; filename=\"" + web::downloadName(name, "memo", ".wav") + "\"");
+        res.streamLength = (long long)(memofmt::kWavHeader + (uint64_t)samples * 2);
+        res.stream = std::make_unique<MemoWavBody>(std::move(in), samples);
+        note("Downloading a memo");
+    } else if (p == "/scribble.svg" || p == "/scribble.png") {
+        const Note* n = notes::find(atoi(web::formValue(query, "id").c_str()));
+        const bool png = p == "/scribble.png";
+        std::string body = n && n->scribble ? (png ? scribblePng(n->id) : scribbleSvg(n->id, true)) : "";
+        if (body.empty()) {
+            html(res, 404, "Notes", "<p class=\"err\">That scribble is gone, or couldn't be read.</p>");
+            return;
+        }
+        download(res, png ? "image/png" : "image/svg+xml", web::downloadName(scribbleTitle(*n), "scribble", png ? ".png" : ".svg"),
+                 std::move(body));
+        note("Downloaded a scribble");
     } else if (p == "/contacts.vcf") {
         download(res, "text/vcard; charset=utf-8", "contacts.vcf", contacts::vcfText());
         note("Downloaded contacts");

@@ -115,7 +115,7 @@ void TransferScene::update(App& app, const Input& in, float dt)
     const int port = server_.port();
     server_.poll([&](const web::Request& req, const std::string& peer, transfer::Response& res) {
         site_.handle(req, peer, res, ip, port);
-    });
+    }, [&](const web::Request& head) { return site_.admitUpload(head, ip, port); });
     if (server_.state() == transfer::Server::State::NeedsIdentity) prepareIdentity(app);
     writeBench();
 

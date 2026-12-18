@@ -117,9 +117,12 @@ struct Server::Conn {
     bool outDone = false;        // main: `out` is complete once it's empty
     bool sent = false;           // worker: all sent, or the connection failed
     bool closed = false;         // worker: done with it; the main thread deletes it
+    size_t limit = kMaxRequest;  // main: bytes of request taken (raised for an admitted upload)
 
     // Main thread only.
     size_t parsedSize = 0;
+    size_t want = 0;             // the whole request's size, once its head was read (0: not yet)
+    bool upload = false;         // admitted past kMaxRequest
     std::unique_ptr<Body> stream;
 
     // Worker only.
@@ -318,7 +321,7 @@ void Server::stopWorker()
     ip_.clear();
 }
 
-void Server::poll(const Handler& handler)
+void Server::poll(const Handler& handler, const Admit& admit)
 {
     if (state_ == State::Off || state_ == State::Failed) return;
     const u64 now = osGetTime();
@@ -350,10 +353,10 @@ void Server::poll(const Handler& handler)
             state_ = State::Listening;
         }
     }
-    if (state_ == State::Listening) serve(handler);
+    if (state_ == State::Listening) serve(handler, admit);
 }
 
-void Server::serve(const Handler& handler)
+void Server::serve(const Handler& handler, const Admit& admit)
 {
     std::vector<Conn*> list;
     LightLock_Lock(&lock_);
@@ -372,19 +375,60 @@ void Server::serve(const Handler& handler)
     const u64 deadline = osGetTime() + kFrameBudgetMs;
     for (Conn* c : list) {
         if (!c->stream) {
-            // A request, once it's all there.
+            // A request, once it's all there. Until its head has been read
+            // the bytes so far are looked at (a copy: they're small); after
+            // that, only once the whole request is in, and then taken.
             std::string in;
             LightLock_Lock(&lock_);
-            if (!c->responded && c->in.size() != c->parsedSize) in = c->in;
+            const size_t have = c->in.size();
+            if (!c->responded && have != c->parsedSize && (!c->want || have >= c->want)) {
+                if (c->want) in.swap(c->in);
+                else in = c->in;
+            }
             LightLock_Unlock(&lock_);
             if (in.empty()) continue;
             c->parsedSize = in.size();
             web::Request req;
             Response res;
-            switch (web::parseRequest(in, kMaxRequest, req)) {
+            size_t bodyStart = 0, bodyLength = 0;
+            web::Parse parsed = web::parseHead(in, kMaxRequest, req, bodyStart, bodyLength);
+            bool noMemory = false;
+            if (parsed == web::Parse::Done) {
+                const size_t total = bodyStart + bodyLength;
+                if (total > kMaxRequest && !c->upload) {
+                    // Bigger than any page takes: only an upload the site agrees to.
+                    int admitted = 0;
+                    for (Conn* o : list) admitted += o->upload && o != c && !o->sent;
+                    if (admitted == 0 && web::admitsUpload(req, bodyLength) && admit && admit(req)) {
+                        // Room for the request and its body (a copy) and some to
+                        // read it with: else say so now, not halfway through.
+                        void* probe = malloc(total * 2 + 1024 * 1024);
+                        noMemory = !probe;
+                        free(probe);
+                        if (!noMemory) {
+                            c->upload = true;
+                            LightLock_Lock(&lock_);
+                            c->limit = total;
+                            c->in.reserve(total);   // one allocation, not a doubling string
+                            LightLock_Unlock(&lock_);
+                        }
+                    }
+                }
+                const size_t cap = c->upload ? total : kMaxRequest;
+                if (total > cap) parsed = web::Parse::TooLarge;
+                else if (in.size() < total) {
+                    c->want = total;   // (`in` was a copy: it's taken only once whole)
+                    continue;
+                } else {
+                    req.body.assign(in, bodyStart, bodyLength);
+                    std::string().swap(in);   // the body is all that's kept
+                }
+            }
+            if (noMemory) plainError(res, 503, "Not enough free memory on the 3DS for a file this big. Try a smaller one.\n");
+            else switch (parsed) {
             case web::Parse::Incomplete: continue;
             case web::Parse::Done: handler(req, c->peer, res); break;
-            case web::Parse::TooLarge: plainError(res, 413, "Too large: Folio accepts up to 64 KB at a time.\n"); break;
+            case web::Parse::TooLarge: plainError(res, 413, "Too large: Folio accepts up to 64 KB at a time (4 MB for an import).\n"); break;
             case web::Parse::Bad: plainError(res, 400, "Bad request.\n"); break;
             }
             std::string out = responseHead(res);
@@ -537,12 +581,19 @@ bool Server::stepTls(Conn& c, u64 now, bool& progress)
     if (c.phase == Conn::Open) {
         // What the browser sends: the request.
         for (;;) {
+            // Past the limit, wait for the main thread: it either admits an
+            // upload (raising the limit) or answers 413. (Once it answers,
+            // the rest is read and dropped.)
+            LightLock_Lock(&lock_);
+            const bool full = !c.responded && c.in.size() > c.limit;
+            LightLock_Unlock(&lock_);
+            if (full) break;
             unsigned char buf[4096];
             const int r = mbedtls_ssl_read(&c.ssl, buf, sizeof buf);
             if (r > 0) {
                 LightLock_Lock(&lock_);
                 // Past the limit the main thread answers 413; the rest is dropped.
-                if (!c.responded && c.in.size() <= kMaxRequest) c.in.append((const char*)buf, (size_t)r);
+                if (!c.responded && c.in.size() <= c.limit) c.in.append((const char*)buf, (size_t)r);
                 LightLock_Unlock(&lock_);
                 c.lastActive = now;
                 progress = true;

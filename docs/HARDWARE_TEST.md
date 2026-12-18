@@ -19,6 +19,20 @@ Tick what works; note anything odd (and the console: Old 3DS or New 3DS).
 - [ ] Download a backup; add a note and a list item from the browser; they appear on the 3DS.
 - [ ] A wrong code shows an error; several wrong codes slow you down.
 - [ ] "New certificate" (X) works; the browser warns again with the new fingerprint.
+- [ ] Import: on a phone, export the whole address book as a .vcf (with photos, if it has
+      them) and pick it on *Import contacts or a calendar*. Note how long the upload and the
+      preview take (Old 3DS especially), that the count is right, that names with accents
+      read well, and that contacts already in Folio are unticked. Add; they appear in
+      Contacts. Import the same file again: everything shows as *Already in Folio*.
+- [ ] Import a calendar export (.ics from Google Calendar or a phone): times are right for
+      the console's time zone (set in Clock), all-day and yearly events look right, to-dos
+      land in To-Do. A file over 4 MB is refused with a message, not a crash.
+- [ ] Voice memos: download a long memo (several minutes; a 10-minute one if you have it)
+      with data encryption on: it plays on the computer and is as long as on the 3DS; the
+      3DS screen stays smooth while it downloads. Note the time it takes.
+- [ ] Notes: under a scribble, PNG and SVG download and look like the 3DS's drawing.
+- [ ] Search (box in the page header): finds a note, a contact, an event, a to-do, a list
+      item; nothing from a Journal or Expenses that has its own password.
 
 ## 2. Screen lock with a password
 - [ ] Settings: "Use a password": the full keyboard appears; set one (4+ characters).

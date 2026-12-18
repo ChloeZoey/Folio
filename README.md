@@ -25,7 +25,7 @@ The touch screen is for doing (keyboard, lists, drawing); the top screen shows t
 | Expenses | Spending by month against a budget: quick add with a keypad, seven renameable categories, income entries, entries grouped by day, a category donut, what's left per day and a 6-month chart on top. L/R change month; SELECT (Menu): budget, currency symbol, category names, CSV export |
 | Passwords | Saved logins (title, username, password, website, notes) behind **their own password**: a searchable list sorted by title, a detail view with the password hidden until you tap Show (or Y; it hides again after 30 seconds or when you leave, and only then appears on the top screen, big, with digits blue, symbols orange and capitals underlined so look-alikes are told apart), editing on the password keyboard (nothing learned), delete with confirmation, and the **password generator**. See *Passwords and 2FA Codes* below |
 | 2FA Codes | Two-factor sign-in codes (TOTP, RFC 6238, SHA1/SHA256/SHA512, 6–8 digits, any period; counter-based HOTP too) behind **their own password**. Add an account by typing its secret key (Base32; spaces and lowercase are fine) and the website's name, or by typing its `otpauth://` link. Each row shows the code grouped ("123 456") with a countdown ring; in the last 5 seconds the next code shows too. The top screen shows the current UTC time (check it against a phone) and the clock correction, if any. Add one by **scanning its QR code** with the outer camera (a Google Authenticator export too), by typing its secret key or its `otpauth://` link; you see what will be added first. An account's menu has *Export to phone (QR)*. Menu (Y/SELECT): Clock correction, Time zone, Help |
-| Transfer | Wi-Fi transfer: while this screen is open, a browser on the same network can read your notes, journal, lists, contacts, calendar, to-dos and expenses, download contacts (`.vcf`), the calendar (`.ics`), a month of expenses (`.csv`) and a full backup (`.tar`; Passwords, 2FA Codes and protected Journal/Expenses only as their encrypted files), and type new notes or list items on a real keyboard. Open the address shown (e.g. `https://192.168.1.20/`) and type the 6-digit pairing code; the connection is encrypted (HTTPS). A stops or restarts sharing, X makes a new certificate. A phone can instead scan the QR code beside the address (**Scan to connect**): it opens the address with the code in it and pairs straight away (the phone still warns about the certificate the first time) |
+| Transfer | Wi-Fi transfer: while this screen is open, a browser on the same network can read your notes, journal, lists, contacts, calendar, to-dos and expenses, download contacts (`.vcf`), the calendar (`.ics`), a month of expenses (`.csv`), voice memos (`.wav`), scribbles (`.png` or `.svg`) and a full backup (`.tar`; Passwords, 2FA Codes and protected Journal/Expenses only as their encrypted files), type new notes or list items on a real keyboard, search everything (the box in the page header), and **import** a contacts (`.vcf`) or calendar (`.ics`/`.vcs`) file: it shows what's in the file first (duplicates unticked) and adds only what you tick. Open the address shown (e.g. `https://192.168.1.20/`) and type the 6-digit pairing code; the connection is encrypted (HTTPS). A stops or restarts sharing, X makes a new certificate. A phone can instead scan the QR code beside the address (**Scan to connect**): it opens the address with the code in it and pairs straight away (the phone still warns about the certificate the first time) |
 | Beam | Send one note, contact, event, to-do or whole list to someone nearby, or receive one: another 3DS over local wireless (the sender shows a 6-digit code to type) or infrared (backs of the consoles together), or a Palm by infrared (**experimental: needs a real Palm to test**). Every item that arrives is shown first: Accept adds it as a new item, Decline drops it. Also *Beam…* in the item menus of Notes, Contacts, Calendar (events), Lists and To-Do. See [Beam](#beam) |
 | QR Scanner | Reads QR codes with the outer camera and shows what they hold, with the one or two useful things to do: a **link** (shown in full; save it as a note), a **contact** (vCard or MECARD: *Add to Contacts*, always as a new contact), an **event** (iCalendar/vCalendar: *Add to Calendar*), a **Wi-Fi network** (name and security; the password hidden until you tap; save as a note), a **2FA setup code** (handed to 2FA Codes, never kept anywhere else) or **text** (scrolls; save as a note). *Make a QR code* shows text, a link, a Wi-Fi network or a contact card for a phone to scan. Nothing is kept: no scan history. See *QR codes* below |
 
@@ -291,6 +291,17 @@ version used.
   X on the Transfer screen, which makes a new key and certificate). The backup
   download is the same set of files a backup copies (encrypted files stay encrypted); unpack
   it into `sdmc:/3ds/Folio/backups/` to restore it from Settings.
+  Requests are capped at 64 KB, except an import (`POST /import`): up to 4 MB, and only
+  once Folio has seen its head and checked it (right address, a signed-in browser, posted
+  from Folio's own page; one at a time, and only if there's memory for it), before any of
+  the file is taken. An import is read card by card (contact photos are dropped first),
+  shown, and kept in memory until the same browser says what to add (up to 2,000 entries
+  a file); duplicates (same name and a shared phone or email; same title and time; same
+  to-do and due date) start unticked. vCard 2.1/3.0/4.0, iCalendar and vCalendar 1.0 are
+  read by the same code as Palm beams (`beam/PalmFormats`). Voice memos download as WAV,
+  read and decrypted a block at a time (a 10-minute memo never sits in memory whole). Search
+  uses Find's search plus lists and expenses, and never looks in a Journal or Expenses
+  that has its own password.
 - **Beam** only listens while you have chosen to receive, shows every item before it is
   added, and needs the sender's 6-digit code over local wireless (it also encrypts the
   link). The code is short, so someone recording the radio could guess it offline
@@ -330,7 +341,7 @@ The toolchain runs in a container: nothing to install besides podman.
     ./build.sh clean    # any make target works
     ./build.sh shell    # shell inside the toolchain container
     ./run.sh            # build + launch in Azahar (flatpak)
-    tools/test.sh       # host unit tests (calculator and its modes, dates, journal, lists, expenses, home summary, transfer, beam, palm, ...)
+    tools/test.sh       # host unit tests (calculator and its modes, dates, journal, lists, expenses, home summary, transfer, import, beam, palm, ...)
     tools/bench.sh      # stress benchmark: a heavy user's data through the stores, encryption and Find
 
 Emulator: `flatpak install flathub org.azahar_emu.Azahar`
@@ -381,7 +392,7 @@ instead, `/detail` opens a login and `/reveal` shows its password.
 Flags: `/demo` (sample data, kept in memory), `/stress` (a heavy user's data: thousands of notes, entries, expenses and events, kept in memory with every write to the card switched off), `/dark`, `/week`, `/agenda`, `/ink`
 (pre-written words on the handwriting pad; also writes the recognition time to
 `hw-timing.txt`), `/hold` (keep the ink unread), `/typing` and `/typo` (editor with a half-typed word),
-`/connected` (Transfer: a pretend browser, no network), `/testcode` (Transfer: pairing code 123456, for scripted tests;
+`/connected` (Transfer: a pretend browser, no network), `/memo` (Transfer: a 65-second test tone as a voice memo, kept out of the saved list), `/testcode` (Transfer: pairing code 123456, for scripted tests;
 in the emulator the site is at `https://<PC's IP>:8443/`, so `curl -k`) and `/tlsbench` (Transfer: times the handshake math and
 writes it, with every handshake's time and the longest frame, to `tls-bench.txt` in the data folder).
 QR codes: `qr` opens the QR Scanner; `qr/fake/<url|vcard|mecard|event|wifi|otp|text>` gives it a made-up camera
@@ -469,7 +480,7 @@ Done saves the text and what was learned from it; if that takes a moment, a smal
     source/apps/    one scene per app, DataStores (tasks/contacts/notes/events), Services, QuickActions, AppOrder; Journal/List/Expense stores and their host-tested *Math files
                     (alarms, timers, stopwatch in the background), AppRegistry; Transfer* (Wi-Fi transfer:
                     an HTTPS server whose TLS runs on a network worker while pages are built on the main
-                    loop, the console's certificate (TransferTls), its pages, and host-tested TransferMath);
+                    loop, the console's certificate (TransferTls), its pages, and host-tested TransferMath, TransferImport (reading .vcf/.ics uploads) and TransferImage (scribble PNGs));
                     Passwords/Codes/Generator scenes, VaultUi (warning, password screens, the gate shared
                     by the four protected apps), VaultStore, host-tested VaultMath (TOTP/HOTP, Base32,
                     otpauth, generator) and VaultFile (the inner encrypted format)

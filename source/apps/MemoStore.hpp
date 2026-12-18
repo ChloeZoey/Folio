@@ -71,6 +71,25 @@ enum class Load { Ok, Missing, Locked, Corrupt, NoMemory };
 bool writeAudio(int id, const MemoClip& clip, const Progress& progress = Progress());
 Load readAudio(int id, MemoClip& out, const Progress& progress = Progress());
 
+// A memo's audio a block (memofmt::kChunkSamples) at a time, decrypted as
+// it goes: for sending it somewhere (the Wi-Fi Transfer download) without
+// holding all of it. Call it from one thread only.
+class AudioStream {
+public:
+    AudioStream();
+    ~AudioStream();
+    AudioStream(const AudioStream&) = delete;
+    AudioStream& operator=(const AudioStream&) = delete;
+    Load open(int id);
+    bool next(std::string& pcm);   // raw 16-bit samples; false at the end (failed(): damaged)
+    bool failed() const;
+    uint32_t knownSamples() const; // plain files: from the header; encrypted: 0 (see Memo::samples)
+
+private:
+    struct Impl;
+    Impl* impl_;
+};
+
 // For datastores::rekey: check every audio file can be read with the current
 // key, then (after the key or setting changed) rewrite each one under the
 // new one, block by block, decrypting with the old key.

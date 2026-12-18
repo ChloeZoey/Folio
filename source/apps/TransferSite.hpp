@@ -10,12 +10,18 @@
 // to a list) go through the stores too: handle() runs on the main thread
 // (see TransferServer.hpp). Nothing is served from disk as-is except the
 // backup download, which is a tar of exactly the files Backup copies
-// (encrypted files stay encrypted).
+// (encrypted files stay encrypted), and voice memos, streamed as WAV files
+// (decrypted a block at a time).
+//
+// Imports: a .vcf/.ics file (POST /import, up to web::kMaxUpload) is read
+// (TransferImport), shown, and kept here until the same browser posts which
+// entries to add (POST /import/add); nothing is added before that.
 
 #include <3ds/types.h>
 #include <string>
 #include <vector>
 
+#include "apps/TransferImport.hpp"
 #include "apps/TransferMath.hpp"
 #include "apps/TransferServer.hpp"
 
@@ -30,6 +36,10 @@ public:
     // other host are refused (a guard against DNS rebinding).
     void handle(const web::Request& req, const std::string& peer, transfer::Response& res, const std::string& host,
                 int port);
+    // Whether a request bigger than transfer::kMaxRequest may send its body
+    // (seen with its head only): an import upload, addressed to this
+    // console, from a signed-in browser, posted from these pages.
+    bool admitUpload(const web::Request& head, const std::string& host, int port) const;
 
     // For the 3DS screen.
     struct LogLine {
@@ -45,6 +55,8 @@ public:
 private:
     bool signedIn(const web::Request& req) const;
     void note(const std::string& text);
+    void importFile(const web::Request& req, transfer::Response& res);
+    void importAdd(const web::Request& req, transfer::Response& res);
 
     std::string code_;
     std::vector<std::string> tokens_;   // newest last
@@ -52,4 +64,9 @@ private:
     std::vector<LogLine> log_;
     std::string lastPeer_;
     u64 lastPeerMs_ = 0;
+
+    // An import read and shown, waiting for the browser that sent it to
+    // say what to add (one at a time; a new one replaces it).
+    std::vector<importer::Entry> pending_;
+    std::string pendingId_, pendingSession_;
 };

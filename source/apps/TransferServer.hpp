@@ -28,7 +28,8 @@
 //
 // Every response closes its connection (no keep-alive; TLS session tickets
 // make the next handshake cheap); requests are capped at kMaxRequest bytes
-// and at most kMaxConnections are served at once.
+// (an admitted upload: web::kMaxUpload, see Admit) and at most
+// kMaxConnections are served at once.
 
 #include <3ds.h>
 #include <functional>
@@ -64,6 +65,11 @@ struct Response {
 };
 
 using Handler = std::function<void(const web::Request& req, const std::string& peer, Response& res)>;
+// Asked (with the head only: no body yet) whether a request bigger than
+// kMaxRequest may send its body (up to web::kMaxUpload); only for what
+// web::admitsUpload allows, and one such request at a time. Unanswered or
+// false: 413.
+using Admit = std::function<bool(const web::Request& head)>;
 
 class Server {
 public:
@@ -84,7 +90,7 @@ public:
     void setIdentity(Identity* identity) { identity_ = identity; }
     void start();
     void stop();
-    void poll(const Handler& handler);
+    void poll(const Handler& handler, const Admit& admit = nullptr);
     // After NeedsIdentity: the identity was prepared for pendingIp() (or it
     // failed, which stops the server with `error`).
     void identityReady(bool ok, const char* error);
@@ -118,7 +124,7 @@ private:
     static void workerMain(void* self);
     bool startWorker(const std::string& ip);
     void stopWorker();
-    void serve(const Handler& handler);
+    void serve(const Handler& handler, const Admit& admit);
 
     // Worker side.
     void workerLoop();

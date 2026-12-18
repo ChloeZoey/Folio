@@ -410,6 +410,17 @@ Load readAudio(int id, MemoClip& out, const Progress& progress)
     return Load::Ok;
 }
 
+struct AudioStream::Impl {
+    Reader r;
+};
+
+AudioStream::AudioStream() : impl_(new Impl) {}
+AudioStream::~AudioStream() { delete impl_; }
+Load AudioStream::open(int id) { return impl_->r.open(storage::path(audioFile(id)), currentKey()); }
+bool AudioStream::next(std::string& pcm) { return impl_->r.next(pcm); }
+bool AudioStream::failed() const { return impl_->r.failed(); }
+uint32_t AudioStream::knownSamples() const { return impl_->r.encrypted() ? 0 : impl_->r.expectedSamples(); }
+
 bool checkBeforeRekey()
 {
     if (blocked()) return false;

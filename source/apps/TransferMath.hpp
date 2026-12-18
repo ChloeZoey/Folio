@@ -27,6 +27,12 @@ struct Request {
 
 enum class Parse { Incomplete, Done, Bad, TooLarge };
 
+// The request line and headers only (the body need not be there yet).
+// Done: `bodyStart` is where the body starts in `buf` and `bodyLength` its
+// declared length (Content-Length, 0 if none). TooLarge: the head passes
+// `maxHead`, or the length can't be a number Folio would take.
+Parse parseHead(const std::string& buf, size_t maxHead, Request& out, size_t& bodyStart, size_t& bodyLength);
+
 // Parses one request from the bytes received so far. Incomplete: wait for
 // more. TooLarge: the head or the declared body would pass `maxBytes`.
 // Chunked uploads aren't supported (Bad); browsers send Content-Length.
@@ -124,6 +130,34 @@ PairCheck checkPair(const std::string& offered, const std::string& code, PairThr
 std::string pairUrl(const std::string& ip, int port, const std::string& code);
 // The session cookie set on pairing.
 std::string sessionCookie(const char* name, const std::string& token);
+
+// ---------------------------------------------------------------- uploads
+// Requests are capped at transfer::kMaxRequest (64 KB). The one route that
+// takes files (import) may send up to kMaxUpload, but only once the site
+// has seen its head and agreed (signed in, from the site's own page: see
+// TransferSite::admitUpload); admitsUpload is the part of that check that
+// needs no session.
+constexpr const char* kUploadPath = "/import";
+constexpr size_t kMaxUpload = 4 * 1024 * 1024;
+bool admitsUpload(const Request& head, size_t bodyLength);
+
+// multipart/form-data (RFC 7578), as browsers send a form with a file. Parts
+// point into `body` (offset, length) so a big file isn't copied. False if
+// the body isn't well formed. At most 32 parts.
+struct Part {
+    std::string name, filename, contentType;
+    bool isFile = false;       // had a filename parameter (maybe "": no file picked)
+    size_t offset = 0, length = 0;
+};
+bool parseMultipart(const std::string& contentType, const std::string& body, std::vector<Part>& out);
+const Part* findPart(const std::vector<Part>& parts, const char* name);
+
+// A safe file name for Content-Disposition: letters, digits and a few marks
+// of `title` (other runs become '-', cut to 60 bytes), or `fallback`; then `ext`.
+std::string downloadName(const std::string& title, const char* fallback, const char* ext);
+
+// `text` HTML-escaped, with each ASCII-case-insensitive match of `query` in <mark>.
+std::string highlight(const std::string& text, const std::string& query);
 
 // ------------------------------------------------------------- iCalendar
 // Events as an iCalendar (RFC 5545) file: floating local times, all-day

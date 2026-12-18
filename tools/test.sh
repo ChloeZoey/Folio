@@ -65,6 +65,10 @@ $CXX -Itests/stubs -Isource tests/beam_test.cpp $BEAM source/beam/Sha256.cpp sou
 $CXX -O1 -Itests/stubs -Isource tests/palm_test.cpp $BEAM source/beam/Irlap.cpp source/beam/Irlmp.cpp source/beam/Ias.cpp \
   source/beam/Tinytp.cpp source/beam/Obex.cpp source/beam/PalmBeam.cpp source/beam/PalmFormats.cpp -o "$out/palm_test"
 "$out/palm_test"
+# Wi-Fi Transfer's import (contacts and calendar files, uploads) and scribble PNGs.
+$CXX -O1 -Itests/stubs -Isource tests/import_test.cpp $BEAM source/beam/Obex.cpp source/beam/PalmFormats.cpp \
+  source/apps/TransferImport.cpp source/apps/TransferImage.cpp -o "$out/import_test"
+"$out/import_test"
 # Wiping secrets (a vault unlocked, edited, saved and locked leaves nothing in
 # freed or live heap memory): needs libcrypto and jansson. If jansson's headers
 # aren't installed (jansson-devel / libjansson-dev), JANSSON_INCLUDE=<dir with

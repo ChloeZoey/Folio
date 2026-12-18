@@ -1,6 +1,8 @@
 #include "core/DebugOpen.hpp"
 
 #ifdef FOLIO_AUTOOPEN
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <memory>
@@ -48,6 +50,8 @@
 #include "qr/QrScannerScene.hpp"
 #include "qr/QrShare.hpp"
 #include "apps/ListStore.hpp"
+#include "apps/MemoFormat.hpp"
+#include "apps/MemoStore.hpp"
 #include "ui/Gfx.hpp"
 #include "ui/Theme.hpp"
 
@@ -482,6 +486,24 @@ void debugAutoOpen(App& app)
         { ListsScene seedLists; }
         { JournalScene seedJournal; }
         expenses::seedDemo(date::today());
+    }
+    if (strcmp(base, "transfer") == 0 && debugFlag("/memo")) {   // a 65-second tone as a voice memo (the WAV download)
+        MemoClip clip;
+        const uint32_t n = (uint32_t)(65 * memofmt::kRateHz);
+        clip.reserve(n);
+        std::vector<int16_t> block(memofmt::kChunkSamples);
+        for (uint32_t at = 0; at < n;) {
+            const uint32_t k = std::min<uint32_t>(n - at, memofmt::kChunkSamples);
+            for (uint32_t i = 0; i < k; i++) block[i] = (int16_t)(8000 * sinf(2 * 3.14159265f * 440 * (at + i) / memofmt::kRateHz));
+            clip.append(block.data(), k);
+            at += k;
+        }
+        Memo m;
+        m.id = memos::newId();
+        m.name = "Test tone: 440 Hz";
+        m.created = (long long)rtc::nowMs();
+        m.samples = clip.samples();
+        if (memos::writeAudio(m.id, clip)) memos::all().insert(memos::all().begin(), m);   // in memory: the list isn't saved
     }
     // QR Scanner: qr/fake/<url|vcard|mecard|event|wifi|otp|text> (a made-up
     // camera, Azahar's left alone; /hold keeps scanning, /timing shows decode

@@ -64,11 +64,11 @@ std::string Request::header(const char* name) const
     return "";
 }
 
-Parse parseRequest(const std::string& buf, size_t maxBytes, Request& out)
+Parse parseHead(const std::string& buf, size_t maxHead, Request& out, size_t& bodyStart, size_t& bodyLength)
 {
     const size_t end = buf.find("\r\n\r\n");
-    if (end == std::string::npos) return buf.size() > maxBytes ? Parse::TooLarge : Parse::Incomplete;
-    if (end > maxBytes) return Parse::TooLarge;
+    if (end == std::string::npos) return buf.size() > maxHead ? Parse::TooLarge : Parse::Incomplete;
+    if (end > maxHead) return Parse::TooLarge;
 
     out = Request();
     // Request line: METHOD SP target SP HTTP/x.y
@@ -100,15 +100,23 @@ Parse parseRequest(const std::string& buf, size_t maxBytes, Request& out)
     }
 
     if (!out.header("transfer-encoding").empty()) return Parse::Bad;
-    size_t length = 0;
+    bodyLength = 0;
     const std::string cl = out.header("content-length");
     if (!cl.empty()) {
         for (char c : cl)
             if (c < '0' || c > '9') return Parse::Bad;
         if (cl.size() > 9) return Parse::TooLarge;
-        length = (size_t)strtoul(cl.c_str(), nullptr, 10);
+        bodyLength = (size_t)strtoul(cl.c_str(), nullptr, 10);
     }
-    const size_t bodyStart = end + 4;
+    bodyStart = end + 4;
+    return Parse::Done;
+}
+
+Parse parseRequest(const std::string& buf, size_t maxBytes, Request& out)
+{
+    size_t bodyStart = 0, length = 0;
+    const Parse head = parseHead(buf, maxBytes, out, bodyStart, length);
+    if (head != Parse::Done) return head;
     if (bodyStart + length > maxBytes) return Parse::TooLarge;
     if (buf.size() < bodyStart + length) return Parse::Incomplete;
     out.body = buf.substr(bodyStart, length);
@@ -124,6 +132,7 @@ const char* statusText(int code)
     case 403: return "Forbidden";
     case 404: return "Not Found";
     case 405: return "Method Not Allowed";
+    case 409: return "Conflict";
     case 413: return "Payload Too Large";
     case 429: return "Too Many Requests";
     case 500: return "Internal Server Error";
@@ -517,6 +526,130 @@ std::string pairUrl(const std::string& ip, int port, const std::string& code)
 std::string sessionCookie(const char* name, const std::string& token)
 {
     return std::string(name) + "=" + token + "; Path=/; Secure; HttpOnly; SameSite=Strict";
+}
+
+// ---------------------------------------------------------- uploads
+bool admitsUpload(const Request& head, size_t bodyLength)
+{
+    return head.method == "POST" && head.path == kUploadPath && bodyLength <= kMaxUpload;
+}
+
+namespace {
+// The value of `param` (lowercase) in a header like
+// `form-data; name="file"; filename="a.vcf"`, "" if absent.
+std::string headerParam(const std::string& h, const char* param)
+{
+    const std::string lo = lower(h);
+    const std::string key = std::string(param) + "=";
+    size_t at = 0;
+    for (;;) {
+        at = lo.find(key, at);
+        if (at == std::string::npos) return "";
+        // A whole parameter name: after ';' or a blank (not "filename" for "name").
+        if (at == 0 || lo[at - 1] == ';' || lo[at - 1] == ' ' || lo[at - 1] == '\t') break;
+        at += key.size();
+    }
+    at += key.size();
+    if (at < h.size() && h[at] == '"') {
+        std::string v;
+        for (size_t i = at + 1; i < h.size() && h[i] != '"'; i++) {
+            if (h[i] == '\\' && i + 1 < h.size()) i++;
+            v += h[i];
+        }
+        return v;
+    }
+    size_t e = at;
+    while (e < h.size() && h[e] != ';' && h[e] != ' ' && h[e] != '\t') e++;
+    return h.substr(at, e - at);
+}
+} // namespace
+
+bool parseMultipart(const std::string& contentType, const std::string& body, std::vector<Part>& out)
+{
+    out.clear();
+    if (lower(contentType).compare(0, 19, "multipart/form-data") != 0) return false;
+    const std::string boundary = headerParam(contentType, "boundary");
+    if (boundary.empty() || boundary.size() > 200) return false;
+    const std::string mark = "--" + boundary;
+    if (body.compare(0, mark.size(), mark) != 0) return false;
+    size_t at = mark.size();
+    for (int parts = 0; parts < 32; parts++) {
+        if (body.compare(at, 2, "--") == 0) return true;   // the closing boundary
+        if (body.compare(at, 2, "\r\n") != 0) return false;
+        at += 2;
+        const size_t headEnd = body.find("\r\n\r\n", at);
+        if (headEnd == std::string::npos) return false;
+        Part p;
+        size_t pos = at;
+        while (pos < headEnd) {
+            size_t e = body.find("\r\n", pos);
+            if (e == std::string::npos || e > headEnd) e = headEnd;
+            const std::string h = body.substr(pos, e - pos);
+            pos = e + 2;
+            const size_t colon = h.find(':');
+            if (colon == std::string::npos) continue;
+            const std::string name = lower(trim(h.substr(0, colon))), value = trim(h.substr(colon + 1));
+            if (name == "content-disposition") {
+                p.name = headerParam(value, "name");
+                p.filename = headerParam(value, "filename");
+                p.isFile = lower(value).find("filename=") != std::string::npos;
+            } else if (name == "content-type") {
+                p.contentType = value;
+            }
+        }
+        p.offset = headEnd + 4;
+        const size_t next = body.find("\r\n" + mark, p.offset);
+        if (next == std::string::npos) return false;
+        p.length = next - p.offset;
+        out.push_back(p);
+        at = next + 2 + mark.size();
+    }
+    return false;
+}
+
+const Part* findPart(const std::vector<Part>& parts, const char* name)
+{
+    for (const Part& p : parts)
+        if (p.name == name) return &p;
+    return nullptr;
+}
+
+std::string downloadName(const std::string& title, const char* fallback, const char* ext)
+{
+    std::string o;
+    bool dash = false;
+    for (char ch : title) {
+        const unsigned char c = (unsigned char)ch;
+        if (isalnum(c) || c == ' ' || c == '-' || c == '_' || c == '.' || c == '(' || c == ')') {
+            if (c == '.' && (o.empty() || o.back() == '.')) continue;   // no ".." and no hidden files
+            o += (char)c;
+            dash = false;
+        } else if (!dash && !o.empty()) {
+            o += '-';
+            dash = true;
+        }
+        if (o.size() >= 60) break;
+    }
+    while (!o.empty() && (o.back() == ' ' || o.back() == '-' || o.back() == '.')) o.pop_back();
+    while (!o.empty() && (o[0] == ' ' || o[0] == '-')) o.erase(0, 1);
+    if (o.empty()) o = fallback;
+    return o + ext;
+}
+
+std::string highlight(const std::string& text, const std::string& query)
+{
+    if (query.empty()) return htmlEscape(text);
+    std::string lt = lower(text);
+    const std::string lq = lower(query);
+    std::string o;
+    size_t pos = 0;
+    for (;;) {
+        const size_t at = lt.find(lq, pos);
+        if (at == std::string::npos) break;
+        o += htmlEscape(text.substr(pos, at - pos)) + "<mark>" + htmlEscape(text.substr(at, lq.size())) + "</mark>";
+        pos = at + lq.size();
+    }
+    return o + htmlEscape(text.substr(pos));
 }
 
 } // namespace web
