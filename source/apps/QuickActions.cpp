@@ -30,6 +30,9 @@
 #include "apps/TodoScene.hpp"
 #include "apps/TransferScene.hpp"
 #include "core/Clock.hpp"
+#include "games/GameList.hpp"
+#include "games/GamesScene.hpp"
+#include "games/SolitaireScene.hpp"
 #include "core/Lock.hpp"
 #include "core/Settings.hpp"
 #include "scenes/ActionSheetScene.hpp"
@@ -180,6 +183,9 @@ std::vector<Action> actionsFor(int appIndex)
         break;
     case IconId::Beam: a.push_back({Id::BeamReceive, "Receive", false}); break;
     case IconId::Qr: a.push_back({Id::ScanQr, "Scan", false}); break;
+    case IconId::Games:
+        a.push_back({Id::PlaySolitaire, SolitaireScene::hasGameInProgress() ? "Continue Solitaire" : "Play Solitaire", false});
+        break;
     default: break;
     }
     return a;
@@ -259,6 +265,7 @@ void run(App& app, Id id)
     case Id::ShowCodes: openApp<CodesScene>(app); break;
     case Id::AddCode: openApp<CodesScene>(app)->requestAdd(); break;
     case Id::ScanQr: openApp<QrScannerScene>(app); break;   // it opens scanning
+    case Id::PlaySolitaire: openApp<GamesScene>(app)->open(app, games::find("solitaire")); break;
     case Id::BeamReceive:
         openApp<BeamScene>(app);
         beamui::receiveSheet(app);

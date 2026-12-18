@@ -53,6 +53,8 @@
 #include "scenes/TextEditScene.hpp"
 
 #include "games/BricksScene.hpp"
+#include "games/GamesScene.hpp"
+#include "games/SolitaireScene.hpp"
 #include "qr/QrScannerScene.hpp"
 #include "qr/QrShare.hpp"
 #include "apps/ListStore.hpp"
@@ -682,6 +684,12 @@ void debugAutoOpen(App& app)
     // Word guess: "/demo" three guesses in, "/stats", "/write" (handwriting pad with ink).
     if (strcmp(base, "wordguess") == 0) {
         app.push(std::make_unique<WordGuessScene>());
+        return;
+    }
+    // Games: "solitaire" (with /demo a game part way through, /won its end).
+    if (strcmp(base, "solitaire") == 0) {
+        app.push(std::make_unique<GamesScene>());
+        app.push(std::make_unique<SolitaireScene>());
         return;
     }
     int i = apps::find(base);

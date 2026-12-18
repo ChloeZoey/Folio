@@ -32,6 +32,7 @@ enum class Id {
     ShowCodes, AddCode,                            // 2FA Codes
     BeamReceive,                                   // Beam
     ScanQr,                                        // QR Scanner
+    PlaySolitaire,                                 // Games
 };
 
 struct Action {

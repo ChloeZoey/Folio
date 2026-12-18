@@ -44,6 +44,8 @@ $CXX -O2 -Isource tests/tuner_test.cpp source/apps/TunerMath.cpp -o "$out/tuner_
 "$out/apporder_test"
 $CXX -Itests/stubs -Isource tests/journal_test.cpp source/apps/JournalMath.cpp source/apps/TrackerMath.cpp source/core/Date.cpp -o "$out/journal_test"
 "$out/journal_test"
+$CXX -O1 -Isource tests/solitaire_test.cpp source/games/SolitaireLogic.cpp -o "$out/solitaire_test"
+"$out/solitaire_test"
 $CXX -Isource tests/lists_test.cpp source/apps/ListMath.cpp -o "$out/lists_test"
 "$out/lists_test"
 $CXX -Itests/stubs -Isource tests/expense_test.cpp source/apps/ExpenseMath.cpp source/core/Date.cpp -o "$out/expense_test"

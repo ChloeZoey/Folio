@@ -22,6 +22,7 @@ enum class IconId {
     Beam,                          // a handheld sending waves to the right
     Qr,                            // QR Scanner: three finder squares and dots
     Tuner,                         // a tuning fork
+    Games,                         // a game controller
 };
 
 // Glyph centered on (cx, cy), designed on a 32-unit grid scaled to `size`.

@@ -186,7 +186,29 @@ Note the console (Old/New 3DS) for each result. Try with data encryption on and 
 - [ ] Settings: turn data encryption on (or off) with compressed memos: they still play
       afterwards, and download from Transfer.
 
-## Games
+## 13. Games
+Note the console (Old/New 3DS) for each result.
+- [ ] Launcher page 2: the Games tile (a controller) sits before Settings. Hold it: *Play
+      Solitaire* (or *Continue Solitaire* once a game is under way) opens the game.
+- [ ] Games list: five games; each opens. The
+      top screen follows the selection; after playing, Solitaire's row shows "In progress"
+      or "Won N of M" and the top screen its statistics. Light and dark themes both look right.
+- [ ] Solitaire, Old 3DS: dragging a long run across the screen and the deal animation stay
+      smooth (no stutter at 60 fps), also with a full table late in a game.
+- [ ] Card faces are readable at arm's length: ranks 10, J, Q, K and the four suits, red vs
+      black, in light and dark mode; a tall column (6 face down + a long run) still fits above
+      the buttons and its ranks can be told apart.
+- [ ] Touch: drag a card and a run (the target lights up), drop somewhere illegal (slides
+      back), tap a card (goes to a foundation first), hold a card (goes up), tap the stock,
+      tap the empty stock (waste turns over). Draw 3 from the menu: a new deal, fan of three.
+- [ ] Buttons only: D-Pad cursor, up/down in a column picks how many, A pick/place, B cancel,
+      X send, Y turn, L undo, R finish, SELECT menu. B with nothing picked leaves.
+- [ ] Undo many steps back to the deal; close the lid mid-game (sleep), press HOME and close
+      Folio, power off from HOME: reopening Solitaire shows the same game, time and undo.
+- [ ] Win a game (or get to all-face-up): it finishes itself; "Solved!" with sparks; the
+      statistics update (won/played, best time, best score, streak). Settings > Backup
+      includes games/solitaire.json and restoring brings it back.
+- [ ] Sounds follow the Sounds setting (off: silent).
 
 ### Bricks (Old 3DS first)
 - [ ] A full level with two balls (Multi), sparks and a capsule falling: smooth, no dropped

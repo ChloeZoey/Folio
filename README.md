@@ -29,16 +29,17 @@ The touch screen is for doing (keyboard, lists, drawing); the top screen shows t
 | Beam | Send a note, contact, event, to-do or whole list (or a whole group: all contacts, the notes in a category…) to someone nearby, or receive them: another 3DS over local wireless (the sender shows a 6-digit code to type) or infrared (backs of the consoles together), or a Palm by infrared (**experimental: needs a real Palm to test**). Everything that arrives is shown first: Accept adds it as new items, Decline drops it. Also *Share…* in the item menus of Notes, Contacts, Calendar (events), Lists and To-Do. See [Beam](#beam) |
 | QR Scanner | Reads QR codes with the outer camera and shows what they hold, with the one or two useful things to do: a **link** (shown in full; save it as a note), a **contact** (vCard or MECARD: *Add to Contacts*, always as a new contact), an **event** (iCalendar/vCalendar: *Add to Calendar*), a **Wi-Fi network** (name and security; the password hidden until you tap; save as a note), a **2FA setup code** (handed to 2FA Codes, never kept anywhere else) or **text** (scrolls; save as a note). *Make a QR code* shows text, a link, a Wi-Fi network or a contact card for a phone to scan. Nothing is kept: no scan history. See *QR codes* below |
 | Tuner | A chromatic **tuner** from the microphone: the note, its octave and how many cents off it is on a needle (green within 5 cents), the frequency, and the nearest guitar string (E2 A2 D3 G3 B3 E4) lit; the reference A4 is 440 Hz, adjustable from 430 to 450 (SELECT goes back to 440). Pitch is found with YIN several times a second; the mic is on only while the Tuner tab shows (off on HOME and sleep, back on return). A **metronome** tab: 30–250 BPM (– / +, hold to go faster, or tap Tap / X on the beat), 1–12 beats per bar with the first accented (higher click, red dot), A starts and stops; clicks are synthesized and timed to the sample. L/R switch tabs |
+| Games | Quick games in one app: **Solitaire** (Klondike), **Sudoku**, **Mines**, **Word guess** (a daily five-letter word) and **Bricks** (a brick breaker). The list shows how each game is going; the top screen describes the selected one with its statistics. Every game saves itself when you leave, press HOME or close the lid. See [Games](#games) |
 
 **Today at a glance:** the launcher's top screen shows the clock, then a short summary of your day: a running focus session or timer, the next alarm (within a day, with how long until it), today's next events (or tomorrow's first), to-dos due today or overdue, what's left of this month's budget (if you set one), daily habits still to do, a countdown within a week and a nudge when today's journal entry isn't written yet. Only things with something to say get a row, and the four most important are shown (the clock grows back when there are fewer). The selected app sits in a strip below it with the usual X Actions / A Open. It refreshes when you come back from an app and every minute, and stays hidden while Folio is locked. Settings → *Today on home screen* turns it off for the big clock and app card.
 
 **Find** (launcher, or Y) searches tasks, contacts, notes, events, countdowns and habits at once (tap a result to see it on top, double tap or A to open it).
 
-**Quick actions:** hold an app on the launcher (or press X on it) for shortcuts into it: New alarm, Nightstand, start a 5-minute timer or a focus session, start/stop the stopwatch, new contact or *Share my card*, new note or scribble, new event, task, countdown or habit, record a memo, a level mode, Appearance or Lock now, write today's journal entry, a new list or your last one, add an expense, a tip calculator or unit converter, start sharing over Wi-Fi, a new login or *Generate a password* (no Passwords password needed: the generator stores nothing), show 2FA codes or add an account, or scan a QR code. Actions for Passwords, 2FA Codes and protected Journal/Expenses ask for that app's password first. Slide onto one and let go, or tap it; B or a tap elsewhere closes the menu.
+**Quick actions:** hold an app on the launcher (or press X on it) for shortcuts into it: New alarm, Nightstand, start a 5-minute timer or a focus session, start/stop the stopwatch, new contact or *Share my card*, new note or scribble, new event, task, countdown or habit, record a memo, a level mode, Appearance or Lock now, write today's journal entry, a new list or your last one, add an expense, a tip calculator or unit converter, start sharing over Wi-Fi, a new login or *Generate a password* (no Passwords password needed: the generator stores nothing), show 2FA codes or add an account, scan a QR code, or continue Solitaire. Actions for Passwords, 2FA Codes and protected Journal/Expenses ask for that app's password first. Slide onto one and let go, or tap it; B or a tap elsewhere closes the menu.
 
 **Calculator modes:** tap **Modes** (inside a mode, L/R also switch). Tap a field (or highlight it with the D-Pad and press A) and type with the keypad; the first digit replaces the old value, A or **Next** moves on, ± makes a number negative, **Reset** restores the mode's defaults. Results show on the top screen; the mode and values are remembered.
 
-**Rearranging apps:** choose *Rearrange apps* in that menu. The apps wobble; drag one by its icon to a new place (hold it at a side of the screen, or press L/R, for another page), or pick it up with A, move it with the D-Pad and put it down with A (B puts it back). Y or *Reset order* restores the default order (page 1: Calendar, To-Do, Notes, Lists, Clock, Timer, Calculator, Contacts, Journal, Expenses, Passwords, 2FA Codes; page 2: Habits, Countdowns, Stopwatch, Voice, QR Scanner, Transfer, Beam, Level, Tuner, Settings); B, START or Done finish. The order is kept in `launcher.json`.
+**Rearranging apps:** choose *Rearrange apps* in that menu. The apps wobble; drag one by its icon to a new place (hold it at a side of the screen, or press L/R, for another page), or pick it up with A, move it with the D-Pad and put it down with A (B puts it back). Y or *Reset order* restores the default order (page 1: Calendar, To-Do, Notes, Lists, Clock, Timer, Calculator, Contacts, Journal, Expenses, Passwords, 2FA Codes; page 2: Habits, Countdowns, Stopwatch, Voice, QR Scanner, Transfer, Beam, Level, Tuner, Games, Settings); B, START or Done finish. The order is kept in `launcher.json`.
 
 ## Beam
 
@@ -323,6 +324,37 @@ slow encoder. Then a background worker at the lowest priority compresses the mem
 
 ## Games
 
+The Games app (page 2 of the launcher) lists the games. Tap one to see it on the top
+screen and tap again (or press A) to play; B goes back. Each game keeps its own save,
+`sdmc:/3ds/Folio/games/<game>.json`, with the game in progress and its statistics (in
+backups too). Hold the Games tile for *Continue Solitaire*.
+
+### Solitaire
+
+Klondike: build the four suits up from ace to king on the foundations (top right),
+moving cards down the seven columns in alternating colours; only a king goes into an
+empty column. Turn 1 or 3 cards from the stock (*Menu*), as many passes as you like.
+
+- **Touch:** drag a card, or a run of cards, onto another pile (the place it will land
+  lights up). Tap a card to send it where it fits best: a foundation first, else a column.
+  Hold a card to send it up to its foundation. Tap the stock to turn cards; once it's
+  empty, tap its place to turn the waste back over.
+- **Buttons:** the D-Pad (or Circle Pad) moves a cursor between piles; up and down in a
+  column choose how many cards to take. A picks them up and puts them down (A on the same
+  pile, or B, puts them back), X sends the card to its best place, Y turns the stock,
+  L undoes, R finishes the game, SELECT opens the menu.
+- **Undo** (L or *Undo*) goes back as far as you like, up to the last 200 steps, which are
+  saved with the game.
+- **Finishing:** once every card is face up and the rest can be played out, it plays
+  itself to the end (also *Finish*, or R).
+- **Score:** +10 a card to a foundation, +5 from the waste to a column, +5 for turning a
+  card over, -15 from a foundation back down, -100 each pass through the stock (-20 when
+  turning 3), and a time bonus when you win. The top screen shows the time, moves, score,
+  the card in hand (big), games won and played, the best time and score, and your
+  winning streak. A game left unfinished for a new deal counts as lost.
+- **Saving:** the game is saved when you leave, on HOME, sleep and exit, and every
+  half minute while you play; it's there next time, undo history included.
+
 ### Bricks
 
 A brick breaker on the top screen. Knock out every breakable brick to clear a level; 15
@@ -586,6 +618,8 @@ QR codes: `qr` opens the QR Scanner; `qr/fake/<url|vcard|mecard|event|wifi|otp|t
 showing that kind of code (the emulator's camera settings are left alone), `/hold` keeps scanning and `/timing`
 shows the decode time; `qrshow/<contact|event|note|list|todo|wifi|link|secret|long>` shows a code (`/shown` reveals
 the 2FA one).
+Games: `games` opens the list, `solitaire` a game (`/demo`: part way through with a run picked
+up, never saved; `/demo/won`: the end of a game).
 
 `tools/test.sh` runs the host unit tests, including the handwriting recognizer against a
 synthetic messy writer and (with jansson and OpenSSL's libcrypto installed) a check that
@@ -695,6 +729,9 @@ Done saves the text and what was learned from it; if that takes a moment, a smal
                     the QR Scanner app, showing codes (QrShare) and 2FA Codes' scan/export (CodesQr)
     source/games/   games: BricksScene and its host-tested rules and physics (BricksLogic)
     source/third_party/  quirc (QR decoding) and qrcodegen (QR encoding), unchanged, with licences
+    source/games/   the Games app: GamesScene (the list), GameList (the games, their badges,
+                    save paths), Solitaire (SolitaireScene, CardArt: cards from primitives,
+                    host-tested SolitaireLogic: rules, deals, undo, auto-finish, save format)
     tests/          host-side unit tests
     meta/           .cia banner and settings
     romfs/          English word list for handwriting; the EFF large wordlist (passphrases) and its licence
