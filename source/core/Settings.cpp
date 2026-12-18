@@ -12,10 +12,14 @@ Settings& settings() { return g_settings; }
 
 void Settings::load()
 {
+    firstRun = !storage::exists(storage::path(kFile));
     json::Ref root = json::load(storage::path(kFile));
     if (!root) return;
     json_t* r = root.get();
     use24h = json::boolean(r, "use24h", use24h);
+    dayFirst = json::boolean(r, "dayFirst", dayFirst);
+    currency = json::str(r, "currency", currency.c_str());
+    if (currency.empty()) currency = "$";
     sounds = json::boolean(r, "sounds", sounds);
     theme = (int)json::integer(r, "theme", theme);
     homeGlance = json::boolean(r, "homeGlance", homeGlance);
@@ -58,6 +62,8 @@ bool Settings::save() const
     json::Ref root(json_object());
     json_t* r = root.get();
     json::set(r, "use24h", use24h);
+    json::set(r, "dayFirst", dayFirst);
+    json::set(r, "currency", currency);
     json::set(r, "sounds", sounds);
     json::set(r, "theme", theme);
     json::set(r, "homeGlance", homeGlance);

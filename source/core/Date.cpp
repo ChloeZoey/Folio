@@ -11,6 +11,24 @@ namespace {
 const char* const kMonthsShort[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
                                     "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
 const char* const kWeekdaysShort[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+bool g_dayFirst = false;
+}
+
+void setDayFirst(bool on) { g_dayFirst = on; }
+bool dayFirst() { return g_dayFirst; }
+
+std::string monthDay(int m, int d, bool fullMonth)
+{
+    const char* name = fullMonth ? rtc::monthName(((m - 1) % 12 + 12) % 12) : monthShort(m);
+    char buf[32];
+    if (g_dayFirst) snprintf(buf, sizeof buf, "%d %s", d, name);
+    else snprintf(buf, sizeof buf, "%s %d", name, d);
+    return buf;
+}
+
+std::string monthDayYear(int y, int m, int d, bool fullMonth)
+{
+    return monthDay(m, d, fullMonth) + (g_dayFirst ? " " : ", ") + std::to_string(y);
 }
 
 bool isLeap(int y) { return (y % 4 == 0 && y % 100 != 0) || y % 400 == 0; }
@@ -88,7 +106,8 @@ std::string formatShort(int packed)
     if (!packed) return "";
     Ymd a = unpack(packed);
     char buf[32];
-    snprintf(buf, sizeof buf, "%s, %s %d", weekdayShort(weekday(a.y, a.m, a.d)), monthShort(a.m), a.d);
+    snprintf(buf, sizeof buf, "%s%s %s", weekdayShort(weekday(a.y, a.m, a.d)), g_dayFirst ? "" : ",",
+             monthDay(a.m, a.d).c_str());
     return buf;
 }
 
@@ -96,9 +115,7 @@ std::string formatLong(int packed)
 {
     if (!packed) return "";
     Ymd a = unpack(packed);
-    char buf[40];
-    snprintf(buf, sizeof buf, "%s %d, %d", rtc::monthName(a.m - 1), a.d, a.y);
-    return buf;
+    return monthDayYear(a.y, a.m, a.d, true);
 }
 
 std::string relative(int packed)

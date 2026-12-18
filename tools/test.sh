@@ -5,6 +5,8 @@ cd "$(dirname "$0")/.."
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
 CXX="g++ -std=c++17 -Wall -Wextra"
+$CXX -Itests/stubs -Isource tests/consoledefaults_test.cpp source/core/ConsoleDefaults.cpp source/core/Date.cpp -o "$out/consoledefaults_test"
+"$out/consoledefaults_test"
 $CXX -Isource tests/calc_test.cpp source/apps/CalcEngine.cpp -o "$out/calc_test"
 "$out/calc_test"
 # tests/stubs comes first so core/Clock.hpp resolves to the host stub.

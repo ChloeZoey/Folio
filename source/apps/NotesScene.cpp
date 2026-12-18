@@ -39,7 +39,7 @@ std::string when(long long ms)
     const LocalTime t = rtc::fromMs(ms);
     char buf[32];
     if (rtc::dayStart((s64)rtc::nowMs()) == rtc::dayStart(ms)) rtc::formatTime(buf, sizeof buf, t, settings().use24h);
-    else snprintf(buf, sizeof buf, "%s %d", date::monthShort(t.month + 1), t.day);
+    else snprintf(buf, sizeof buf, "%s", date::monthDay(t.month + 1, t.day).c_str());
     return buf;
 }
 

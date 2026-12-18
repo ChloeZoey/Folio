@@ -134,7 +134,7 @@ std::string describe(const std::string& name)
     if (sscanf(name.c_str(), "%4d-%2d-%2d_%2d%2d%2d", &y, &mo, &d, &h, &mi, &s) < 5) return name;
     char hm[16];
     rtc::formatHM(hm, sizeof hm, h, mi, settings().use24h);
-    std::string out = date::monthShort(mo) + std::string(" ") + std::to_string(d) + ", " + std::to_string(y) + " at " + hm;
+    std::string out = date::monthDayYear(y, mo, d) + " at " + hm;
     if (name.find("before-restore") != std::string::npos) out += " (auto)";
     return out;
 }

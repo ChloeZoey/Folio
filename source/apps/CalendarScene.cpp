@@ -400,8 +400,9 @@ void CalendarScene::drawWeek(Gfx& g)
     const int weekEnd = date::addDays(weekStart, 6);
     const date::Ymd a = date::unpack(weekStart), b = date::unpack(weekEnd);
     char head[48];
-    if (a.m == b.m) snprintf(head, sizeof head, "%s %d - %d", date::monthShort(a.m), a.d, b.d);
-    else snprintf(head, sizeof head, "%s %d - %s %d", date::monthShort(a.m), a.d, date::monthShort(b.m), b.d);
+    if (a.m == b.m && date::dayFirst()) snprintf(head, sizeof head, "%d - %d %s", a.d, b.d, date::monthShort(a.m));
+    else if (a.m == b.m) snprintf(head, sizeof head, "%s %d - %d", date::monthShort(a.m), a.d, b.d);
+    else snprintf(head, sizeof head, "%s - %s", date::monthDay(a.m, a.d).c_str(), date::monthDay(b.m, b.d).c_str());
     drawChip(g, 6, kNavY, 40, kNavH, "<", false, false, kAccentCal);
     drawChip(g, 274, kNavY, 40, kNavH, ">", false, false, kAccentCal);
     g.text(head, 160, kNavY + 2, 0.6f, kInk, Align::Center);

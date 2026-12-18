@@ -10,7 +10,9 @@
 #include "core/Backlight.hpp"
 #include "core/BatteryWatch.hpp"
 #include "core/Clock.hpp"
+#include "core/ConsoleDefaults.hpp"
 #include "core/Crypto.hpp"
+#include "core/Date.hpp"
 #include "core/DebugOpen.hpp"
 #include "core/Json.hpp"
 #include "core/Lock.hpp"
@@ -87,6 +89,8 @@ bool App::init()
     romfsOk_ = R_SUCCEEDED(romfsInit());
     storage::init();
     settings().load();
+    consoledefaults::applyOnFirstRun();   // 12/24-hour, date order, currency from the console's settings
+    date::setDayFirst(settings().dayFirst);
     hwstore::preload();   // dictionary for word suggestions/handwriting, in the background
     crypto::init();
     sound::init();
@@ -289,6 +293,7 @@ void App::update(float dt)
         }
         if ((want == 1) != theme::g_dark) theme::applyTheme(want);
     }
+    date::setDayFirst(settings().dayFirst);
     if (backFromAway_) {
         backFromAway_ = false;
         const u64 away = awayStartMs_ ? rtc::nowMs() - awayStartMs_ : 0;

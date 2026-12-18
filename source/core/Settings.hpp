@@ -6,6 +6,8 @@
 struct Settings {
     // General
     bool use24h = false;
+    bool dayFirst = false;         // dates as "16 Dec" instead of "Dec 16" (date::setDayFirst)
+    std::string currency = "$";    // Expenses' symbol until it has its own (expenses.json)
     bool sounds = true;
     int theme = 0;                 // 0 = light, 1 = dark, 2 = auto (dark 8 PM - 7 AM)
     bool homeGlance = true;        // home screen top: today at a glance (alarm, events, to-dos...)
@@ -47,6 +49,10 @@ struct Settings {
     int phraseWords = 5;
     int phraseSep = 1;             // pwgen::kSeparators index ("-")
     bool phraseCaps = false, phraseExtra = false;
+
+    // Not saved: settings.json didn't exist when load() ran (Folio's first
+    // start, or the file was deleted), so App picks defaults from the console.
+    bool firstRun = false;
 
     void load();
     bool save() const;

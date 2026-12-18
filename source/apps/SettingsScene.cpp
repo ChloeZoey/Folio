@@ -14,6 +14,7 @@
 #include "apps/ZonePickerScene.hpp"
 #include "core/App.hpp"
 #include "core/Backup.hpp"
+#include "core/Date.hpp"
 #include "core/Lock.hpp"
 #include "core/Settings.hpp"
 #include "core/Sound.hpp"
@@ -31,7 +32,7 @@ using namespace theme;
 
 namespace {
 const u32 kAccentSet = hex(0x5E6E86);
-enum Row { Clock24, Sounds, TimerSound, Suggest, Appearance, HomeGlance, Zone, LockRow, LockAfter, LockLid, BackupRow,
+enum Row { Clock24, DateOrder, Sounds, TimerSound, Suggest, Appearance, HomeGlance, Zone, LockRow, LockAfter, LockLid, BackupRow,
            BatteryRow, AdvancedRow, About, kRows };
 const int kLockAfterChoices[] = {0, 1, 5, 15, 60};
 
@@ -179,6 +180,17 @@ void SettingsScene::activate(App& app, int row)
     Settings& s = settings();
     switch (row) {
     case Clock24: s.use24h = !s.use24h; s.save(); sound::play(Sfx::Toggle); break;
+    case DateOrder:
+        sound::play(Sfx::Open);
+        app.push(std::make_unique<ActionSheetScene>("Date order",
+            std::vector<std::string>{"Dec 16, 2026 (month first)", "16 Dec 2026 (day first)"}, s.dayFirst ? 1 : 0,
+            [](App&, int pick) {
+                if (pick < 0) return;
+                settings().dayFirst = pick == 1;
+                settings().save();
+                date::setDayFirst(settings().dayFirst);
+            }));
+        break;
     case Sounds: s.sounds = !s.sounds; s.save(); sound::play(Sfx::Toggle); break;
     case TimerSound: {   // pick from the list; the choice plays
         std::vector<std::string> names;
@@ -249,6 +261,9 @@ void SettingsScene::drawTop(Gfx& g)
     struct Help { const char* title; const char* body; };
     static const Help kHelp[kRows] = {
         {"24-hour clock", "Show times as 18:30 instead of 6:30 PM, everywhere in Folio."},
+        {"Date order", "Month first (Dec 16, 2026) or day first (16 Dec 2026), everywhere Folio writes a date out. "
+                       "On first start Folio picks this, the clock and the Expenses currency to match your console's "
+                       "country."},
         {"Sounds", "Taps, clicks and chimes. Alarms and timers always ring, even with sounds off."},
         {"Timer sound", "What a finished timer plays. Tap to choose from the list; each one plays when you pick it. "
                         "Rings start a little softer and swell to full volume within a few seconds. "
@@ -309,7 +324,7 @@ void SettingsScene::drawBottom(Gfx& g)
     const Settings& s = settings();
     const int pressed = list_.pressedRow();
     list_.draw(g, [&](Gfx& g, int i, float x, float y, float w, float h, bool sel) {
-        static const char* const kLabels[kRows] = {"24-hour clock", "Sounds", "Timer sound", "Word suggestions", "Appearance", "Today on home screen", "Your time zone", "Password lock",
+        static const char* const kLabels[kRows] = {"24-hour clock", "Date order", "Sounds", "Timer sound", "Word suggestions", "Appearance", "Today on home screen", "Your time zone", "Password lock",
                                                    "Lock after sleep", "Lock when lid closes", "Backup & restore",
                                                    "Low battery reminder", "Advanced", "About Folio"};
         g.roundRect(x + 2, y + 2, w - 10, h - 4, 9,
@@ -318,6 +333,7 @@ void SettingsScene::drawBottom(Gfx& g)
         const float vy = y + (h - g.lineHeight(0.46f)) * 0.5f;
         switch (i) {
         case Clock24: drawToggle(g, x + w - 58, y + 6, s.use24h, kAccentSet, false); break;
+        case DateOrder: g.text(s.dayFirst ? "16 Dec" : "Dec 16", x + w - 18, vy, 0.46f, kInkSoft, Align::Right); break;
         case Sounds: drawToggle(g, x + w - 58, y + 6, s.sounds, kAccentSet, false); break;
         case TimerSound: g.text(sound::toneName(s.timerSound), x + w - 18, vy, 0.46f, kInkSoft, Align::Right); break;
         case Suggest: drawToggle(g, x + w - 58, y + 6, s.wordSuggestions, kAccentSet, false); break;
