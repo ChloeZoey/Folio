@@ -24,6 +24,7 @@ constexpr float kExtentSlack = 0.18f;     // mismatch that costs nothing
 constexpr float kSpaceGap = 0.85f;        // gap (line units) that means a new word
 constexpr float kWeakSpace = 1.4f;        // a gap below this may still be inside a word...
 constexpr float kJoinBias = 0.1f;         // ...when reading it as one word costs less than this more
+constexpr float kJoinPerGap = 0.3f;       // (and this per line unit of gap above kSpaceGap)
 constexpr float kMixPenalty = 0.8f;       // digit next to a letter
 constexpr float kCaseUpPenalty = 0.7f;    // capital right after a lowercase letter
 constexpr float kCaseDownPenalty = 0.35f; // lowercase after two capitals ("HELlo")
@@ -32,13 +33,14 @@ constexpr float kCapStartPenalty = 0.1f;  // a word starting with a capital (whe
 constexpr float kCapTwinPenalty = 0.03f;  // the same for letters whose capital is only bigger (o, s, z...)
 constexpr float kLeadPunctPenalty = 0.3f; // a word starting with . , ! ? ; :
 constexpr float kOddWordPenalty = 0.3f;   // unknown word with an apostrophe or mixed case inside
-constexpr float kOverlapJoin = 0.7f;      // strokes overlapping this much (of the narrower) are one character
+constexpr float kOverlapJoin = 0.6f;      // strokes overlapping this much (of the narrower) are one character
 constexpr float kOverlapJoin2 = 0.8f;     // ...and atoms overlapping this much
 constexpr float kSmallMark = 0.4f;     // strokes smaller than this are marks (. , ' :)
 constexpr float kWordBonus = 0.25f;      // known word
 constexpr float kWordBonusPerChar = 0.08f;
 constexpr float kDictBonus = 0.12f;       // any dictionary word
 constexpr float kDictBonusPerChar = 0.05f;
+constexpr float kLoneLetterBonus = 0.5f;  // share of that for a single letter other than a or I
 constexpr float kRarePunct = 0.15f;      // prior against less common symbols
 constexpr float kCharCost = 0.12f;
 constexpr float kWidthVariants[] = {0.55f};   // (the shapes from real handwriting cover wider ones)
@@ -868,9 +870,14 @@ std::vector<Recognizer::Reading> Recognizer::decodeWord(const std::vector<Stroke
         // Numbers count as known words too.
         const bool number = !core.empty() && std::all_of(core.begin(), core.end(), [](char c) { return isdigit((unsigned char)c) || strchr(":.,/-", c); }) &&
                             isdigit((unsigned char)core[0]) && isdigit((unsigned char)core.back());
+        // (Single letters are in the dictionary, but only "a" and "I" are
+        // words people write on their own.)
         const int rank = core.empty() ? 0 : number ? 1 : lexicon_.rank(core);
         const float len = (float)std::min<size_t>(core.size(), 8);
         s.bonus = rank == 2 ? kWordBonus + kWordBonusPerChar * len : rank == 1 ? kDictBonus + kDictBonusPerChar * len : 0;
+        // Single letters are in the dictionary, but only "a" and "I" are
+        // words people often write on their own.
+        if (core.size() == 1 && isalpha((unsigned char)core[0]) && rank < 2) s.bonus *= kLoneLetterBonus;
         // A known word must also be written in a sensible case: all lower,
         // all caps, or capitalized ("tHe" or "ThE" is no "the").
         bool lowerAfterFirst = true, allUpper = true;
@@ -927,7 +934,8 @@ float Recognizer::read(const std::vector<Stroke>& strokes, bool capitalizeFirst,
         std::vector<Reading> w = decodeWord(strokes, atoms, i, j, capitalizeFirst && words.empty());
         if (weak && !w.empty() && !words.back().empty()) {
             std::vector<Reading> joined = decodeWord(strokes, atoms, starts.back(), j, capitalizeFirst && words.size() == 1);
-            if (!joined.empty() && joined[0].cost + kJoinBias < words.back()[0].cost + w[0].cost) {
+            const float gap = atoms[i].x0 - atoms[i - 1].x1;
+            if (!joined.empty() && joined[0].cost + kJoinBias + kJoinPerGap * (gap - kSpaceGap) < words.back()[0].cost + w[0].cost) {
                 words.back() = std::move(joined);
                 i = j;
                 continue;
