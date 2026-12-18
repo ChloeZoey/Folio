@@ -83,3 +83,17 @@ Tick what works; note anything odd (and the console: Old 3DS or New 3DS).
 - [ ] No false alarms: type while walking around, tilt the console, put it down on a table,
       tap hard on the screen: no "Undo typing?". Settings → Shake to undo off: shaking does nothing.
 - [ ] The Level still works after using the editor (the accelerometer is shared).
+
+## 10. Tuner and metronome (new app)
+- [ ] Tuner: play (or sing, or use a phone tone generator at 440 Hz) A4: reads A 4, within a
+      couple of cents, needle steady. Try a guitar's six open strings (E2 is the hardest): the
+      right string lights up; the needle doesn't jump about. Note the console (Old/New 3DS).
+- [ ] A4 – / +: 432 Hz makes a 432 Hz tone read "In tune". SELECT goes back to 440.
+- [ ] Silence or talking: no note (or a brief one), "Play a note".
+- [ ] The screen stays smooth while listening (no stutter) on an Old 3DS.
+- [ ] HOME and back, sleep and wake: the tuner listens again; Voice still records afterwards.
+- [ ] Metronome: Start at 60 BPM next to a phone metronome/clock for a minute: no drift, even
+      clicks, the first beat higher. Change tempo while running: it follows within a beat.
+      Tap tempo (X or Tap) four times at a steady pace gives that tempo. 250 BPM still clean.
+- [ ] The beat dots light with the click (not visibly early or late).
+- [ ] Leaving the app, HOME or sleep stops the clicks.

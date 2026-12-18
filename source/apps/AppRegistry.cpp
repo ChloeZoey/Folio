@@ -28,7 +28,9 @@
 #include "apps/TimerScene.hpp"
 #include "apps/TodoScene.hpp"
 #include "apps/TransferScene.hpp"
+#include "apps/TunerScene.hpp"
 #include "core/Busy.hpp"
+#include "core/DebugOpen.hpp"
 #include "scenes/PlaceholderScene.hpp"
 #include "ui/Theme.hpp"
 
@@ -100,6 +102,9 @@ const AppInfo kApps[] = {
     {"QR Scanner", "Read QR codes with the outer camera, and show your own for a phone to scan.",
      IconId::Qr, hex(0x38B6D6), hex(0x0F7896), 7,
      {"Links, contacts, events, Wi-Fi", "2FA setup codes to 2FA Codes", "Make a code for a phone", "Nothing kept: no history"}},
+    {"Tuner", "A chromatic tuner from the microphone, and a metronome.",
+     IconId::Tuner, hex(0xF5C04A), hex(0xC7820E), 7,
+     {"Note, octave and cents", "Guitar strings, A4 430-450 Hz", "Metronome 30-250 BPM", "Tap tempo, accented beat"}},
 };
 
 } // namespace
@@ -167,6 +172,7 @@ std::unique_ptr<Scene> create(int index)
     case IconId::Shield: return std::make_unique<CodesScene>();
     case IconId::Beam: return std::make_unique<BeamScene>();
     case IconId::Qr: return std::make_unique<QrScannerScene>();
+    case IconId::Tuner: return std::make_unique<TunerScene>(debugFlag("/metronome") ? TunerScene::MetronomeTab : TunerScene::TunerTab);
     default:
         return std::make_unique<PlaceholderScene>(info);
     }
