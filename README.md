@@ -369,6 +369,12 @@ stays sharp at any size; SIL Open Font License, see `romfs/font/LICENSE.txt`). T
 system font is only used for the button icons, so text looks the same on a console and in
 emulators that lack the system font. `tools/make_fonts.sh` rebuilds the fonts.
 
+## License
+
+Folio's own code is under the MIT License (see `LICENSE`). The libraries, fonts, word lists
+and handwriting data built into it keep their own licenses, listed below; their notices must
+stay with any copy.
+
 ## Open-source credits
 
 Settings → About Folio → Open-source credits lists everything built into Folio, with each
