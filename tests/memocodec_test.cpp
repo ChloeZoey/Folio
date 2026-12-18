@@ -1,8 +1,11 @@
 // Host-side tests for compressed voice memos (apps/MemoCodec: the 11/10
-// resampler, the Ogg Opus writer and reader, seeking, damaged files).
+// resampler, the Ogg Opus writer and reader, seeking, damaged files; and
+// MemoClip filled out of order, the way memos::Loader decodes while playing).
 // Run: tools/test.sh (links the PC's libopus). `memocodec_test --bench`
 // times a minute of speech-like audio; `--write <file>` saves a sample .opus.
 #include "apps/MemoCodec.hpp"
+#include "apps/MemoFormat.hpp"
+#include "apps/MemoStore.hpp"
 
 #include <chrono>
 #include <cmath>
@@ -313,6 +316,65 @@ int main(int argc, char** argv)
         int n;
         while ((n = d.read(buf.data(), 2400)) > 0) again.insert(again.end(), buf.begin(), buf.begin() + n);
         CHECK(n == 0 && again == dec);
+    }
+
+    // ---- MemoClip filled the way memos::Loader does it: the block the player
+    // wants first, then the rest; readyFrom only covers what's ready.
+    {
+        MemoClip clip;
+        CHECK(clip.allocate((uint32_t)dec.size(), kRateHz));
+        CHECK(clip.rate() == kRateHz && clip.samples() == dec.size());
+        const size_t blocks = clip.blocks();
+        CHECK(blocks == (dec.size() + memofmt::kChunkSamples - 1) / memofmt::kChunkSamples && blocks >= 10);
+        CHECK(clip.readyFrom(0, 4096) == 0 && !clip.allReady());
+        MemorySource src(file);
+        Decoder d;
+        CHECK(d.open(&src));
+        clip.want((uint32_t)(dec.size() * 6 / 10));   // the player jumped ahead
+        std::vector<long> order;
+        long i;
+        int steps = 0;
+        while ((i = clip.nextToFill()) >= 0 && steps++ < 100) {
+            order.push_back(i);
+            const uint32_t start = (uint32_t)i * memofmt::kChunkSamples;
+            if (d.position() != start) CHECK(d.seek(start));
+            const uint32_t n = clip.blockSamples((size_t)i);
+            uint32_t got = 0;
+            while (got < n) {
+                const int k = d.read(clip.blockData((size_t)i) + got, (int)std::min<uint32_t>(n - got, 4096));
+                if (k <= 0) break;
+                got += (uint32_t)k;
+            }
+            CHECK(got == n);
+            clip.markReady((size_t)i);
+            if (order.size() == 2) {
+                // Ready from the wanted block on, not before it.
+                const uint32_t w = clip.wanted();
+                CHECK(clip.readyFrom(w, 100000) == std::min<uint32_t>(2 * memofmt::kChunkSamples - w % memofmt::kChunkSamples,
+                                                                       clip.samples() - w));
+                CHECK(clip.readyFrom(0, 100) == 0);
+                clip.want(1000);   // then back near the start
+            }
+        }
+        const long first = (long)(dec.size() * 6 / 10 / memofmt::kChunkSamples);
+        CHECK(order.size() == blocks && order[0] == first && order[1] == first + 1 && order[2] == 0 && order[3] == 1);
+        CHECK(clip.allReady() && clip.nextToFill() == -1 && clip.readyFrom(5, 4096) == 4096);
+        // Blocks decoded straight on from the start are bit-identical to a
+        // whole decode; where it jumped, the 80 ms preroll keeps it close.
+        std::vector<int16_t> all(dec.size());
+        clip.copyOut(0, all.data(), (uint32_t)all.size());
+        CHECK(std::equal(all.begin(), all.begin() + first * memofmt::kChunkSamples, dec.begin()));
+        const double snr = snrDb(dec.data(), all.data(), all.size());
+        printf("memocodec: decoded out of order vs straight through: SNR %.1f dB\n", snr);
+        CHECK(snr > 25);
+        // A plain (recorded) clip is ready everywhere.
+        MemoClip rec;
+        rec.reserve(5000);
+        CHECK(rec.append(mic.data(), 5000));
+        CHECK(rec.allReady() && rec.readyFrom(100, 4096) == 4096 && rec.nextToFill() == -1);
+        CHECK(rec.rate() == memofmt::kRateHz);
+        rec.swap(clip);
+        CHECK(rec.rate() == kRateHz && clip.rate() == memofmt::kRateHz && rec.samples() == dec.size());
     }
 
     // ---- damaged files are refused, never played as a clean end.

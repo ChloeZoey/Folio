@@ -435,6 +435,7 @@ void debugAutoOpen(App& app)
     if (strcmp(base, "credits") == 0) {
         auto c = std::make_unique<CreditsScene>();
         if (debugFlag("/last")) c->selectLast();
+        if (debugFlag("/opus")) c->selectNamed("Opus");
         app.push(std::move(c));
         return;
     }

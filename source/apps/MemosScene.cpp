@@ -148,10 +148,8 @@ void MemosScene::compressOld(App& app)
     if (n == 0) return;
     // ~16 kbps of speech: about 2 KB a second.
     const long long after = seconds * 2000 + n * 1024;
-    char body[400];
-    snprintf(body, sizeof body,
-             "%d memo%s recorded before compression take %s. Compressed (Opus, clear speech) they'd take about %s.\n\n"
-             "It runs in the background; each recording is kept until its compressed copy is saved and checked.",
+    char body[200];
+    snprintf(body, sizeof body, "%d older memo%s: %s now, about %s compressed. Each is kept as it is until its copy is checked.",
              n, n == 1 ? "" : "s", sizeText(bytes).c_str(), sizeText(std::min(after, bytes)).c_str());
     app.push(std::make_unique<DialogScene>("Compress old memos?", body, "Compress", "Cancel", [this](App& a, bool ok) {
         if (!ok) return;
@@ -327,9 +325,15 @@ void MemosScene::togglePlay(App& app, int id)
 
 void MemosScene::debugPlay(App& app)
 {
-    const int id = selectedId();
-    if (!ensureLoaded(app, id)) return;
-    audio_->play(&clip_, clip_.samples() / 2);
+    // Once the selected memo is compressed: play it from a quarter of the way.
+    auto it = info_.find(selectedId());
+    if (it == info_.end() || it->second.format != memos::Format::Opus) {
+        debugPlay_ = true;
+        return;
+    }
+    debugPlay_ = false;
+    if (!ensureLoaded(app, selectedId())) return;
+    audio_->play(&clip_, clip_.samples() / 4);
 }
 
 void MemosScene::skip(App& app, float seconds)
@@ -410,6 +414,7 @@ void MemosScene::update(App& app, const Input& in, float dt)
     }
 
     pollCompression(app);
+    if (debugPlay_) debugPlay(app);
     if (loader_ && loader_->failed()) {   // a compressed memo turned out damaged part-way
         unload();
         sound::play(Sfx::Error);

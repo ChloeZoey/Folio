@@ -31,7 +31,7 @@ for l in -lopus -l:libopus.so.0; do
   if echo 'int main(){}' | g++ -x c++ - $l -o "$out/has_opus" 2>/dev/null; then olib=$l; break; fi
 done
 if [ -n "$olib" ]; then
-  $CXX -O2 -D_GLIBCXX_ASSERTIONS -Itests/stubs -Isource tests/memocodec_test.cpp source/apps/MemoCodec.cpp $olib -o "$out/memocodec_test"
+  $CXX -O2 -D_GLIBCXX_ASSERTIONS -Itests/stubs -Isource tests/memocodec_test.cpp source/apps/MemoCodec.cpp source/apps/MemoClip.cpp $olib -o "$out/memocodec_test"
   "$out/memocodec_test"
 else
   echo "memocodec_test: skipped (needs libopus, e.g. opus / libopus0)"

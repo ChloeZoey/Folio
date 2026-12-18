@@ -65,16 +65,6 @@ struct Loader::Impl {
     size_t blocks = 0;
     std::vector<int16_t> buf;
 
-    // The next block to decode: the first not ready at or after where the
-    // player wants to be, else the first not ready at all. -1: all done.
-    long pick() const
-    {
-        const size_t from = std::min(clip->wanted() / memofmt::kChunkSamples, (uint32_t)blocks);
-        for (size_t i = from; i < blocks; i++) if (!clip->ready(i)) return (long)i;
-        for (size_t i = 0; i < from; i++) if (!clip->ready(i)) return (long)i;
-        return -1;
-    }
-
     bool decodeBlock(size_t i)
     {
         const uint32_t start = (uint32_t)i * memofmt::kChunkSamples;
@@ -97,7 +87,7 @@ struct Loader::Impl {
     {
         Impl* self = (Impl*)p;
         while (!self->quit.load()) {
-            const long i = self->pick();
+            const long i = self->clip->nextToFill();   // where the player wants to be first
             if (i < 0) break;
             if (!self->decodeBlock((size_t)i)) {
                 if (!self->quit.load()) self->failed.store(true);

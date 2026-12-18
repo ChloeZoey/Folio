@@ -154,3 +154,34 @@ Tick what works; note anything odd (and the console: Old 3DS or New 3DS).
       Tap tempo (X or Tap) four times at a steady pace gives that tempo. 250 BPM still clean.
 - [ ] The beat dots light with the click (not visibly early or late).
 - [ ] Leaving the app, HOME or sleep stops the clicks.
+
+## 12. Voice memo compression (Old 3DS first)
+Note the console (Old/New 3DS) for each result. Try with data encryption on and off.
+- [ ] Record a long memo (5-10 minutes) while talking, with pauses: the level meter and
+      waveform keep moving; no gaps or clicks when it plays back (listen around minute marks).
+      Stop: "Memo saved" straight away.
+- [ ] Right after saving, the top screen shows "Compressing NN%". Time how long it takes
+      to finish for the long memo (it should be a few minutes at most for 10 minutes; it
+      only runs while the screen is idle). The menu, list and scrolling stay smooth meanwhile.
+      When done, the line shows the size (about 100 KB a minute).
+- [ ] Record a second memo while the first is still compressing: recording is unaffected.
+- [ ] Leave Voice or close Folio mid-compression, reopen Voice: the memo still plays (from
+      its .wav) and compression starts over and finishes. No .part files remain in
+      sdmc:/3ds/Folio/memos/ afterwards.
+- [ ] Play the compressed long memo: it starts at once, no stutter or dropouts to the end.
+      Push the Circle Pad right to scrub near the end straight after opening it: it may say
+      "Loading..." briefly, then plays from there. Scrub back and forth, drag the bar, skip
+      with L/R: lands where expected, sounds right, the time shown matches.
+- [ ] Speech sounds clear (a little "phone-like" is expected); compare with an old memo.
+- [ ] Old memos: with memos from an earlier build, Options (Y) > "Compress old memos...":
+      the sizes look right; Compress; they keep playing meanwhile; the toast reports the
+      space saved. The option is gone afterwards.
+- [ ] Delete a memo while it is being compressed: it goes, no error, nothing left on the card.
+- [ ] Transfer > Voice memos: for a compressed memo, "Opus" downloads a small .opus that
+      plays on a phone and a PC (VLC/browser), as long as on the 3DS; "WAV" downloads a
+      .wav that plays anywhere, same length. An old memo downloads as WAV only. The 3DS
+      screen stays smooth while downloading.
+- [ ] Transfer full backup (.tar) and Settings > Backup & restore while a memo is
+      compressing: both finish; the backup has the memo (.wav or .opus); restoring it plays.
+- [ ] Settings: turn data encryption on (or off) with compressed memos: they still play
+      afterwards, and download from Transfer.

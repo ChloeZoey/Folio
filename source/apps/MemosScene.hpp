@@ -67,6 +67,7 @@ private:
     std::map<int, memos::AudioInfo> info_;
     int compressDone_ = -1;            // memos::compressState().done when info_ was read
     bool reportCompress_ = false;      // "Compress old memos" running: say how it went
+    bool debugPlay_ = false;
 
     bool recording_ = false;           // a recording was started and isn't saved yet
     long long recStart_ = 0;

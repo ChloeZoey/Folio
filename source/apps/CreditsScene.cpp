@@ -2,6 +2,7 @@
 
 #include <3ds.h>
 #include <cstdio>
+#include <cstring>
 
 #include "core/App.hpp"
 #include "core/Credits.hpp"
@@ -26,6 +27,13 @@ CreditsScene::CreditsScene()
 }
 
 void CreditsScene::selectLast() { list_.setSelected((int)credits::all().size() - 1); }
+
+void CreditsScene::selectNamed(const char* prefix)
+{
+    const auto& all = credits::all();
+    for (size_t i = 0; i < all.size(); i++)
+        if (strncmp(all[i].name, prefix, strlen(prefix)) == 0) { list_.setSelected((int)i); return; }
+}
 
 // Only the selected entry's text is kept (Newlib's notices are ~80 KB).
 void CreditsScene::loadLicense()

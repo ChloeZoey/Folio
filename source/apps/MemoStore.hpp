@@ -58,6 +58,9 @@ public:
     uint32_t readyFrom(uint32_t from, uint32_t max) const;
     void want(uint32_t sample) const { want_.store(sample); }
     uint32_t wanted() const { return want_.load(); }
+    // The block to fill next: the first not ready at or after the wanted
+    // sample, else the first not ready at all. -1: every block is ready.
+    long nextToFill() const;
 
 private:
     std::vector<int16_t*> chunks_;

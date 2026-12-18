@@ -18,6 +18,7 @@ public:
     void drawBottom(Gfx& g) override;
     const char* title() const override { return "Credits"; }
     void selectLast();       // debug: show the last entry
+    void selectNamed(const char* prefix);   // debug: the first entry whose name starts so
 
 private:
     void loadLicense();
