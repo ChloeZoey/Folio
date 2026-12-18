@@ -11,6 +11,7 @@
 
 #include "apps/DataStores.hpp"
 #include "apps/FindSearch.hpp"
+#include "apps/MemoCodec.hpp"
 #include "apps/MemoFormat.hpp"
 #include "apps/MemoStore.hpp"
 #include "apps/TransferImage.hpp"
@@ -222,7 +223,7 @@ std::string homePage()
     o += "<div class=\"card\"><h2>Download</h2><ul>"
          "<li><a href=\"/contacts.vcf\">Contacts</a> <span class=\"meta\">vCard (.vcf)</span></li>"
          "<li><a href=\"/calendar.ics\">Calendar</a> <span class=\"meta\">iCalendar (.ics)</span></li>"
-         "<li><a href=\"/memos\">Voice memos</a> <span class=\"meta\">WAV, one at a time</span></li>"
+         "<li><a href=\"/memos\">Voice memos</a> <span class=\"meta\">Opus or WAV, one at a time</span></li>"
          "<li><a href=\"/notes\">Scribbles</a> <span class=\"meta\">SVG or PNG, under each one on the Notes "
          "page</span></li>"
          "<li><a href=\"/expenses.csv?m=" + monthKey(t.y, t.m) + "\">Expenses this month</a> "
@@ -540,12 +541,16 @@ std::string memosPage()
     std::string o = "<h1>Voice memos</h1>";
     if (memos::blocked()) return o + "<div class=\"card\"><p class=\"err\">The memos couldn't be read on the 3DS.</p></div>";
     if (memos::all().empty()) return o + "<p class=\"meta\">No memos yet.</p>";
-    o += "<p class=\"meta\">Each one downloads as a WAV file (mono, 10.9 kHz), which plays on any computer or phone.</p>"
+    o += "<p class=\"meta\"><b>WAV</b> plays on any computer or phone (mono; made from the compressed memo as it "
+         "downloads, so it's bigger). <b>Opus</b> is the memo as Folio keeps it, compressed (most browsers, phones "
+         "and VLC play <code>.opus</code>). Memos not compressed yet download as WAV only.</p>"
          "<div class=\"card\"><table><tr><th>Memo</th><th>Recorded</th><th class=\"n\">Length</th><th></th></tr>";
     for (const Memo& m : memos::all()) {
+        const bool opus = memos::audioInfo(m.id).format == memos::Format::Opus;
         o += "<tr><td>" + htmlEscape(m.name.empty() ? memos::defaultName(m.created) : m.name) + "</td><td>" +
              htmlEscape(whenMs(m.created)) + "</td><td class=\"n\">" + durationText(m.durationMs()) +
-             "</td><td class=\"n\"><a href=\"/memo.wav?id=" + num(m.id) + "\">Download</a></td></tr>";
+             "</td><td class=\"n\"><a href=\"/memo.wav?id=" + num(m.id) + "\">WAV</a>" +
+             (opus ? " &middot; <a href=\"/memo.opus?id=" + num(m.id) + "\">Opus</a>" : std::string()) + "</td></tr>";
     }
     return o + "</table></div>";
 }
@@ -557,7 +562,7 @@ std::string memosPage()
 class MemoWavBody : public transfer::Body {
 public:
     MemoWavBody(std::unique_ptr<memos::AudioStream> in, uint32_t samples)
-        : in_(std::move(in)), buf_(memofmt::wavHeader(samples)), left_((uint64_t)samples * 2) {}
+        : in_(std::move(in)), buf_(memofmt::wavHeader(samples, in_->rate())), left_((uint64_t)samples * 2) {}
 
     long read(char* out, size_t max) override
     {
@@ -585,6 +590,29 @@ private:
     size_t pos_ = 0;
     uint64_t left_;     // sample bytes still to send
     bool ended_ = false;
+};
+
+// A compressed memo's .opus file as it is, decrypted a block at a time.
+class MemoOpusBody : public transfer::Body {
+public:
+    explicit MemoOpusBody(std::unique_ptr<memos::OpusStream> in) : in_(std::move(in)) {}
+
+    long read(char* out, size_t max) override
+    {
+        if (pos_ >= buf_.size()) {
+            pos_ = 0;
+            if (!in_->next(buf_)) return in_->failed() ? -1 : 0;
+        }
+        const size_t n = std::min(max, buf_.size() - pos_);
+        memcpy(out, buf_.data() + pos_, n);
+        pos_ += n;
+        return (long)n;
+    }
+
+private:
+    std::unique_ptr<memos::OpusStream> in_;
+    std::string buf_;
+    size_t pos_ = 0;
 };
 
 // ------------------------------------------------------------------ import
@@ -786,8 +814,11 @@ std::string searchPage(const std::string& query)
 // folder name a backup has, so unpacking it into backups/ makes it one.
 class TarBody : public transfer::Body {
 public:
-    TarBody(const std::string& folder, std::vector<std::string> files, std::vector<uint64_t> sizes)
-        : folder_(folder), files_(std::move(files)), sizes_(std::move(sizes)) {}
+    // Built after the hold is taken: no memo's .wav is swapped for its .opus
+    // while the archive (listed up front) is being sent.
+    TarBody(std::unique_ptr<memos::CompressHold> hold, const std::string& folder, std::vector<std::string> files,
+            std::vector<uint64_t> sizes)
+        : hold_(std::move(hold)), folder_(folder), files_(std::move(files)), sizes_(std::move(sizes)) {}
     ~TarBody() override { if (f_) fclose(f_); }
 
     long read(char* buf, size_t max) override
@@ -834,6 +865,7 @@ public:
 
 private:
     enum Stage { Header, Data } stage_ = Header;
+    std::unique_ptr<memos::CompressHold> hold_;
     std::string folder_;
     std::vector<std::string> files_;
     std::vector<uint64_t> sizes_;
@@ -1188,12 +1220,28 @@ void TransferSite::handle(const web::Request& req, const std::string& peer, tran
                                            : "<p class=\"err\">That memo couldn't be read on the 3DS.</p>");
             return;
         }
-        const uint32_t samples = std::min(in->knownSamples() ? in->knownSamples() : m->samples, memofmt::kMaxSamples + memofmt::kChunkSamples);
+        const uint32_t samples = std::min(in->knownSamples() ? in->knownSamples() : m->samples, memocodec::kMaxSamples);
         const std::string name = m->name.empty() ? memos::defaultName(m->created) : m->name;
         res.contentType = "audio/wav";
         res.headers.emplace_back("Content-Disposition", "attachment; filename=\"" + web::downloadName(name, "memo", ".wav") + "\"");
         res.streamLength = (long long)(memofmt::kWavHeader + (uint64_t)samples * 2);
         res.stream = std::make_unique<MemoWavBody>(std::move(in), samples);
+        note("Downloading a memo");
+    } else if (p == "/memo.opus") {
+        const Memo* m = memos::blocked() ? nullptr : memos::find(atoi(web::formValue(query, "id").c_str()));
+        auto in = std::make_unique<memos::OpusStream>();
+        const memos::Load l = m ? in->open(m->id) : memos::Load::Missing;
+        if (l != memos::Load::Ok) {
+            html(res, l == memos::Load::Missing ? 404 : 500, "Voice memos",
+                 l == memos::Load::Missing ? "<p class=\"err\">That memo is gone, or isn't compressed yet (download it as WAV).</p>"
+                                           : "<p class=\"err\">That memo couldn't be read on the 3DS.</p>");
+            return;
+        }
+        const std::string name = m->name.empty() ? memos::defaultName(m->created) : m->name;
+        res.contentType = "audio/ogg";
+        res.headers.emplace_back("Content-Disposition", "attachment; filename=\"" + web::downloadName(name, "memo", ".opus") + "\"");
+        res.streamLength = in->bytes();
+        res.stream = std::make_unique<MemoOpusBody>(std::move(in));
         note("Downloading a memo");
     } else if (p == "/scribble.svg" || p == "/scribble.png") {
         const Note* n = notes::find(atoi(web::formValue(query, "id").c_str()));
@@ -1217,6 +1265,7 @@ void TransferSite::handle(const web::Request& req, const std::string& peer, tran
         note("Downloaded calendar");
     } else if (p == "/backup.tar") {
         storage::flush();   // so the files on the card are current
+        auto hold = std::make_unique<memos::CompressHold>();
         std::vector<std::string> files = backup::files();
         std::vector<uint64_t> sizes;
         std::vector<std::string> kept;
@@ -1232,7 +1281,7 @@ void TransferSite::handle(const web::Request& req, const std::string& peer, tran
         res.contentType = "application/x-tar";
         res.headers.emplace_back("Content-Disposition", "attachment; filename=\"folio-backup-" + std::string(folder) + ".tar\"");
         res.streamLength = (long long)web::tarSize(sizes);
-        res.stream = std::make_unique<TarBody>(folder, std::move(kept), std::move(sizes));
+        res.stream = std::make_unique<TarBody>(std::move(hold), folder, std::move(kept), std::move(sizes));
         note("Downloading a backup");
     } else {
         html(res, 404, "Not found", "<p>Nothing here. <a href=\"/\">Home</a></p>");

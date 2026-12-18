@@ -60,6 +60,14 @@ std::string trim(const std::string& s)
     return out;
 }
 
+std::string sizeText(long long bytes)
+{
+    char b[32];
+    if (bytes >= 1024 * 1024) snprintf(b, sizeof b, "%.1f MB", bytes / (1024.0 * 1024.0));
+    else snprintf(b, sizeof b, "%d KB", (int)((bytes + 1023) / 1024));
+    return b;
+}
+
 const char* loadError(memos::Load l)
 {
     switch (l) {
@@ -79,6 +87,7 @@ MemosScene::MemosScene() : audio_(std::make_unique<MemoAudio>())
     list_.setDpadOnly(true);
     refresh();
     lastSel_ = selectedId();
+    memos::compressPending();   // recordings an earlier visit didn't get to
 }
 
 MemosScene::~MemosScene()
@@ -90,11 +99,94 @@ MemosScene::~MemosScene()
         saveRecording(nullptr);
     }
     audio_.reset();   // stops playback before the clips go away
+    loader_.reset();
 }
 
 void MemosScene::refresh()
 {
     list_.setCount((int)memos::all().size());
+    refreshInfo();
+}
+
+void MemosScene::refreshInfo()
+{
+    info_.clear();
+    if (!memos::blocked())
+        for (const Memo& m : memos::all()) info_[m.id] = memos::audioInfo(m.id);
+    compressDone_ = memos::compressState().done;
+}
+
+void MemosScene::unload()
+{
+    audio_->stop();
+    loader_.reset();   // before the clip it fills
+    clip_.clear();
+    loadedId_ = -1;
+}
+
+int MemosScene::oldCount() const
+{
+    int n = 0;
+    for (const Memo& m : memos::all()) {
+        auto it = info_.find(m.id);
+        if (!m.pack && it != info_.end() && it->second.format == memos::Format::Pcm) n++;
+    }
+    return n;
+}
+
+void MemosScene::compressOld(App& app)
+{
+    long long bytes = 0, seconds = 0;
+    int n = 0;
+    for (const Memo& m : memos::all()) {
+        auto it = info_.find(m.id);
+        if (m.pack || it == info_.end() || it->second.format != memos::Format::Pcm) continue;
+        n++;
+        bytes += it->second.bytes;
+        seconds += m.durationMs() / 1000;
+    }
+    if (n == 0) return;
+    // ~16 kbps of speech: about 2 KB a second.
+    const long long after = seconds * 2000 + n * 1024;
+    char body[200];
+    snprintf(body, sizeof body, "%d older memo%s: %s now, about %s compressed. Each is kept as it is until its copy is checked.",
+             n, n == 1 ? "" : "s", sizeText(bytes).c_str(), sizeText(std::min(after, bytes)).c_str());
+    app.push(std::make_unique<DialogScene>("Compress old memos?", body, "Compress", "Cancel", [this](App& a, bool ok) {
+        if (!ok) return;
+        for (Memo& m : memos::all()) {
+            auto it = info_.find(m.id);
+            if (!m.pack && it != info_.end() && it->second.format == memos::Format::Pcm) m.pack = true;
+        }
+        memos::save();
+        int done = 0, failed = 0;
+        long long saved = 0;
+        memos::takeCompressReport(done, saved, failed);   // count from here
+        memos::compressPending();
+        reportCompress_ = true;
+        a.toast("Compressing in the background");
+    }, false));
+}
+
+void MemosScene::pollCompression(App& app)
+{
+    const memos::CompressState st = memos::compressState();
+    if (st.done != compressDone_) refreshInfo();
+    if (st.id >= 0 || st.queued > 0) return;
+    int done = 0, failed = 0;
+    long long saved = 0;
+    memos::takeCompressReport(done, saved, failed);
+    if (!reportCompress_) return;
+    reportCompress_ = false;
+    refreshInfo();
+    char buf[96];
+    if (failed > 0) {
+        snprintf(buf, sizeof buf, "Compressed %d, %d couldn't be (kept as they were)", done, failed);
+        sound::play(Sfx::Error);
+    } else {
+        snprintf(buf, sizeof buf, "Compressed %d memo%s: %s saved", done, done == 1 ? "" : "s", sizeText(saved).c_str());
+        sound::play(Sfx::Success);
+    }
+    app.toast(buf);
 }
 
 int MemosScene::selectedId() const
@@ -113,9 +205,7 @@ void MemosScene::startRecording(App& app)
         return;
     }
     // Free the loaded memo: a long recording needs the memory.
-    audio_->stop();
-    clip_.clear();
-    loadedId_ = -1;
+    unload();
     if (!audio_->startRecording(&rec_)) {
         sound::play(Sfx::Error);
         app.toast("The microphone isn't available");
@@ -153,6 +243,7 @@ bool MemosScene::saveRecording(App* app)
     pending_.name = memos::defaultName(recStart_);
     pending_.samples = rec_.samples();
     pending_.wave = memofmt::resample(live_, memofmt::kOverviewBars);
+    pending_.pack = true;   // compressed in the background once it's safely saved
 
     bool ok = false;
     if (app) app->runBusy(settings().encryptData ? "Encrypting memo" : "Saving memo",
@@ -172,6 +263,7 @@ bool MemosScene::saveRecording(App* app)
     }
     memos::all().push_back(pending_);
     memos::save();
+    memos::compressPending();
     recording_ = false;
     // Keep the new recording loaded, ready to play.
     clip_.swap(rec_);
@@ -182,6 +274,7 @@ bool MemosScene::saveRecording(App* app)
     for (int i = 0; i < (int)all.size(); i++)
         if (all[i].id == pending_.id) list_.setSelected(i);
     lastSel_ = pending_.id;
+    if (app) refreshInfo();
     return true;
 }
 
@@ -190,12 +283,18 @@ bool MemosScene::ensureLoaded(App& app, int id)
 {
     if (id < 0) return false;
     if (loadedId_ == id) return true;
-    audio_->stop();
-    clip_.clear();
-    loadedId_ = -1;
+    unload();
     memos::Load r = memos::Load::Corrupt;
-    app.runBusy(settings().encryptData ? "Decrypting memo" : "Opening memo",
-                [&](const Progress& p) { r = memos::readAudio(id, clip_, p); });
+    if (memos::audioInfo(id).format == memos::Format::Opus) {
+        // Compressed: decoded while it plays, starting wherever it's played from.
+        loader_ = std::make_unique<memos::Loader>();
+        r = loader_->start(id, clip_);
+        if (r != memos::Load::Ok) loader_.reset();
+        else if (const Memo* m = memos::find(id)) clip_.notePeak(m->peakEstimate());
+    } else {
+        app.runBusy(settings().encryptData ? "Decrypting memo" : "Opening memo",
+                    [&](const Progress& p) { r = memos::readAudio(id, clip_, p); });
+    }
     if (r != memos::Load::Ok) {
         sound::play(Sfx::Error);
         app.toast(loadError(r));
@@ -224,6 +323,19 @@ void MemosScene::togglePlay(App& app, int id)
     audio_->play(&clip_, 0);
 }
 
+void MemosScene::debugPlay(App& app)
+{
+    // Once the selected memo is compressed: play it from a quarter of the way.
+    auto it = info_.find(selectedId());
+    if (it == info_.end() || it->second.format != memos::Format::Opus) {
+        debugPlay_ = true;
+        return;
+    }
+    debugPlay_ = false;
+    if (!ensureLoaded(app, selectedId())) return;
+    audio_->play(&clip_, clip_.samples() / 4);
+}
+
 void MemosScene::skip(App& app, float seconds)
 {
     const int id = selectedId();
@@ -232,7 +344,7 @@ void MemosScene::skip(App& app, float seconds)
         if (!ensureLoaded(app, id)) return;
         audio_->cue(&clip_, 0);
     }
-    const long long pos = (long long)audio_->position() + (long long)(seconds * memofmt::kRateHz);
+    const long long pos = (long long)audio_->position() + (long long)(seconds * clip_.rate());
     audio_->seek((uint32_t)std::max(0LL, std::min(pos, (long long)clip_.samples())));
 }
 
@@ -243,11 +355,15 @@ void MemosScene::options(App& app, int id)
     if (!m) return;
     const bool playing = loadedId_ == id && audio_->state() == MemoAudio::State::Playing;
     std::vector<std::string> opts = {playing ? "Pause" : "Play", "Rename", "!Delete memo"};
+    const bool old = oldCount() > 0;
+    if (old) opts.push_back("Compress old memos...");
     sound::play(Sfx::Open);
     app.push(std::make_unique<ActionSheetScene>(m->name, opts, [this, id](App& a, int choice) {
         Memo* x = memos::find(id);
         if (!x || choice < 0) return;
-        if (choice == 0) {
+        if (choice == 3) {
+            compressOld(a);
+        } else if (choice == 0) {
             togglePlay(a, id);
         } else if (choice == 1) {
             a.push(std::make_unique<TextEditScene>(
@@ -262,11 +378,7 @@ void MemosScene::options(App& app, int id)
             a.push(std::make_unique<DialogScene>("Delete memo?", "\"" + x->name + "\" will be removed.", "Delete",
                 "Cancel", [this, id](App&, bool ok) {
                     if (!ok) return;
-                    if (loadedId_ == id) {
-                        audio_->stop();
-                        clip_.clear();
-                        loadedId_ = -1;
-                    }
+                    if (loadedId_ == id) unload();
                     memos::remove(id);
                     refresh();
                     lastSel_ = selectedId();
@@ -299,6 +411,14 @@ void MemosScene::update(App& app, const Input& in, float dt)
         }
         finishRecording(app);   // stopped by the limit, HOME/sleep or memory
         return;
+    }
+
+    pollCompression(app);
+    if (debugPlay_) debugPlay(app);
+    if (loader_ && loader_->failed()) {   // a compressed memo turned out damaged part-way
+        unload();
+        sound::play(Sfx::Error);
+        app.toast(loadError(memos::Load::Corrupt));
     }
 
     const int picked = list_.update(in, dt, ListView::kBoth, false);
@@ -431,7 +551,19 @@ void MemosScene::drawTop(Gfx& g)
     }
 
     g.textFit(m->name.c_str(), 30, 36, 340, 0.7f, kInk);
-    g.text(when(m->created).c_str(), 30, 62, 0.42f, kInkSoft);
+    {   // when, and how it's stored
+        std::string line = when(m->created);
+        const memos::CompressState cs = memos::compressState();
+        auto it = info_.find(m->id);
+        if (cs.id == m->id) {
+            snprintf(buf, sizeof buf, "  \u00B7  Compressing %d%%", (int)(cs.progress * 100));
+            line += buf;
+        } else if (it != info_.end() && it->second.format != memos::Format::Missing) {
+            line += "  \u00B7  " + sizeText(it->second.bytes);
+            if (it->second.format == memos::Format::Pcm) line += m->pack ? " (to compress)" : " (uncompressed)";
+        }
+        g.text(line.c_str(), 30, 62, 0.42f, kInkSoft);
+    }
     g.text(duration(m->durationMs()).c_str(), 370, 62, 0.42f, kInkSoft, Align::Right);
 
     const bool loaded = loadedId_ == m->id;
@@ -445,7 +577,7 @@ void MemosScene::drawTop(Gfx& g)
         const float px = 28 + 344 * frac;
         g.rect(px - 1, 82, 2, 108, kInk);
     }
-    const char* state = scrubbing_ ? "Seeking" : st == MemoAudio::State::Playing ? "Playing"
+    const char* state = scrubbing_ ? "Seeking" : st == MemoAudio::State::Playing ? (audio_->waiting() ? "Loading..." : "Playing")
                       : st == MemoAudio::State::Paused ? "Paused" : " Play    Options";
     snprintf(buf, sizeof buf, "%s / %s", duration((long long)(frac * m->durationMs())).c_str(),
              duration(m->durationMs()).c_str());

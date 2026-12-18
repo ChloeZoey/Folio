@@ -19,13 +19,13 @@ The touch screen is for doing (keyboard, lists, drawing); the top screen shows t
 | Level | Bubble level (lying flat), edge level for hanging pictures, and an angle finder between two surfaces; calibrate on a flat surface. No compass: the 3DS has no magnetometer |
 | Countdowns | Days until (or since) anything; yearly birthdays and anniversaries roll over; big 3D card with hours and minutes near the day |
 | Habits | Daily or N-times-a-week habits: check today (or yesterday), streaks, 30-day completion, month heat map. A checks today off |
-| Voice | Voice memos from the microphone (up to 10 minutes each): live level meter and waveform, scrub to any point (drag the bar, or push the Circle Pad left or right), rename, delete; stored as `.wav` (encrypted when encryption is on) |
+| Voice | Voice memos from the microphone (up to 10 minutes each): live level meter and waveform, scrub to any point (drag the bar, or push the Circle Pad left or right), rename, delete; saved, then compressed in the background to Opus (about 100 KB a minute instead of 1.3 MB; see [Voice memos](#voice-memos)), encrypted when encryption is on |
 | Journal | One entry a day with a mood (five faces, Awful to Great): entries newest first and a month view coloured by mood (L/R switch). The top screen shows the day's entry, word count, your writing streak and "On this day" (the same date in earlier months and years). A writes or edits the day, X writes today, Y has Edit, Change mood, Delete |
 | Lists | Checklists for groceries, packing and shopping: named lists with a colour and icon, quantities ("2x Eggs"), checked items sink into a foldable Done section, drag the ≡ handle (or Y → Move) to reorder, Uncheck all to reuse a packing list. Start blank or from Groceries, Packing or Party; adding items keeps the editor open for the next one. Inside a list: A checks, X adds, Y item menu, SELECT list menu, L/R next list |
 | Expenses | Spending by month against a budget: quick add with a keypad, seven renameable categories, income entries, entries grouped by day, a category donut, what's left per day and a 6-month chart on top. L/R change month; SELECT (Menu): budget, currency symbol, category names, CSV export |
 | Passwords | Saved logins (title, username, password, website, notes) behind **their own password**: a searchable list sorted by title, a detail view with the password hidden until you tap Show (or Y; it hides again after 30 seconds or when you leave, and only then appears on the top screen, big, with digits blue, symbols orange and capitals underlined so look-alikes are told apart), **Copy** (or X: on the clipboard for 60 seconds, see *Editing text*), editing on the password keyboard (nothing learned), delete with confirmation, and the **password generator**. See *Passwords and 2FA Codes* below |
 | 2FA Codes | Two-factor sign-in codes (TOTP, RFC 6238, SHA1/SHA256/SHA512, 6–8 digits, any period; counter-based HOTP too) behind **their own password**. Add an account by typing its secret key (Base32; spaces and lowercase are fine) and the website's name, or by typing its `otpauth://` link. Each row shows the code grouped ("123 456") with a countdown ring; in the last 5 seconds the next code shows too. The top screen shows the current UTC time (check it against a phone) and the clock correction, if any. Add one by **scanning its QR code** with the outer camera (a Google Authenticator export too), by typing its secret key or its `otpauth://` link; you see what will be added first. An account's menu has *Export to phone (QR)*. Menu (Y/SELECT): Clock correction, Time zone, Help |
-| Transfer | Wi-Fi transfer: while this screen is open, a browser on the same network can read your notes, journal, lists, contacts, calendar, to-dos and expenses, download contacts (`.vcf`), the calendar (`.ics`), a month of expenses (`.csv`), voice memos (`.wav`), scribbles (`.png` or `.svg`) and a full backup (`.tar`; Passwords, 2FA Codes and protected Journal/Expenses only as their encrypted files), type new notes or list items on a real keyboard, search everything (the box in the page header), and **import** a contacts (`.vcf`) or calendar (`.ics`/`.vcs`) file: it shows what's in the file first (duplicates unticked) and adds only what you tick. Open the address shown (e.g. `https://192.168.1.20/`) and type the 6-digit pairing code; the connection is encrypted (HTTPS). A stops or restarts sharing, X makes a new certificate. A phone can instead scan the QR code beside the address (**Scan to connect**): it opens the address with the code in it and pairs straight away (the phone still warns about the certificate the first time) |
+| Transfer | Wi-Fi transfer: while this screen is open, a browser on the same network can read your notes, journal, lists, contacts, calendar, to-dos and expenses, download contacts (`.vcf`), the calendar (`.ics`), a month of expenses (`.csv`), voice memos (`.opus` as kept, or `.wav` for any player), scribbles (`.png` or `.svg`) and a full backup (`.tar`; Passwords, 2FA Codes and protected Journal/Expenses only as their encrypted files), type new notes or list items on a real keyboard, search everything (the box in the page header), and **import** a contacts (`.vcf`) or calendar (`.ics`/`.vcs`) file: it shows what's in the file first (duplicates unticked) and adds only what you tick. Open the address shown (e.g. `https://192.168.1.20/`) and type the 6-digit pairing code; the connection is encrypted (HTTPS). A stops or restarts sharing, X makes a new certificate. A phone can instead scan the QR code beside the address (**Scan to connect**): it opens the address with the code in it and pairs straight away (the phone still warns about the certificate the first time) |
 | Beam | Send a note, contact, event, to-do or whole list (or a whole group: all contacts, the notes in a category…) to someone nearby, or receive them: another 3DS over local wireless (the sender shows a 6-digit code to type) or infrared (backs of the consoles together), or a Palm by infrared (**experimental: needs a real Palm to test**). Everything that arrives is shown first: Accept adds it as new items, Decline drops it. Also *Share…* in the item menus of Notes, Contacts, Calendar (events), Lists and To-Do. See [Beam](#beam) |
 | QR Scanner | Reads QR codes with the outer camera and shows what they hold, with the one or two useful things to do: a **link** (shown in full; save it as a note), a **contact** (vCard or MECARD: *Add to Contacts*, always as a new contact), an **event** (iCalendar/vCalendar: *Add to Calendar*), a **Wi-Fi network** (name and security; the password hidden until you tap; save as a note), a **2FA setup code** (handed to 2FA Codes, never kept anywhere else) or **text** (scrolls; save as a note). *Make a QR code* shows text, a link, a Wi-Fi network or a contact card for a phone to scan. Nothing is kept: no scan history. See *QR codes* below |
 | Tuner | A chromatic **tuner** from the microphone: the note, its octave and how many cents off it is on a needle (green within 5 cents), the frequency, and the nearest guitar string (E2 A2 D3 G3 B3 E4) lit; the reference A4 is 440 Hz, adjustable from 430 to 450 (SELECT goes back to 440). Pitch is found with YIN several times a second; the mic is on only while the Tuner tab shows (off on HOME and sleep, back on return). A **metronome** tab: 30–250 BPM (– / +, hold to go faster, or tap Tap / X on the beat), 1–12 beats per bar with the first accented (higher click, red dot), A starts and stops; clicks are synthesized and timed to the sample. L/R switch tabs |
@@ -289,6 +289,38 @@ contributors; `source/third_party/quirc/`) and encoding by Project Nayuki's
 `source/third_party/qrcodegen/`); each folder has its licence and a note of the exact
 version used.
 
+## Voice memos
+
+Recording is unchanged by compression: the microphone's samples (mono, 16-bit, 10.9 kHz)
+go into memory and are saved as a `.wav` the moment you stop, so nothing can be lost to a
+slow encoder. Then a background worker at the lowest priority compresses the memo:
+
+- **Codec:** Opus (libopus), speech mode, resampled by exactly 11/10 to 12 kHz (the mic
+  hears nothing above 5.4 kHz anyway), 20 ms frames, ~16 kbps VBR, encoder complexity 1, in a
+  standard Ogg Opus file (`memos/<id>.opus`) that phones, browsers and VLC play. About
+  80–110 KB a minute instead of 1.3 MB (12–16x smaller; quiet pauses cost less).
+- **Safe:** it writes `<id>.opus.part`, decodes all of it again to check it, renames it and
+  only then deletes the `.wav`. Closing Folio, deleting the memo, re-encrypting or restoring
+  a backup part-way leaves the `.wav` (compressing starts over next time Voice opens).
+  With data encryption on, the Ogg bytes are encrypted (same PKV1 blocks as before), never
+  the other way round.
+- **Old 3DS:** encoding a minute of speech takes about 86 ms on a fast PC core; scaling by
+  ~300x for a 268 MHz ARM11 without SIMD (a deliberately pessimistic factor) gives roughly
+  25–30 s of processor time per minute of audio, i.e. well under real time but not by a
+  safe enough margin to do while recording; hence afterwards, in the background. A
+  10-minute memo may take several minutes to compress (it only gets time the screen
+  doesn't need), and the top screen shows *Compressing NN%*.
+- **Playing** a compressed memo starts at once: it is decoded (about 17 ms per minute on the
+  PC, so a few seconds per minute on an Old 3DS) on a thread below the UI while it plays,
+  the part you're listening to (or scrubbing to) first. If you jump past what's decoded,
+  it says *Loading…* for a moment. Scrubbing and skipping work as before.
+- **Old memos** (recorded before this) play as they are. *Options (Y) ▸ Compress old
+  memos…* says how much space they take and roughly what they'd take, compresses them in
+  the background after you confirm, and reports the space saved.
+- **Transfer** offers each compressed memo as its `.opus` (small) and as a `.wav` made on
+  the fly (12 kHz, plays anywhere); memos not compressed yet download as `.wav`.
+- Backups and the Transfer `.tar` include `.opus` files.
+
 ## Privacy and security
 
 - **Password lock** (Settings): a PIN, a 3×3 pattern or a password typed on the full
@@ -342,8 +374,9 @@ version used.
   shown, and kept in memory until the same browser says what to add (up to 2,000 entries
   a file); duplicates (same name and a shared phone or email; same title and time; same
   to-do and due date) start unticked. vCard 2.1/3.0/4.0, iCalendar and vCalendar 1.0 are
-  read by the same code as Palm beams (`beam/PalmFormats`). Voice memos download as WAV,
-  read and decrypted a block at a time (a 10-minute memo never sits in memory whole). Search
+  read by the same code as Palm beams (`beam/PalmFormats`). Voice memos download as their
+  `.opus` file or as WAV (decoded as it goes), read and decrypted a block at a time (a
+  10-minute memo never sits in memory whole). Search
   uses Find's search plus lists and expenses, and never looks in a Journal or Expenses
   that has its own password.
 - **Beam** only listens while you have chosen to receive, shows every item before it is
@@ -358,7 +391,7 @@ version used.
   makes a safety backup first, then closes Folio so it reloads cleanly.
 
 All data lives in `sdmc:/3ds/Folio/` as JSON (scribbles as small binary files, voice
-memos as `.wav`). Writes are atomic, so a crash or dead battery can't leave a half-written file.
+memos as `.opus`, or `.wav` until they're compressed). Writes are atomic, so a crash or dead battery can't leave a half-written file.
 `trace.txt` there is a small diagnostic log (app start and close, kept under
 16 KB) for finding where a hang happens; it's safe to delete.
 
@@ -379,7 +412,8 @@ stay with any copy.
 
 Settings → About Folio → Open-source credits lists everything built into Folio, with each
 full license text (in `romfs/licenses/`, `romfs/font/LICENSE.txt` and the word-list license
-files): libctru, citro3d and citro2d (zlib), Jansson (MIT), Mbed TLS (Apache-2.0), Newlib
+files): libctru, citro3d and citro2d (zlib), Jansson (MIT), Mbed TLS (Apache-2.0), Opus
+(BSD-3-Clause; libopus 1.4 from devkitPro's portlibs, for voice memos), Newlib
 (BSD-style notices), Noto Sans (SIL OFL 1.1), the SCOWL/Hunspell word list, the EFF large
 wordlist (CC BY 3.0 US), and letter shapes from the UJI Pen Characters (Version 2) dataset
 by F. Prat, M. J. Castro, D. Llorens, A. Marzal and J. M. Vilar (CC BY 4.0, UCI Machine
@@ -449,7 +483,10 @@ unplugged (the backup question), `/dayfirst` shows dates day first.
 Flags: `/demo` (sample data, kept in memory), `/stress` (a heavy user's data: thousands of notes, entries, expenses and events, kept in memory with every write to the card switched off), `/dark`, `/week`, `/agenda`, `/ink`
 (pre-written words on the handwriting pad; also writes the recognition time to
 `hw-timing.txt`), `/hold` (keep the ink unread), `/typing` and `/typo` (editor with a half-typed word),
-`/connected` (Transfer: a pretend browser, no network), `/memo` (Transfer: a 65-second test tone as a voice memo, kept out of the saved list), `/testcode` (Transfer: pairing code 123456, for scripted tests;
+`/connected` (Transfer: a pretend browser, no network), `/memo` (Transfer: a 65-second test tone as a voice memo, kept out of the saved list),
+`Voice/memos` (three sample memos with real audio, two compressed within seconds, one left "old"; with `/ask` the
+*Compress old memos* question, `/menu` the Options sheet, `/play` plays the newest once it's compressed: needs
+`dspfirm.cdc` in the emulator's SD), `credits/opus` (the Opus entry), `/testcode` (Transfer: pairing code 123456, for scripted tests;
 in the emulator the site is at `https://<PC's IP>:8443/`, so `curl -k`) and `/tlsbench` (Transfer: times the handshake math and
 writes it, with every handshake's time and the longest frame, to `tls-bench.txt` in the data folder).
 QR codes: `qr` opens the QR Scanner; `qr/fake/<url|vcard|mecard|event|wifi|otp|text>` gives it a made-up camera
@@ -549,7 +586,11 @@ Done saves the text and what was learned from it; if that takes a moment, a smal
                     loop, the console's certificate (TransferTls), its pages, and host-tested TransferMath, TransferImport (reading .vcf/.ics uploads) and TransferImage (scribble PNGs));
                     Passwords/Codes/Generator scenes, VaultUi (warning, password screens, the gate shared
                     by the four protected apps), VaultStore, host-tested VaultMath (TOTP/HOTP, Base32,
-                    otpauth, generator) and VaultFile (the inner encrypted format)
+                    otpauth, generator) and VaultFile (the inner encrypted format);
+                    Voice: MemosScene, MemoAudio (mic and playback thread), MemoStore (the list, files,
+                    streams), MemoFiles (PCM/Ogg payloads, plain or PKV1-encrypted), MemoCompress (the
+                    background compressor and the play-while-decoding Loader) and host-tested MemoCodec
+                    (10.9→12 kHz resampler, Ogg Opus writer/reader with seeking), MemoClip and MemoFormat
     source/beam/    Beam: pure, host-tested protocol layers (Frame: Folio frames and IrDA SIR
                     framing; FolioLink; Item: the item JSON and sanitizing; Irlap, Irlmp, Ias,
                     Tinytp, Obex, PalmBeam, PalmFormats for the Palm) and the 3DS parts (IrPort

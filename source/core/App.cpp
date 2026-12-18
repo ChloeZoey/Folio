@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 
+#include "apps/MemoStore.hpp"
 #include "apps/Services.hpp"
 #include "core/AppVault.hpp"
 #include "core/Backlight.hpp"
@@ -122,6 +123,7 @@ void App::fini()
     tr_.leaving.reset();
     ops_.clear();
     stack_.clear();   // scenes may save as they close
+    memos::stopCompressing();   // an unfinished one is done again next time (the .wav stays)
     storage::shutdown();
     storage::trace("closing: saved");
     hwstore::finishPreload();

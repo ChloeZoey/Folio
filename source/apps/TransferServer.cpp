@@ -294,7 +294,8 @@ bool Server::startWorker(const std::string& ip)
     // Below the UI, on its core (like the SD writer and App::runBusy): it
     // runs while the UI waits for the next frame, so even a handshake's
     // slow math never holds up drawing.
-    thread_ = threadCreate(workerMain, this, 64 * 1024, prio + 1, -2, false);
+    // 128 KB: a voice memo download decodes Opus on this thread too.
+    thread_ = threadCreate(workerMain, this, 128 * 1024, prio + 1, -2, false);
     if (!thread_) {
         stopWorker();
         error_ = "Couldn't start the network worker.";

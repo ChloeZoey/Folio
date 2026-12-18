@@ -24,6 +24,18 @@ $CXX -Isource tests/level_test.cpp source/apps/LevelMath.cpp -o "$out/level_test
 "$out/level_test"
 $CXX -Isource tests/memo_test.cpp source/apps/MemoFormat.cpp -o "$out/memo_test"
 "$out/memo_test"
+# Compressed voice memos: the codec wrapper needs the PC's libopus (any 1.x;
+# its headers are in tests/stubs/opus, copied from the devkitPro portlib).
+olib=""
+for l in -lopus -l:libopus.so.0; do
+  if echo 'int main(){}' | g++ -x c++ - $l -o "$out/has_opus" 2>/dev/null; then olib=$l; break; fi
+done
+if [ -n "$olib" ]; then
+  $CXX -O2 -D_GLIBCXX_ASSERTIONS -Itests/stubs -Isource tests/memocodec_test.cpp source/apps/MemoCodec.cpp source/apps/MemoClip.cpp $olib -o "$out/memocodec_test"
+  "$out/memocodec_test"
+else
+  echo "memocodec_test: skipped (needs libopus, e.g. opus / libopus0)"
+fi
 $CXX -Isource tests/apporder_test.cpp source/apps/AppOrderMath.cpp -o "$out/apporder_test"
 $CXX -Isource tests/edit_test.cpp source/ui/EditMath.cpp -o "$out/edit_test"
 $CXX -O2 -Isource tests/tuner_test.cpp source/apps/TunerMath.cpp -o "$out/tuner_test"

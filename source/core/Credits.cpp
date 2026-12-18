@@ -19,6 +19,9 @@ const std::vector<Credit>& all()
         {"Mbed TLS", "2.28.8", "Encryption of your data, the app passwords, and HTTPS for Wi-Fi transfer",
          "Apache-2.0", "Copyright The Mbed TLS Contributors", "github.com/Mbed-TLS/mbedtls",
          "romfs:/licenses/mbedtls.txt"},
+        {"Opus (libopus)", "1.4", "Compressing voice memos (speech in .opus files)", "BSD-3-Clause",
+         "Copyright 2001-2023 Xiph.Org, Skype Limited, Octasic, Jean-Marc Valin, Timothy B. Terriberry, CSIRO, "
+         "and others (see the notice)", "opus-codec.org", "romfs:/licenses/opus.txt"},
         {"Newlib", "", "The standard C library (built into devkitARM)", "BSD-style and similar",
          "Red Hat and many contributors (see the notices)", "sourceware.org/newlib", "romfs:/licenses/newlib.txt"},
         {"quirc", "1.2+", "Reading QR codes with the camera", "ISC",
