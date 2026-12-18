@@ -1,0 +1,33 @@
+#include "core/Credits.hpp"
+
+namespace credits {
+
+// Versions are those of the devkitPro packages Folio is built with.
+const std::vector<Credit>& all()
+{
+    static const std::vector<Credit> kAll = {
+        {"libctru", "2.7.0", "Access to the 3DS hardware and system services", "zlib",
+         "The devkitPro team and contributors", "github.com/devkitPro/libctru", "romfs:/licenses/libctru.txt"},
+        {"citro3d", "1.7.1", "The 3DS graphics chip", "zlib", "Copyright (C) 2014-2018 fincs",
+         "github.com/devkitPro/citro3d", "romfs:/licenses/citro3d.txt"},
+        {"citro2d", "1.7.0", "Drawing shapes and text on both screens", "zlib", "Copyright (C) 2017-2018 fincs",
+         "github.com/devkitPro/citro2d", "romfs:/licenses/citro2d.txt"},
+        {"Jansson", "2.13", "Reading and writing the JSON save files", "MIT",
+         "Copyright (c) 2009-2020 Petri Lehtinen", "github.com/akheron/jansson", "romfs:/licenses/jansson.txt"},
+        {"Mbed TLS", "2.28.8", "Encryption of your data, the app passwords, and HTTPS for Wi-Fi transfer",
+         "Apache-2.0", "Copyright The Mbed TLS Contributors", "github.com/Mbed-TLS/mbedtls",
+         "romfs:/licenses/mbedtls.txt"},
+        {"Newlib", "", "The standard C library (built into devkitARM)", "BSD-style and similar",
+         "Red Hat and many contributors (see the notices)", "sourceware.org/newlib", "romfs:/licenses/newlib.txt"},
+        {"Noto Sans and Noto Sans Math", "", "The typeface for all text", "SIL Open Font License 1.1",
+         "Copyright 2022 The Noto Project Authors; Google LLC", "notofonts.github.io", "romfs:/font/LICENSE.txt"},
+        {"SCOWL / Hunspell en_US", "", "The word list for suggestions and handwriting", "SCOWL license (BSD-like)",
+         "Copyright 2000-2026 Kevin Atkinson, and others (see the notice)", "wordlist.aspell.net",
+         "romfs:/words-LICENSE.txt"},
+        {"EFF large wordlist", "", "Words for generated passphrases", "CC BY 3.0 US",
+         "Electronic Frontier Foundation", "eff.org/dice", "romfs:/eff_large_wordlist-LICENSE.txt"},
+    };
+    return kAll;
+}
+
+} // namespace credits

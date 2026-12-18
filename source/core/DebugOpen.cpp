@@ -15,6 +15,7 @@
 #include "apps/VaultStore.hpp"
 #include "core/AppVault.hpp"
 #include "apps/StressData.hpp"
+#include "apps/CreditsScene.hpp"
 #include "apps/DataStores.hpp"
 #include "apps/ExpenseStore.hpp"
 #include "apps/JournalStore.hpp"
@@ -326,6 +327,7 @@ void debugAutoOpen(App& app)
         return;
     }
     if (strcmp(base, "advanced") == 0) { app.push(std::make_unique<AdvancedScene>()); return; }
+    if (strcmp(base, "credits") == 0) { app.push(std::make_unique<CreditsScene>()); return; }
     if (strcmp(base, "samples") == 0) { app.push(std::make_unique<InkRecorderScene>()); return; }
     if (strcmp(base, "hand") == 0) {   // handwriting pad; "/ink" seeds writing, "/hold" keeps it unread
         settings().inputMethod = 1;      // not saved

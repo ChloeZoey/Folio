@@ -197,6 +197,14 @@ stays sharp at any size; SIL Open Font License, see `romfs/font/LICENSE.txt`). T
 system font is only used for the button icons, so text looks the same on a console and in
 emulators that lack the system font. `tools/make_fonts.sh` rebuilds the fonts.
 
+## Open-source credits
+
+Settings → About Folio → Open-source credits lists everything built into Folio, with each
+full license text (in `romfs/licenses/`, `romfs/font/LICENSE.txt` and the word-list license
+files): libctru, citro3d and citro2d (zlib), Jansson (MIT), Mbed TLS (Apache-2.0), Newlib
+(BSD-style notices), Noto Sans (SIL OFL 1.1), the SCOWL/Hunspell word list and the EFF large
+wordlist (CC BY 3.0 US). The list is in `source/core/Credits.cpp`; add new libraries there.
+
 ## Building
 
 The toolchain runs in a container: nothing to install besides podman.
