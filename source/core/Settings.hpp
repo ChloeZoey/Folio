@@ -6,11 +6,14 @@
 struct Settings {
     // General
     bool use24h = false;
+    bool dayFirst = false;         // dates as "16 Dec" instead of "Dec 16" (date::setDayFirst)
+    std::string currency = "$";    // Expenses' symbol until it has its own (expenses.json)
     bool sounds = true;
     int theme = 0;                 // 0 = light, 1 = dark, 2 = auto (dark 8 PM - 7 AM)
     bool homeGlance = true;        // home screen top: today at a glance (alarm, events, to-dos...)
     int inputMethod = 0;           // text entry: 0 = keyboard, 1 = handwriting
     bool wordSuggestions = true;   // keyboard suggestion bar (learns your words)
+    bool batteryReminder = true;   // offer a backup when the battery runs low
     int timerSound = 0;            // ringtone for finished timers (sound::toneName); alarms pick their own
 
     // Time zone of the console clock, for world clocks (minutes from UTC).
@@ -23,6 +26,7 @@ struct Settings {
     std::string lockSalt;          // hex
     std::string lockHash;          // hex PBKDF2-SHA256
     int lockAfterMinutes = 5;      // re-lock after sleep longer than this; 0 = always
+    bool lockOnLid = false;        // lock as soon as the lid closes (sleep or not)
     int lockIterations = 10000;    // PBKDF2 rounds used for lockHash and the data key
 
     // Advanced: encrypt data files with a key derived from the password.
@@ -45,6 +49,10 @@ struct Settings {
     int phraseWords = 5;
     int phraseSep = 1;             // pwgen::kSeparators index ("-")
     bool phraseCaps = false, phraseExtra = false;
+
+    // Not saved: settings.json didn't exist when load() ran (Folio's first
+    // start, or the file was deleted), so App picks defaults from the console.
+    bool firstRun = false;
 
     void load();
     bool save() const;

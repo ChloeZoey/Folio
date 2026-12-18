@@ -15,7 +15,7 @@ The touch screen is for doing (keyboard, lists, drawing); the top screen shows t
 | Notes | Text notes with categories and pins, plus stylus **scribble** notes |
 | Calendar | Month, week and agenda views; repeating events; shows to-dos and birthdays |
 | To-Do | Today / Upcoming / Someday / Done, priorities 1–5, due dates |
-| Settings | 24-hour clock, sounds, word suggestions, time zone, lock, backups. Timer sound, Appearance (Light/Dark/Auto) and Lock after sleep open a list of every choice with the current one ticked |
+| Settings | 24-hour clock, date order (Dec 16 / 16 Dec), sounds, word suggestions, time zone, lock, lock when the lid closes, backups, low battery reminder. Timer sound, Appearance (Light/Dark/Auto), Date order and Lock after sleep open a list of every choice with the current one ticked |
 | Level | Bubble level (lying flat), edge level for hanging pictures, and an angle finder between two surfaces; calibrate on a flat surface. No compass: the 3DS has no magnetometer |
 | Countdowns | Days until (or since) anything; yearly birthdays and anniversaries roll over; big 3D card with hours and minutes near the day |
 | Habits | Daily or N-times-a-week habits: check today (or yesterday), streaks, 30-day completion, month heat map. A checks today off |
@@ -254,6 +254,9 @@ version used.
   keyboard (never learned into word suggestions), stored only as a salted
   PBKDF2-SHA256 hash. Locks at start, from the launcher (Lock or SELECT), and after
   sleep or the HOME menu (delay is configurable). Wrong guesses are throttled.
+  *Lock when lid closes* (off by default) locks as soon as the lid shuts, however short
+  the sleep, and also while the nightstand keeps the console awake with the lid closed
+  (Folio watches the lid with `PTMU_GetShellState`).
 - **Data encryption** is optional and lives in Settings → Advanced. It encrypts tasks,
   contacts, notes, scribbles, events, countdowns, habits, voice memos, journal, lists, expenses and learned handwriting with AES-256-GCM, using a key derived from your
   lock. **If you forget your PIN, pattern or password, that data cannot be recovered.** A short PIN
@@ -343,6 +346,7 @@ The toolchain runs in a container: nothing to install besides podman.
     ./run.sh            # build + launch in Azahar (flatpak)
     tools/test.sh       # host unit tests (calculator and its modes, dates, journal, lists, expenses, home summary, transfer, import, beam, palm, ...)
     tools/bench.sh      # stress benchmark: a heavy user's data through the stores, encryption and Find
+                        # (installs libjansson-dev and libmbedtls-dev in the container, so it needs a network)
 
 Emulator: `flatpak install flathub org.azahar_emu.Azahar`
 
@@ -389,6 +393,9 @@ app names (`calendar`, `to-do`...) or `editor`, `dialog`, `pin`, `pattern`, `pas
 without a password with FAKE sample entries that are never saved; `/warning`, `/setup` and `/unlock` show those screens
 instead, `/detail` opens a login and `/reveal` shows its password.
 `beam` (with `/sheet`, `/udssend`, `/code`, `/wait`, `/accept`, `/ir` or `/palm`: Beam screens with a pretend peer).
+System checks: `/mute` reads the volume slider as zero (with `clock`: an alarm that's on, and the notice), `/volumetoast`
+shows the silent-alarm toast (`/holdtoast` keeps a long toast up), `/lowbattery` acts as if the battery were low and
+unplugged (the backup question), `/dayfirst` shows dates day first.
 Flags: `/demo` (sample data, kept in memory), `/stress` (a heavy user's data: thousands of notes, entries, expenses and events, kept in memory with every write to the card switched off), `/dark`, `/week`, `/agenda`, `/ink`
 (pre-written words on the handwriting pad; also writes the recognition time to
 `hw-timing.txt`), `/hold` (keep the ink unread), `/typing` and `/typo` (editor with a half-typed word),
@@ -439,6 +446,13 @@ The Timer app's **Focus** tab runs focus sessions with breaks: 25 minutes of foc
 
 Ringtones are made by Folio itself: Classic (the default), Chimes, Digital, Marimba, Rising and Bell. A ring starts a little softer and swells to full volume within a few seconds. Each alarm has its own sound (the Sound row in the alarm editor, or L/R); finished timers use Settings → Timer sound.
 
+The console's volume slider controls every ring. If it is all the way down when you switch an alarm on, save one, or start a timer or a focus session (from any screen), Folio says so: *The volume is at zero: this alarm will be silent. Turn up the slider on the side.* While alarms are on and the slider is down, the Clock's top screen says so in place of the date. (The 3DS has no vibration, so a ring with the slider down is silent: this warning is all Folio can do.)
+
+### System
+
+- **First start:** Folio reads the console's language, region and country (System Settings) and picks the clock (12- or 24-hour), the date order (Dec 16 or 16 Dec) and the currency symbol for Expenses to match. Only on the very first start: once settings are saved your choices are never changed. Change them in Settings (and Expenses → Currency).
+- **Low battery:** when the battery runs low (15 % where the console reports a percentage, otherwise the red-light level) and it isn't charging, Folio asks once *Back up your data now?* (Back up / Not now). It asks again only after the charger has been plugged in and the battery runs down again. Never over the lock screen, a ringing alarm or the nightstand. Settings → *Low battery reminder* turns it off.
+
 In the alarm editor the D-Pad sets the time; the Circle Pad moves a highlight over the sound, label, days and buttons, and A presses it. X edits the label. In a scribble, the ✓ chip finishes, and the page chip also sets the title and clears the page.
 
 ### Text editor
@@ -470,7 +484,9 @@ Done saves the text and what was learned from it; if that takes a moment, a smal
     source/core/    App (main loop, scene stack, transitions, the "please wait" popup that
                     slow work runs behind: see Busy.hpp), Input, Clock, Date, Storage,
                     Settings, Sound, Lock, Crypto, PrivateStore (encrypted files), SecureMem (wiping secrets), Backup,
-                    AppVault (an app's own password: key derivation, throttling, idle/sleep lock)
+                    AppVault (an app's own password: key derivation, throttling, idle/sleep lock),
+                    SystemStatus (battery, Wi-Fi, lid), Volume (the slider, silent-alarm warning),
+                    BatteryWatch (low-battery backup offer), ConsoleDefaults (first-run defaults from cfg:u)
     source/ui/      Gfx (drawing + stereo depth), Theme (light/dark), Widgets, Icons,
                     ListView, Wheel, BigClock, TextLayout, input methods (KeyboardIM,
                     HandwritingIM behind the InputMethod interface)

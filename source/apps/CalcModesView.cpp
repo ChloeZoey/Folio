@@ -129,7 +129,7 @@ std::string shortDate(int packed)
 {
     const date::Ymd d = date::unpack(packed);
     char buf[24];
-    snprintf(buf, sizeof buf, "%s %d, %d", date::monthShort(d.m), d.d, d.y);
+    snprintf(buf, sizeof buf, "%s", date::monthDayYear(d.y, d.m, d.d).c_str());
     return buf;
 }
 

@@ -8,8 +8,11 @@
 #include "apps/Services.hpp"
 #include "core/AppVault.hpp"
 #include "core/Backlight.hpp"
+#include "core/BatteryWatch.hpp"
 #include "core/Clock.hpp"
+#include "core/ConsoleDefaults.hpp"
 #include "core/Crypto.hpp"
+#include "core/Date.hpp"
 #include "core/DebugOpen.hpp"
 #include "core/Json.hpp"
 #include "core/Lock.hpp"
@@ -28,6 +31,7 @@ namespace {
 constexpr float kSceneSeconds = 0.32f;
 constexpr float kOverlaySeconds = 0.24f;
 constexpr float kToastSeconds = 1.8f;
+constexpr float kToastScale = 0.5f;
 constexpr int kMaxDrawObjects = 8192;
 constexpr float kOverlayDim = 0.45f;
 
@@ -71,6 +75,7 @@ bool App::init()
     // Before any thread uses jansson (the storage writer, Transfer): every
     // block it frees is zeroed first (core/SecureMem.hpp).
     json::useZeroingAllocator();
+    LightLock_Init(&toastLock_);
     gfxInitDefault();
     gfxSet3D(true);
     C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
@@ -85,6 +90,8 @@ bool App::init()
     romfsOk_ = R_SUCCEEDED(romfsInit());
     storage::init();
     settings().load();
+    consoledefaults::applyOnFirstRun();   // 12/24-hour, date order, currency from the console's settings
+    date::setDayFirst(settings().dayFirst);
     hwstore::preload();   // dictionary for word suggestions/handwriting, in the background
     crypto::init();
     sound::init();
@@ -166,8 +173,51 @@ void App::goHome()
 
 void App::toast(const char* message)
 {
-    toast_ = message;
-    toastTime_ = kToastSeconds;
+    // Any thread may call this (busy work too): the text is wrapped when it's
+    // drawn, on the main thread, and the lock keeps the two apart.
+    LightLock_Lock(&toastLock_);
+    secmem::wipe(toastMsg_);
+    toastMsg_ = message;
+    toastWrapped_ = false;
+    // Longer messages wrap onto more lines and stay up longer (about 45
+    // characters a line).
+    const size_t len = toastMsg_.size();
+    toastTime_ = kToastSeconds + (len > 90 ? 2.8f : len > 45 ? 1.4f : 0.0f);
+    if (debugFlag("/holdtoast")) toastTime_ = 1e6f;   // screenshots
+    LightLock_Unlock(&toastLock_);
+}
+
+void App::wrapToast()
+{
+    for (std::string& l : toastLines_) secmem::wipe(l);
+    toastLines_.clear();
+    toastWrapped_ = true;
+    constexpr float kMaxW = 280;
+    if (gfx_.textWidth(toastMsg_.c_str(), kToastScale) <= kMaxW) {
+        toastLines_.push_back(toastMsg_);
+        return;
+    }
+    // By words (a single long word gets a line of its own).
+    std::string line, word;
+    auto addWord = [&]() {
+        if (word.empty()) return;
+        const std::string tryLine = line.empty() ? word : line + " " + word;
+        if (!line.empty() && gfx_.textWidth(tryLine.c_str(), kToastScale) > kMaxW) {
+            toastLines_.push_back(line);
+            line = word;
+        } else {
+            line = tryLine;
+        }
+        word.clear();
+    };
+    for (char c : toastMsg_) {
+        if (c == ' ') addWord();
+        else word += c;
+    }
+    addWord();
+    if (!line.empty()) toastLines_.push_back(line);
+    if (toastLines_.size() > 3) toastLines_.resize(3);
+    secmem::wipe(line);
 }
 
 void App::runBusy(const char* title, const busy::Work& work)
@@ -223,6 +273,7 @@ void App::aptCallback(APT_HookType hook, void* param)
         storage::flushFor(2000);
         backlight::suspend();   // HOME and other apps get the user's brightness
         if (!app->awayStartMs_) app->awayStartMs_ = rtc::nowMs();
+        if (hook == APTHOOK_ONSLEEP) app->slept_ = true;
     } else if (hook == APTHOOK_ONRESTORE || hook == APTHOOK_ONWAKEUP) {
         app->backFromAway_ = true;
     }
@@ -258,15 +309,36 @@ void App::update(float dt)
         }
         if ((want == 1) != theme::g_dark) theme::applyTheme(want);
     }
+    date::setDayFirst(settings().dayFirst);
     if (backFromAway_) {
         backFromAway_ = false;
         const u64 away = awayStartMs_ ? rtc::nowMs() - awayStartMs_ : 0;
         awayStartMs_ = 0;
-        if (away >= (u64)settings().lockAfterMinutes * 60000ULL) lockNow();
+        // "Lock when the lid closes": sleep only comes from closing the lid.
+        const bool lid = slept_ && settings().lockOnLid;
+        slept_ = false;
+        if (lid || away >= (u64)settings().lockAfterMinutes * 60000ULL) lockNow();
+    }
+    // The lid closed without the console sleeping (sleep is held off while
+    // the nightstand is up): lock now, if asked to.
+    if (status_.lidOpen() != lidWasOpen_) {
+        lidWasOpen_ = status_.lidOpen();
+        if (!lidWasOpen_ && settings().lockOnLid) lockNow();
     }
     if (secmem::takeScrubRequest()) gfx_.scrubText();   // something secret was on screen
-    if (toastTime_ > 0 && (toastTime_ -= dt) <= 0) secmem::wipe(toast_);   // it can name a login or account
+    LightLock_Lock(&toastLock_);
+    if (toastTime_ > 0 && (toastTime_ -= dt) <= 0) {   // it can name a login or account
+        secmem::wipe(toastMsg_);
+        for (std::string& l : toastLines_) secmem::wipe(l);
+        toastLines_.clear();
+    }
+    LightLock_Unlock(&toastLock_);
     services::tick(*this);
+    // Battery low: offer a backup, but not over the lock screen, an alarm,
+    // another question, the nightstand (at night) or mid-transition.
+    battery::tick(*this, status_,
+                  ops_.empty() && !tr_.active && !lock::showing() && !services::ringShowing() && !stack_.empty() &&
+                      !stack_.back()->isOverlay() && !stack_.back()->dimsScreens());
 
     // C-stick quick menu: on the launcher and wherever START could leave the
     // screen, never over the lock screen. While it's up the scene gets no input.
@@ -487,14 +559,32 @@ void App::drawScreen(bool top)
         for (size_t i = stack_.size(); titled->isOverlay() && i-- > 0;) titled = stack_[i].get();
         if (titled->showsStatusBar()) drawStatusBar(gfx_, titled->title(), status_);
     } else if (toastTime_ > 0) {
-        const float a = std::min(1.0f, toastTime_ / 0.3f);
-        const float scale = 0.5f;
-        const float w = gfx_.textWidth(toast_.c_str(), scale) + 28;
-        const float h = 26, x = (Gfx::kBottomW - w) * 0.5f, y = 168;
-        gfx_.roundRect(x, y + 2, w, h, 13, theme::fade(theme::kShadow, a));
-        gfx_.roundRect(x, y, w, h, 13, theme::fade(theme::hex(0x24303C, 0xE6), a));
-        gfx_.text(toast_.c_str(), Gfx::kBottomW * 0.5f, y + (h - gfx_.lineHeight(scale)) * 0.5f,
-                  scale, theme::fade(theme::kWhite, a), Align::Center);
+        drawToast();
     }
     radial_.draw(gfx_, *this);
+}
+
+void App::drawToast()
+{
+    LightLock_Lock(&toastLock_);
+    if (toastTime_ > 0) {
+        if (!toastWrapped_) wrapToast();
+        const float a = std::min(1.0f, toastTime_ / 0.3f);
+        const float scale = kToastScale;
+        float w = 0;
+        for (const std::string& l : toastLines_) w = std::max(w, gfx_.textWidth(l.c_str(), scale));
+        w += 28;
+        const int lines = std::max(1, (int)toastLines_.size());
+        const float lh = gfx_.lineHeight(scale) * 0.92f;
+        const float h = 26 + (lines - 1) * lh, x = (Gfx::kBottomW - w) * 0.5f, y = 194 - h;   // grows upward
+        const float r = lines > 1 ? 10 : 13;
+        gfx_.roundRect(x, y + 2, w, h, r, theme::fade(theme::kShadow, a));
+        gfx_.roundRect(x, y, w, h, r, theme::fade(theme::hex(0x24303C, 0xE6), a));
+        float ty = y + (26 - gfx_.lineHeight(scale)) * 0.5f;
+        for (const std::string& l : toastLines_) {
+            gfx_.text(l.c_str(), Gfx::kBottomW * 0.5f, ty, scale, theme::fade(theme::kWhite, a), Align::Center);
+            ty += lh;
+        }
+    }
+    LightLock_Unlock(&toastLock_);
 }

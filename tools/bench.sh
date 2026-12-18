@@ -17,6 +17,7 @@ g++ -std=c++17 -O2 -DFOLIO_BENCH -Wall -Wextra -Wno-unused-parameter -Itests/ben
   source/apps/FindSearch.cpp \
   source/apps/ExpenseMath.cpp source/apps/JournalMath.cpp source/apps/ListMath.cpp source/apps/TrackerMath.cpp \
   source/core/Json.cpp source/core/PrivateStore.cpp source/core/Crypto.cpp source/core/Backup.cpp source/core/Date.cpp \
+  source/core/AppVault.cpp source/apps/VaultFile.cpp \
   -ljansson -lmbedcrypto
 mkdir -p "$out/data"
 BENCH_ROOT="$out/data" "$out/bench" "$@"

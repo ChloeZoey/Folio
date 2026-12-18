@@ -14,6 +14,7 @@
 #include "apps/Services.hpp"
 #include "core/App.hpp"
 #include "core/Clock.hpp"
+#include "core/Date.hpp"
 #include "core/DebugOpen.hpp"
 #include "core/Lock.hpp"
 #include "core/Settings.hpp"
@@ -710,7 +711,7 @@ void LauncherScene::drawGlanceTop(Gfx& g)
         g.setDepth(depth::kContent);
         g.text(rtc::weekdayName(now.weekday), 384, 28, 0.62f, kInk, Align::Right);
         char md[32];
-        snprintf(md, sizeof md, "%s %d", rtc::monthName(now.month), now.day);
+        snprintf(md, sizeof md, "%s", date::monthDay(now.month + 1, now.day, true).c_str());
         g.text(md, 384, 50, 0.52f, kInkSoft, Align::Right);
         panelY = 76;
     } else {

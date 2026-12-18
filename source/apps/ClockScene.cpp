@@ -13,6 +13,7 @@
 #include "core/App.hpp"
 #include "core/Clock.hpp"
 #include "core/Settings.hpp"
+#include "core/Volume.hpp"
 #include "core/Sound.hpp"
 #include "scenes/ActionSheetScene.hpp"
 #include "scenes/DialogScene.hpp"
@@ -254,9 +255,17 @@ void ClockScene::drawTop(Gfx& g)
     drawBigClock(g, 200, 30, now, st);
 
     char buf[64];
-    rtc::formatLongDate(buf, sizeof buf, now);
     g.setDepth(depth::kContent);
-    g.text(buf, 200, 108, 0.58f, kInkSoft, Align::Center);
+    // Alarms on and the volume slider down: they'd ring silently. Said in
+    // place of the date while it's so.
+    bool anyOn = false;
+    for (const Alarm& al : services::alarms()) anyOn = anyOn || al.enabled;
+    if (anyOn && volume::atZero()) {
+        g.text("The volume is at zero: alarms will be silent", 200, 109, 0.5f, kDanger, Align::Center);
+    } else {
+        rtc::formatLongDate(buf, sizeof buf, now);
+        g.text(buf, 200, 108, 0.58f, kInkSoft, Align::Center);
+    }
 
     // Cards: next alarm, then world clocks (from the selected city on the
     // World tab); a card no city fills says where to set one up, or sums up

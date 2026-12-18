@@ -8,6 +8,7 @@
 #include "core/App.hpp"
 #include "core/Clock.hpp"
 #include "core/Settings.hpp"
+#include "core/Volume.hpp"
 #include "core/Sound.hpp"
 #include "scenes/DialogScene.hpp"
 #include "scenes/TextEditScene.hpp"
@@ -96,6 +97,7 @@ void AlarmEditScene::save(App& app)
     });
     services::saveAlarms();
     sound::play(Sfx::Success);
+    volume::warnIfSilent(app, volume::What::Alarm);   // set for a time it would ring silently
     app.pop();
 }
 

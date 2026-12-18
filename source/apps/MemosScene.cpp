@@ -46,7 +46,7 @@ std::string when(long long ms)
     char hm[16], buf[48];
     rtc::formatTime(hm, sizeof hm, t, settings().use24h);
     if (rtc::dayStart((s64)rtc::nowMs()) == rtc::dayStart(ms)) snprintf(buf, sizeof buf, "Today, %s", hm);
-    else snprintf(buf, sizeof buf, "%s %d, %d  %s", date::monthShort(t.month + 1), t.day, t.year, hm);
+    else snprintf(buf, sizeof buf, "%s  %s", date::monthDayYear(t.year, t.month + 1, t.day).c_str(), hm);
     return buf;
 }
 

@@ -25,8 +25,17 @@ long diffDays(int a, int b);               // b - a, in days
 const char* monthShort(int m);             // "Dec"
 const char* weekdayShort(int wd);          // "Wed"
 
-std::string formatShort(int packed);       // "Wed, Dec 16"
-std::string formatLong(int packed);        // "December 16, 2026"
+// Day before month ("16 Dec") instead of month before day ("Dec 16"), for
+// every date written out below (Settings › Date order). Off by default;
+// App sets it from settings.
+void setDayFirst(bool on);
+bool dayFirst();
+
+std::string monthDay(int m, int d, bool fullMonth = false);   // "Dec 16" / "16 Dec"
+std::string monthDayYear(int y, int m, int d, bool fullMonth = false);   // "Dec 16, 2026" / "16 Dec 2026"
+
+std::string formatShort(int packed);       // "Wed, Dec 16" / "Wed 16 Dec"
+std::string formatLong(int packed);        // "December 16, 2026" / "16 December 2026"
 std::string relative(int packed);          // "Today", "Tomorrow", "In 3 days", "2 days ago", "Mon, Dec 21"
 
 } // namespace date

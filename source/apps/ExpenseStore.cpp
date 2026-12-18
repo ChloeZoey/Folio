@@ -9,6 +9,7 @@
 #include <cstring>
 #include "core/Json.hpp"
 #include "core/PrivateStore.hpp"
+#include "core/Settings.hpp"
 #include "core/Storage.hpp"
 
 namespace expenses {
@@ -65,6 +66,7 @@ void load()
     const bool demo = g.demo;
     g = Data();
     g.demo = demo;
+    g.currency = settings().currency.empty() ? "$" : settings().currency;   // until expenses.json has its own
     g.loaded = true;
     SecureString text;
     if (vault().onCard()) {
@@ -144,6 +146,7 @@ void unload()
     const bool demo = g.demo;
     g = Data();
     g.demo = demo;
+    g.currency = settings().currency.empty() ? "$" : settings().currency;   // until expenses.json has its own
 }
 
 SecureString toText() { all(); return serialize(g); }

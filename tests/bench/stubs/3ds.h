@@ -20,3 +20,19 @@ inline Result PS_GenerateRandomBytes(void* out, size_t n)
     return 0;
 }
 inline u64 svcGetSystemTick() { return 0; }
+
+// core/AppVault.cpp hooks APT to close open vaults on sleep/HOME; the PC never
+// sleeps, so the hook is recorded and never called.
+typedef enum { APTHOOK_ONSUSPEND = 0, APTHOOK_ONRESTORE, APTHOOK_ONSLEEP, APTHOOK_ONWAKEUP, APTHOOK_ONEXIT } APT_HookType;
+typedef void (*aptHookFn)(APT_HookType hook, void* param);
+typedef struct tag_aptHookCookie {
+    struct tag_aptHookCookie* next;
+    aptHookFn callback;
+    void* param;
+} aptHookCookie;
+inline void aptHook(aptHookCookie* cookie, aptHookFn callback, void* param)
+{
+    cookie->next = nullptr;
+    cookie->callback = callback;
+    cookie->param = param;
+}

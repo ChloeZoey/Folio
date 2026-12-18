@@ -371,7 +371,7 @@ std::string defaultName(long long ms)
     const LocalTime t = rtc::fromMs(ms);
     char hm[16], buf[48];
     rtc::formatTime(hm, sizeof hm, t, settings().use24h);
-    snprintf(buf, sizeof buf, "%s %d, %s", date::monthShort(t.month + 1), t.day, hm);
+    snprintf(buf, sizeof buf, "%s, %s", date::monthDay(t.month + 1, t.day).c_str(), hm);
     return buf;
 }
 

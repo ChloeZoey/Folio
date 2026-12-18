@@ -4,6 +4,8 @@
 #include <cstdio>
 #include <ctime>
 
+#include "core/Date.hpp"
+
 namespace {
 // osGetTime() counts from 1900-01-01; Unix time counts from 1970-01-01.
 constexpr u64 kSecondsFrom1900To1970 = 2208988800ULL;
@@ -84,7 +86,8 @@ void formatDuration(char* out, size_t n, s64 ms, bool hundredths)
 
 void formatLongDate(char* out, size_t n, const LocalTime& t)
 {
-    snprintf(out, n, "%s, %s %d", weekdayName(t.weekday), monthName(t.month), t.day);
+    if (date::dayFirst()) snprintf(out, n, "%s %d %s", weekdayName(t.weekday), t.day, monthName(t.month));
+    else snprintf(out, n, "%s, %s %d", weekdayName(t.weekday), monthName(t.month), t.day);
 }
 
 } // namespace rtc

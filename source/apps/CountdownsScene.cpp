@@ -453,7 +453,7 @@ void CountdownEditScene::drawBottom(Gfx& g)
     g.roundRect(kFX, kDateY, 200, kFieldH, 10, held_ == 1 ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0xE8)));
     const date::Ymd y = date::unpack(c->date);
     char d[48];
-    snprintf(d, sizeof d, "%s, %s %d, %d", date::weekdayShort(date::weekday(y.y, y.m, y.d)), date::monthShort(y.m), y.d, y.y);
+    snprintf(d, sizeof d, "%s, %s", date::weekdayShort(date::weekday(y.y, y.m, y.d)), date::monthDayYear(y.y, y.m, y.d).c_str());
     g.text(d, kFX + 10, kDateY + 6, 0.5f, kInk);
     drawChip(g, 214, kDateY, 98, kFieldH, "Every year", c->yearly, false, accent);
 

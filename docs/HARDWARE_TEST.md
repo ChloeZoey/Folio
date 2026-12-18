@@ -82,3 +82,31 @@ Tick what works; note anything odd (and the console: Old 3DS or New 3DS).
 - [ ] Nothing feels slower than before (opening apps, saving, scrolling a long journal).
 - [ ] Settings → About → Open-source credits: every entry opens; license text scrolls.
 - [ ] Dark mode: look over the new screens (Beam, QR, Transfer, Passwords, 2FA, Credits).
+
+## 9. System
+- [ ] **Volume warning:** slide the volume all the way down. Clock → switch an alarm on: a toast
+      says *The volume is at zero: this alarm will be silent...*; the Clock's top screen shows
+      the notice instead of the date. Start a timer, and a focus session: the same toast. Turn the
+      slider up a notch: switching another alarm on says nothing; within a second the date is back.
+      (If the toast shows with the slider up, note it: the reading from `HIDUSER_GetSoundVolume`
+      is off on this console.)
+- [ ] **Lock when lid closes:** set a PIN, turn on Settings → *Lock when lid closes*, set
+      *Lock after sleep* to 15 min. Close the lid for 2 seconds and open it: the lock screen is up.
+      Turn the option off and repeat: no lock (the 15 minutes apply).
+- [ ] Same with the nightstand (sleep is held off there): option on, Clock → Nightstand, close
+      the lid for 3 seconds, open it: locked; unlocking goes back to the nightstand. With no lock
+      set, the row says *Needs a lock* and tapping it says so.
+- [ ] HOME button still works normally after the above (the HOME-freeze fix).
+- [ ] **Low battery:** run on battery until the light turns red (or about 15 %). Within a minute
+      Folio asks *Battery low* / *Back up your data now?*. *Back up* shows the popup and *Backed up
+      N files*; a new folder is in sdmc:/3ds/Folio/backups. It doesn't ask again on that battery.
+      Plug in, unplug: it asks again (if still low). With the lock screen up, an alarm ringing or the
+      nightstand on, it waits until they're gone. Settings → *Low battery reminder* off: never asks.
+- [ ] **First-start defaults:** back up sdmc:/3ds/Folio, then move the whole folder away and start
+      Folio (it starts empty). Check trace.txt in sdmc:/3ds/Folio: a *first run: language ...,
+      region ..., country ...* line. Note the three numbers (a US console should read language 1,
+      region 1, country 49). Settings shows the matching 24-hour clock and Date order, and
+      Expenses' currency matches. Then put the old folder back (delete the new one first): your
+      settings are as they were.
+- [ ] Settings → Date order → *16 Dec 2026*: the home screen, Clock, calendar week, notes list and
+      backups list show day-first dates. Switch back.
