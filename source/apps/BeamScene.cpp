@@ -383,7 +383,7 @@ void BeamScene::drawBottom(Gfx& g)
     g.text("Beam", 160, 10, 0.55f, kInk, Align::Center);
     drawButton(g, kBtnX, kRecvY, kBtnW, kBtnH, "Receive", held_ == 0, kBeamBottom);
     drawButton(g, kBtnX, kSendY, kBtnW, kBtnH, "Send…", held_ == 1, kAccentDeep);
-    g.textWrapped("To send from an app, hold an item (or press ) and choose Beam…", 24, 184, 0.45f, kInkSoft, 272);
+    g.textWrapped("To send from an app, hold an item (or press ) and choose Share…", 24, 184, 0.45f, kInkSoft, 272);
     drawHints(g, " Receive    Send    Back");
 }
 
@@ -538,14 +538,14 @@ void BeamPickScene::drawTop(Gfx& g)
         }
         if ((int)grp.members.size() > shown)
             g.text(("and " + std::to_string(grp.members.size() - shown) + " more").c_str(), 202, 90 + 4 * 17 + 17, 0.42f, kInkSoft);
-        g.textWrapped("Press  to beam them together: the other 3DS sees them all and accepts or declines them at once. "
+        g.textWrapped("Press \uE000 to beam them together: the other 3DS sees them all and accepts or declines them at once. "
                       "A Palm gets them in one beam, like its Beam Category.", 32, 182, 0.42f, kInkSoft, 336);
         return;
     }
     const beam::Item it = itemAt(rows_[std::max(0, sel - (int)groups_.size())]);
     g.textFit(beam::title(it).c_str(), 32, 40, 336, 0.7f, kInk);
     g.text(beam::summary(it).c_str(), 32, 66, 0.45f, kInkSoft);
-    g.textWrapped("Press  (or tap it twice) to beam it.", 32, 200, 0.45f, kInkSoft, 336);
+    g.textWrapped("Press \uE000 (or tap it twice) to beam it.", 32, 200, 0.45f, kInkSoft, 336);
 }
 
 void BeamPickScene::drawBottom(Gfx& g)
@@ -576,7 +576,7 @@ void BeamPickScene::drawBottom(Gfx& g)
             g.textFit(beam::summary(it).c_str(), x + 14, y + 21, w - 34, 0.4f, kInkSoft);
         });
     }
-    drawHints(g, " Beam    Back");
+    drawHints(g, "\uE000 Beam   \uE001 Back");
 }
 
 // ============================================================== a session
@@ -1004,9 +1004,9 @@ void BeamSessionScene::drawBottom(Gfx& g)
     const bool on = running();
     std::string info;
     if (sending_) info = on ? "Keep this screen open until it's done." : "";
-    if (sending_ && !note_.empty()) info += (info.empty() ? "" : " ") + note_;
     else info = on ? "Listening until you leave this screen. You'll see each item before it's added."
                    : (added_ ? std::to_string(added_) + (added_ == 1 ? " item added." : " items added.") : "Nothing was added.");
+    if (sending_ && !note_.empty()) info += (info.empty() ? "" : " ") + note_;
     if (transport_ == Transport::Palm && on && !sending_)
         info += " A Palm doesn't wait: it hears \"received\" as soon as the item arrives here.";
     g.textWrapped(info.c_str(), 24, 50, 0.45f, kInkSoft, 272);

@@ -77,6 +77,8 @@ const FieldDef kFields[] = {
 };
 constexpr int kFieldCount = sizeof kFields / sizeof kFields[0];
 
+u32 myCardInk() { return g_dark ? hex(0xC2A8F5) : kAccentContacts; }   // readable on both themes
+
 // A deleted contact is no longer "me" (its id could be given out again).
 void forgetMyCard(int id)
 {
@@ -304,8 +306,8 @@ void ContactsScene::drawTop(Gfx& g)
     if (!c.company.empty() && c.company != c.displayName()) g.textFit(c.company.c_str(), 108, 78, 266, 0.5f, kInkSoft);
     if (c.id == settings().myCard) {   // a small "My card" tag, under the name or the company
         const float ty = !c.company.empty() && c.company != c.displayName() ? 96 : 80;
-        g.roundRect(108, ty, 62, 16, 8, fade(kAccentContacts, 0.18f));
-        g.text("My card", 139, ty + 1, 0.4f, kAccentContacts, Align::Center);
+        g.roundRect(108, ty, 62, 16, 8, fade(kAccentContacts, g_dark ? 0.35f : 0.18f));
+        g.text("My card", 139, ty + 1, 0.4f, myCardInk(), Align::Center);
     }
 
     struct Line { const char* label; std::string value; };
@@ -358,7 +360,7 @@ void ContactsScene::drawBottom(Gfx& g)
             // Text stops short of the letter header at the right (or the card's edge).
             const float textW = (header ? w - 32 : w - 14) - 42;
             g.textFit(c.displayName().c_str(), x + 42, sub.empty() ? y + 10 : y + 3, textW, 0.52f, kInk);
-            if (!sub.empty()) g.textFit(sub.c_str(), x + 42, y + 20, textW, 0.4f, mine ? kAccentContacts : kInkSoft);
+            if (!sub.empty()) g.textFit(sub.c_str(), x + 42, y + 20, textW, 0.4f, mine ? myCardInk() : kInkSoft);
             if (header) {
                 char l[2] = {firstLetter(c), 0};
                 g.text(l, x + w - 18, y + 10, 0.5f, fade(kAccentContacts, 0.6f), Align::Right);
