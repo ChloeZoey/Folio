@@ -60,7 +60,7 @@ bool endsWith(const std::string& s, const std::string& tail)
 
 class HandwritingIM : public InputMethod {
 public:
-    HandwritingIM() : rec_(hwstore::recognizer())
+    explicit HandwritingIM(bool learn = true) : rec_(hwstore::recognizer()), learn_(learn)
     {
         if (debugFlag("/ink")) debugWrite("Buy milk");
     }
@@ -92,6 +92,7 @@ private:
     void layoutCandidates(Gfx* g);
 
     hw::Recognizer& rec_;
+    const bool learn_;   // false for private fields (Passwords, 2FA Codes): reads, never learns
     std::vector<std::vector<hw::P>> ink_;   // pad pixels, x includes pan_
     bool drawing_ = false;
     float idle_ = 0;          // seconds since the pen last lifted
@@ -122,7 +123,7 @@ bool HandwritingIM::undoPending()
 
 void HandwritingIM::finished(const std::string& text, bool saved)
 {
-    if (!saved) return;
+    if (!saved || !learn_) return;
     // Words the user keeps are worth knowing next time (names, jargon).
     rec_.lexicon().learnText(text);
     hwstore::markDirty();
@@ -146,7 +147,7 @@ void HandwritingIM::commit(std::vector<TextEvent>& out)
 
     const u64 t0 = svcGetSystemTick();
     const hw::Result r = rec_.recognize(strokes, autoCap_);
-    if (debugFlag("/ink")) {   // timing for screenshots/debugging only
+    if (learn_ && debugFlag("/ink")) {   // timing for screenshots/debugging only (never private text)
         if (FILE* f = fopen("sdmc:/3ds/Folio/hw-timing.txt", "w")) {
             fprintf(f, "%.1f ms for %zu strokes -> %s\n", (svcGetSystemTick() - t0) / (double)SYSCLOCK_ARM11 * 1000.0,
                     strokes.size(), r.text.c_str());
@@ -212,10 +213,10 @@ void HandwritingIM::choose(size_t alt, std::vector<TextEvent>& out)
 
     // Learn: the word itself, and (when the reading lines up character for
     // character) how this user writes the letters that were misread.
-    rec_.lexicon().learnText(chosen);
+    if (learn_) rec_.lexicon().learnText(chosen);
     std::string compact;
     for (char c : chosen) if (c != ' ') compact += c;
-    if (compact.size() == last_.chars.size()) {
+    if (learn_ && compact.size() == last_.chars.size()) {
         for (size_t i = 0; i < compact.size(); i++) {
             const std::string want(1, compact[i]);
             if (want == last_.chars[i]) continue;
@@ -230,7 +231,7 @@ void HandwritingIM::choose(size_t alt, std::vector<TextEvent>& out)
     }
     if (compact.size() == last_.chars.size())
         for (size_t i = 0; i < compact.size(); i++) last_.chars[i] = std::string(1, compact[i]);
-    hwstore::markDirty();
+    if (learn_) hwstore::markDirty();
 
     last_.alternatives[alt] = last_.text;
     last_.text = chosen;
@@ -380,7 +381,7 @@ void HandwritingIM::draw(Gfx& g)
 
 } // namespace
 
-std::unique_ptr<InputMethod> createHandwritingIM()
+std::unique_ptr<InputMethod> createHandwritingIM(bool learn)
 {
-    return std::make_unique<HandwritingIM>();
+    return std::make_unique<HandwritingIM>(learn);
 }

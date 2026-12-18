@@ -56,3 +56,7 @@ std::unique_ptr<InputMethod> createInputMethod(InputMethodId id);
 // The keyboard for secrets (lock passwords): no suggestions, no automatic
 // capitals, and nothing typed is learned into the word list.
 std::unique_ptr<InputMethod> createPasswordKeyboard();
+// The same for private fields (Passwords, 2FA Codes): the keyboard for
+// secrets, or handwriting that reads with the dictionary but learns nothing
+// (no words, no letter shapes).
+std::unique_ptr<InputMethod> createPrivateInputMethod(InputMethodId id);

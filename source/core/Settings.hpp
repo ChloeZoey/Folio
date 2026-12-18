@@ -29,6 +29,16 @@ struct Settings {
     bool encryptData = false;
     std::string encSalt;           // hex; salt for the data key (separate from lockSalt)
 
+    // Passwords and 2FA Codes (their data is in passwords.vault / codes.vault,
+    // encrypted with each app's own password: see apps/VaultStore).
+    bool passwordsWarned = false;  // the first-use warning was read and acknowledged
+    bool codesWarned = false;      // the same for 2FA Codes (with the clock warning)
+    int otpCorrection = 0;         // seconds added to the console clock for 2FA codes
+    int passwordsFails = 0;        // wrong app passwords in a row (throttling, as for the lock)
+    long long passwordsBlockedUntil = 0;   // console-clock ms
+    int codesFails = 0;
+    long long codesBlockedUntil = 0;
+
     void load();
     bool save() const;
 };

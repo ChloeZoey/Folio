@@ -42,6 +42,11 @@ std::vector<uint8_t> randomBytes(size_t n)
     return out;
 }
 
+bool secureRandom(uint8_t* out, size_t n)
+{
+    return g_psOk && R_SUCCEEDED(PS_GenerateRandomBytes(out, n));
+}
+
 std::string toHex(const std::vector<uint8_t>& bytes)
 {
     static const char* const kDigits = "0123456789abcdef";
@@ -113,7 +118,7 @@ bool equal(const std::vector<uint8_t>& a, const std::vector<uint8_t>& b)
     return diff == 0;
 }
 
-std::vector<uint8_t> seal(const std::vector<uint8_t>& key, const std::string& plain)
+std::vector<uint8_t> seal(const std::vector<uint8_t>& key, const std::string& plain, const uint8_t* aad, size_t aadLen)
 {
     if (key.size() != 32) return {};
     std::vector<uint8_t> out(12 + 16 + plain.size());
@@ -123,14 +128,15 @@ std::vector<uint8_t> seal(const std::vector<uint8_t>& key, const std::string& pl
     mbedtls_gcm_init(&gcm);
     int rc = mbedtls_gcm_setkey(&gcm, MBEDTLS_CIPHER_ID_AES, key.data(), 256);
     if (rc == 0)
-        rc = mbedtls_gcm_crypt_and_tag(&gcm, MBEDTLS_GCM_ENCRYPT, plain.size(), iv.data(), 12, nullptr, 0,
+        rc = mbedtls_gcm_crypt_and_tag(&gcm, MBEDTLS_GCM_ENCRYPT, plain.size(), iv.data(), 12, aad, aadLen,
                                        (const unsigned char*)plain.data(), out.data() + 28, 16, out.data() + 12);
     mbedtls_gcm_free(&gcm);
     if (rc != 0) out.clear();
     return out;
 }
 
-bool open(const std::vector<uint8_t>& key, const uint8_t* sealed, size_t len, std::string& plain)
+bool open(const std::vector<uint8_t>& key, const uint8_t* sealed, size_t len, std::string& plain, const uint8_t* aad,
+          size_t aadLen)
 {
     if (key.size() != 32 || len < 28) return false;
     plain.assign(len - 28, '\0');
@@ -138,7 +144,7 @@ bool open(const std::vector<uint8_t>& key, const uint8_t* sealed, size_t len, st
     mbedtls_gcm_init(&gcm);
     int rc = mbedtls_gcm_setkey(&gcm, MBEDTLS_CIPHER_ID_AES, key.data(), 256);
     if (rc == 0)
-        rc = mbedtls_gcm_auth_decrypt(&gcm, len - 28, sealed, 12, nullptr, 0, sealed + 12, 16, sealed + 28,
+        rc = mbedtls_gcm_auth_decrypt(&gcm, len - 28, sealed, 12, aad, aadLen, sealed + 12, 16, sealed + 28,
                                       (unsigned char*)&plain[0]);
     mbedtls_gcm_free(&gcm);
     if (rc != 0) plain.clear();

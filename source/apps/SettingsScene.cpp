@@ -392,7 +392,8 @@ void AdvancedScene::drawTop(Gfx& g)
         "using a key made from your PIN, pattern or password.\n\n"
         "If you forget it, the data is gone for good. There is no reset.\n\n"
         "It keeps your SD card private from casual snooping. A short PIN can still be guessed "
-        "by someone with a computer and time: use a long PIN if that matters to you.",
+        "by someone with a computer and time: use a long PIN if that matters to you.\n\n"
+        "Passwords and 2FA Codes always have their own password; this adds a second layer.",
         36, 80, 0.42f, kInkSoft, 330);
 }
 

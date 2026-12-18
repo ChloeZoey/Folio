@@ -23,7 +23,7 @@ std::vector<std::string> dataFiles(const std::string& base)
 {
     std::vector<std::string> out;
     for (const std::string& n : storage::listDir(base))
-        if (endsWith(n, ".json")) out.push_back(n);
+        if (endsWith(n, ".json") || endsWith(n, ".vault")) out.push_back(n);   // .vault: Passwords, 2FA Codes
     for (const std::string& n : storage::listDir(base + "/scribbles"))
         if (endsWith(n, ".bin")) out.push_back("scribbles/" + n);
     for (const std::string& n : storage::listDir(base + "/memos"))
