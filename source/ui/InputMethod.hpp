@@ -10,13 +10,13 @@ struct Input;
 class Gfx;
 
 // The editor's toolbar across the top of the bottom screen: small icon
-// buttons (Cancel, switch input method | Done) at the ends, and between them
-// a strip where the input method shows its suggestions. The input method
-// has the rest of the screen, from kImTop down.
+// buttons (Cancel, switch input method | Edit, Done) at the ends, and between
+// them a strip where the input method shows its suggestions. The input
+// method has the rest of the screen, from kImTop down.
 namespace imbar {
 constexpr float kY = 4, kH = 28, kBtnW = 40;
-constexpr float kCancelX = 4, kSwitchX = 48, kDoneX = 320 - 4 - kBtnW;
-constexpr float kStripX = 96, kStripW = kDoneX - 8 - kStripX;
+constexpr float kCancelX = 4, kSwitchX = 48, kDoneX = 320 - 4 - kBtnW, kEditX = kDoneX - 4 - kBtnW;
+constexpr float kStripX = 96, kStripW = kEditX - 6 - kStripX;
 constexpr float kImTop = 36;
 } // namespace imbar
 

@@ -25,6 +25,7 @@ void Settings::load()
     homeGlance = json::boolean(r, "homeGlance", homeGlance);
     inputMethod = (int)json::integer(r, "inputMethod", inputMethod);
     wordSuggestions = json::boolean(r, "wordSuggestions", wordSuggestions);
+    shakeToUndo = json::boolean(r, "shakeToUndo", shakeToUndo);
     timerSound = (int)json::integer(r, "timerSound", timerSound);
     batteryReminder = json::boolean(r, "batteryReminder", batteryReminder);
     homeZoneSet = json::boolean(r, "homeZoneSet", homeZoneSet);
@@ -70,6 +71,7 @@ bool Settings::save() const
     json::set(r, "homeGlance", homeGlance);
     json::set(r, "inputMethod", inputMethod);
     json::set(r, "wordSuggestions", wordSuggestions);
+    json::set(r, "shakeToUndo", shakeToUndo);
     json::set(r, "timerSound", timerSound);
     json::set(r, "batteryReminder", batteryReminder);
     json::set(r, "homeZoneSet", homeZoneSet);

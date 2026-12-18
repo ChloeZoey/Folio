@@ -308,6 +308,15 @@ void drawIcon(Gfx& g, IconId id, float cx, float cy, float size, u32 fg, u32 bg)
         R(10, 15, 3, 3, fg);
         break;
     }
+    case IconId::Tuner: {   // a tuning fork: two prongs on a U, and its stem
+        g.roundRect(X(9), Y(10), 14 * u, 12 * u, 7 * u, fg);   // the U's rounded bottom
+        R(9, 3, 4, 13, fg);                                    // prongs
+        R(19, 3, 4, 13, fg);
+        R(13, 2, 6, 14, bg);                                   // the gap between them
+        g.circle(X(16), Y(15.5f), 3 * u, bg);
+        R(14.5f, 21, 3, 9, fg);                                // stem
+        break;
+    }
     }
 }
 

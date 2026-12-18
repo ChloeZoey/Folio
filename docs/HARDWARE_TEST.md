@@ -125,3 +125,32 @@ Tick what works; note anything odd (and the console: Old 3DS or New 3DS).
       settings are as they were.
 - [ ] Settings → Date order → *16 Dec 2026*: the home screen, Clock, calendar week, notes list and
       backups list show day-first dates. Switch back.
+
+## 10. Editing text: select, copy and paste, shake to undo
+- [ ] In a note: Edit → Select word, then drag on the panel: the highlight on the top screen
+      follows smoothly (not too fast or slow); L + D-Pad grows it by words. Copy, then paste it
+      somewhere else (another note, a to-do). Cut and Delete work; Undo brings it back.
+- [ ] L + D-Pad while typing starts selecting; L alone still works as Shift.
+- [ ] Passwords → a login → Copy (or X): the toast says 60 seconds. Paste it into the Passwords
+      unlock screen (lock and reopen the app) and into Settings → Password lock → password:
+      Paste appears and fills the field. After about a minute, Paste is gone.
+- [ ] Generator → Copy (Y): same. Close Folio and reopen: nothing to paste.
+- [ ] Shake to undo: type a sentence, shake the console firmly 2–3 times back and forth: "Undo
+      typing?" appears once; Undo takes back the sentence. Note how hard you had to shake.
+- [ ] No false alarms: type while walking around, tilt the console, put it down on a table,
+      tap hard on the screen: no "Undo typing?". Settings → Shake to undo off: shaking does nothing.
+- [ ] The Level still works after using the editor (the accelerometer is shared).
+
+## 11. Tuner and metronome (new app)
+- [ ] Tuner: play (or sing, or use a phone tone generator at 440 Hz) A4: reads A 4, within a
+      couple of cents, needle steady. Try a guitar's six open strings (E2 is the hardest): the
+      right string lights up; the needle doesn't jump about. Note the console (Old/New 3DS).
+- [ ] A4 – / +: 432 Hz makes a 432 Hz tone read "In tune". SELECT goes back to 440.
+- [ ] Silence or talking: no note (or a brief one), "Play a note".
+- [ ] The screen stays smooth while listening (no stutter) on an Old 3DS.
+- [ ] HOME and back, sleep and wake: the tuner listens again; Voice still records afterwards.
+- [ ] Metronome: Start at 60 BPM next to a phone metronome/clock for a minute: no drift, even
+      clicks, the first beat higher. Change tempo while running: it follows within a beat.
+      Tap tempo (X or Tap) four times at a steady pace gives that tempo. 250 BPM still clean.
+- [ ] The beat dots light with the click (not visibly early or late).
+- [ ] Leaving the app, HOME or sleep stops the clicks.

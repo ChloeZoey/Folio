@@ -9,6 +9,7 @@
 #include "apps/GeneratorScene.hpp"
 #include "apps/VaultStore.hpp"
 #include "core/App.hpp"
+#include "core/Clipboard.hpp"
 #include "core/Clock.hpp"
 #include "core/DebugOpen.hpp"
 #include "core/Input.hpp"
@@ -29,6 +30,10 @@ constexpr float kNewX = 232, kNewW = 82;
 constexpr float kListX = 6, kListY = 38, kListW = 308, kListH = 164;
 constexpr float kShowX = 6, kShowY = 206, kShowW = 110, kShowH = 28;   // Show / Hide the selected password
 constexpr float kRevealSeconds = 30;
+// A login's buttons: Show, Copy, Generate, Delete, Done.
+constexpr int kLoginBtns = 5;
+constexpr float kBtnRowY = 202;
+constexpr struct { float x, w; } kLoginBtn[kLoginBtns] = {{6, 52}, {62, 52}, {118, 76}, {198, 60}, {262, 52}};
 
 AppVault& pwVault() { return AppVault::get(AppVault::Passwords); }
 
@@ -455,16 +460,26 @@ void LoginScene::update(App& app, const Input& in, float dt)
     if (reveal_ && (revealLeft_ -= dt) <= 0) reveal_ = false;
     const int picked = fields_.update(in, dt);
     if (picked >= 0) { editField(app, picked); return; }
-    held_ = in.holdingIn(8, 202, 72, 32) ? 0 : in.holdingIn(86, 202, 72, 32) ? 1 : in.holdingIn(164, 202, 72, 32) ? 2
-          : in.holdingIn(242, 202, 70, 32) ? 3 : -1;
-    if (in.pressed(KEY_Y) || in.tappedIn(8, 202, 72, 32)) {
+    held_ = -1;
+    for (int b = 0; b < kLoginBtns; b++)
+        if (in.holdingIn(kLoginBtn[b].x, kBtnRowY, kLoginBtn[b].w, 32)) held_ = b;
+    auto tapped = [&](int b) { return in.tappedIn(kLoginBtn[b].x, kBtnRowY, kLoginBtn[b].w, 32); };
+    if (in.pressed(KEY_Y) || tapped(0)) {
         reveal_ = !reveal_;
         revealLeft_ = kRevealSeconds;
         sound::play(Sfx::Toggle);
         return;
     }
-    if (in.tappedIn(86, 202, 72, 32)) { editField(app, kPasswordField); return; }
-    if (in.tappedIn(164, 202, 72, 32)) {
+    if (in.pressed(KEY_X) || tapped(1)) {   // Copy
+        const Login* l = logins::find(id_);
+        if (!l || l->password.empty()) { sound::play(Sfx::Error); return; }
+        clipboard::set(l->password, true);
+        sound::play(Sfx::Success);
+        app.toast("Password copied. It's cleared in 60 seconds.");
+        return;
+    }
+    if (tapped(2)) { editField(app, kPasswordField); return; }
+    if (tapped(3)) {
         const int id = id_;
         const Login* l = logins::find(id_);
         sound::play(Sfx::Open);
@@ -479,7 +494,7 @@ void LoginScene::update(App& app, const Input& in, float dt)
             }, true));
         return;
     }
-    if (in.pressed(KEY_B) || in.tappedIn(242, 202, 70, 32)) close(app);
+    if (in.pressed(KEY_B) || tapped(4)) close(app);
 }
 
 void LoginScene::drawTop(Gfx& g)
@@ -507,6 +522,7 @@ void LoginScene::drawTop(Gfx& g)
         const int dots = 12;
         for (int i = 0; i < dots; i++) g.circle(200 + (i - (dots - 1) * 0.5f) * 20, 118, 6, kAccentPw);
         g.text("Hidden. Show () reveals it for 30 seconds.", 200, 150, 0.44f, kInkSoft, Align::Center);
+        g.text("Copy () puts it on the clipboard for 60 seconds.", 200, 168, 0.44f, kInkSoft, Align::Center);
     }
     g.text("Make sure nobody can see the screens before you reveal it.", 200, 212, 0.38f, kInkSoft, Align::Center);
 }
@@ -525,8 +541,10 @@ void LoginScene::drawBottom(Gfx& g)
         std::replace(v.begin(), v.end(), '\n', ' ');
         g.textFit(v.empty() ? "Add" : v.c_str(), x + 12, y + 17, w - 32, 0.5f, v.empty() ? fade(kInkSoft, 0.6f) : kInk);
     });
-    drawButton(g, 8, 202, 72, 32, reveal_ ? "Hide" : "Show", held_ == 0, kAccentPw);
-    drawButton(g, 86, 202, 72, 32, "Generate", held_ == 1, kAccentPw);
-    drawButton(g, 164, 202, 72, 32, "Delete", held_ == 2, kDanger);
-    drawButton(g, 242, 202, 70, 32, "Done", held_ == 3, kAccentPw);
+    static const char* const kLabels[kLoginBtns] = {"Show", "Copy", "Generate", "Delete", "Done"};
+    for (int b = 0; b < kLoginBtns; b++) {
+        const char* label = b == 0 && reveal_ ? "Hide" : kLabels[b];
+        const u32 accent = b == 3 ? kDanger : (b == 1 && l->password.empty()) ? fade(kAccentPw, 0.4f) : kAccentPw;
+        drawButton(g, kLoginBtn[b].x, kBtnRowY, kLoginBtn[b].w, 32, label, held_ == b, accent);
+    }
 }

@@ -21,6 +21,7 @@ enum class IconId {
     Shield,                        // 2FA Codes: a shield with a check
     Beam,                          // a handheld sending waves to the right
     Qr,                            // QR Scanner: three finder squares and dots
+    Tuner,                         // a tuning fork
 };
 
 // Glyph centered on (cx, cy), designed on a 32-unit grid scaled to `size`.

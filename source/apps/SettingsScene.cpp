@@ -32,7 +32,7 @@ using namespace theme;
 
 namespace {
 const u32 kAccentSet = hex(0x5E6E86);
-enum Row { Clock24, DateOrder, Sounds, TimerSound, Suggest, Appearance, HomeGlance, Zone, LockRow, LockAfter, LockLid, BackupRow,
+enum Row { Clock24, DateOrder, Sounds, TimerSound, Suggest, ShakeUndo, Appearance, HomeGlance, Zone, LockRow, LockAfter, LockLid, BackupRow,
            BatteryRow, AdvancedRow, About, kRows };
 const int kLockAfterChoices[] = {0, 1, 5, 15, 60};
 
@@ -205,6 +205,7 @@ void SettingsScene::activate(App& app, int row)
         break;
     }
     case Suggest: s.wordSuggestions = !s.wordSuggestions; s.save(); sound::play(Sfx::Toggle); break;
+    case ShakeUndo: s.shakeToUndo = !s.shakeToUndo; s.save(); sound::play(Sfx::Toggle); break;
     case Appearance:
         sound::play(Sfx::Open);
         app.push(std::make_unique<ActionSheetScene>("Appearance", std::vector<std::string>{"Light", "Dark", "Auto (dark from 8 PM to 7 AM)"},
@@ -270,6 +271,8 @@ void SettingsScene::drawTop(Gfx& g)
                         "Each alarm has its own sound: pick it when you edit the alarm."},
         {"Word suggestions", "A bar above the keyboard that finishes the word you're typing or fixes a typo. "
                              "It learns the words you save, kept with your other data."},
+        {"Shake to undo", "While you type, shake the console to take back what you typed last. "
+                          "Folio asks first, so a bump never changes anything."},
         {"Appearance", "Light, Dark, or Auto: dark from 8 PM to 7 AM, easier on the eyes at night."},
         {"Today on home screen", "Your next alarm, today's events, to-dos due, what's left of your budget and more, "
                                  "under the clock on the home screen. Turn it off for just the big clock."},
@@ -324,7 +327,7 @@ void SettingsScene::drawBottom(Gfx& g)
     const Settings& s = settings();
     const int pressed = list_.pressedRow();
     list_.draw(g, [&](Gfx& g, int i, float x, float y, float w, float h, bool sel) {
-        static const char* const kLabels[kRows] = {"24-hour clock", "Date order", "Sounds", "Timer sound", "Word suggestions", "Appearance", "Today on home screen", "Your time zone", "Password lock",
+        static const char* const kLabels[kRows] = {"24-hour clock", "Date order", "Sounds", "Timer sound", "Word suggestions", "Shake to undo", "Appearance", "Today on home screen", "Your time zone", "Password lock",
                                                    "Lock after sleep", "Lock when lid closes", "Backup & restore",
                                                    "Low battery reminder", "Advanced", "About Folio"};
         g.roundRect(x + 2, y + 2, w - 10, h - 4, 9,
@@ -337,6 +340,7 @@ void SettingsScene::drawBottom(Gfx& g)
         case Sounds: drawToggle(g, x + w - 58, y + 6, s.sounds, kAccentSet, false); break;
         case TimerSound: g.text(sound::toneName(s.timerSound), x + w - 18, vy, 0.46f, kInkSoft, Align::Right); break;
         case Suggest: drawToggle(g, x + w - 58, y + 6, s.wordSuggestions, kAccentSet, false); break;
+        case ShakeUndo: drawToggle(g, x + w - 58, y + 6, s.shakeToUndo, kAccentSet, false); break;
         case Appearance: {
             static const char* const kThemes[] = {"Light", "Dark", "Auto"};
             g.text(kThemes[s.theme % 3], x + w - 18, vy, 0.46f, kInkSoft, Align::Right);

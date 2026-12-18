@@ -53,7 +53,7 @@ private:
     SecureString entry_;            // PIN digits or password (wipes itself)
     std::unique_ptr<InputMethod> keyboard_;   // password
     bool reveal_ = false;           // password shown as text
-    int heldBar_ = -1;              // password bar button held (0 Show, 1 OK)
+    int heldBar_ = -1;              // password bar button held (0 Show, 1 OK, 2 Paste)
     std::vector<int> dots_;         // pattern (zeroed when cleared)
     SecureString first_;            // Setup: first entry, awaiting confirmation
     std::string message_;

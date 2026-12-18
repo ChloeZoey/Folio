@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <memory>
 
+#include "core/Accel.hpp"
 #include "core/App.hpp"
 #include "core/DebugOpen.hpp"
 #include "core/Input.hpp"
@@ -67,13 +68,13 @@ LevelScene::LevelScene()
 {
     // The accelerometer is off until someone asks for it; turned off again
     // in the destructor so it doesn't run (and draw power) elsewhere.
-    HIDUSER_EnableAccelerometer();
+    accel::acquire();
     load();
 }
 
 LevelScene::~LevelScene()
 {
-    HIDUSER_DisableAccelerometer();
+    accel::release();
     save();
 }
 
