@@ -14,6 +14,7 @@
 #include "core/Input.hpp"
 #include "core/Settings.hpp"
 #include "core/Sound.hpp"
+#include "qr/CodesQr.hpp"
 #include "scenes/ActionSheetScene.hpp"
 #include "scenes/DialogScene.hpp"
 #include "scenes/TextEditScene.hpp"
@@ -77,6 +78,14 @@ void addAccount(App& app, otp::Account a)
     app.toast(("Added " + label(e.account)).c_str());
 }
 
+bool keepOpen(const Input& in) { return codesVault().keepAlive(in.down || in.touching || in.held); }
+
+void addScanned(App& app, otp::Account& acc)
+{
+    if (codesVault().isOpen()) addAccount(app, acc);
+    vault::wipe(acc.secret);
+}
+
 void problem(App& app, const std::string& what)
 {
     sound::play(Sfx::Error);
@@ -87,8 +96,9 @@ std::vector<WarnSection> helpText()
 {
     return {
         {"2FA Codes", "The sign-in codes an authenticator app makes, for accounts with two-factor authentication. "
-                      "Add one with + Add (or X): type the secret key the website shows (letters A-Z and 2-7; spaces "
-                      "and lowercase are fine) or type its otpauth:// link. Scanning QR codes isn't possible yet."},
+                      "Add one with + Add (or X): scan the website's QR code with the outer camera, type the secret key it shows (letters A-Z and "
+                      "2-7; spaces and lowercase are fine) or type its otpauth:// link. Google Authenticator exports "
+                      "scan too. Export to phone (QR), in an account's menu, shows it for a phone's authenticator."},
         {"The clock", "Codes come from the 3DS clock. The UTC time on the top screen must match a phone's to the "
                       "second or so; codes change every 30 seconds and are wrong if the clock is off by more than "
                       "about 30 s. Set your time zone in Settings (it must be the zone the 3DS clock is set to, "
@@ -137,7 +147,11 @@ CodesScene::CodesScene()
     list_.setSelectFirst(true);
 }
 
-CodesScene::~CodesScene() { wipeCodes(); }
+CodesScene::~CodesScene()
+{
+    wipeCodes();
+    vault::wipe(pendingScan_);
+}
 
 void CodesScene::wipeCodes()
 {
@@ -195,8 +209,10 @@ void CodesScene::add(App& app)
 {
     sound::play(Sfx::Open);
     app.push(std::make_unique<ActionSheetScene>("Add a 2FA account",
-        std::vector<std::string>{"Type the secret key", "Type an otpauth:// link"}, [](App& a, int c) {
+        std::vector<std::string>{"Scan QR code", "Type the secret key", "Type an otpauth:// link"}, [](App& a, int c) {
             if (c == 0) {
+                codesqr::scan(a, kAccentCodes, keepOpen, addScanned);
+            } else if (c == 1) {
                 a.push(privateEditor("Secret key (letters A-Z and digits 2-7)", "", 128, true,
                     [](App& b, bool saved, const std::string& key) {
                         if (!saved) return;
@@ -217,7 +233,7 @@ void CodesScene::add(App& app)
                                     }));
                             }));
                     }));
-            } else if (c == 1) {
+            } else if (c == 2) {
                 a.push(privateEditor("otpauth:// link", "otpauth://totp/", 600, true,
                     [](App& b, bool saved, const std::string& uri) {
                         if (!saved) return;
@@ -241,7 +257,7 @@ void CodesScene::accountMenu(App& app, int id)
                                      std::string("Algorithm: ") + otp::algoName(a.algo),
                                      a.counterBased ? "Counter: " + std::to_string((unsigned long long)a.counter)
                                                     : "Period: " + std::to_string(a.period) + " s",
-                                     "Move up", "!Delete"};
+                                     "Move up", "Export to phone (QR)", "!Delete"};
     sound::play(Sfx::Open);
     app.push(std::make_unique<ActionSheetScene>(label(a), opts, [this, id](App& b, int c) {
         OtpEntry* x = codes::find(id);
@@ -302,7 +318,8 @@ void CodesScene::accountMenu(App& app, int id)
             refreshCodes(true);
             break;
         }
-        case 6:
+        case 6: codesqr::exportAccount(b, acc, keepOpen); break;
+        case 7:
             b.push(std::make_unique<DialogScene>("Delete " + label(acc) + "?",
                 "Its secret is deleted for good. Make sure you can still sign in (another authenticator or recovery "
                 "codes) or have turned 2FA off for it first.", "Delete", "Cancel", [this, id](App&, bool ok) {
@@ -356,6 +373,12 @@ void CodesScene::update(App& app, const Input& in, float dt)
         return;
     }
     if (pendingAdd_) { pendingAdd_ = false; add(app); return; }
+    if (!pendingScan_.empty()) {
+        std::string uri;
+        uri.swap(pendingScan_);
+        codesqr::offer(app, uri, addScanned);
+        return;
+    }
     refreshCodes(false);
 
     const bool backTap = back_.update(in);

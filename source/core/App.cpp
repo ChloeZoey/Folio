@@ -235,6 +235,7 @@ void App::update(float dt)
     // Lowest brightness while nightstand is on top (an alarm over it, or
     // leaving it, brings the user's brightness back).
     backlight::setDim(!stack_.empty() && stack_.back()->dimsScreens());
+    backlight::setBright(!stack_.empty() && stack_.back()->showsCodeToScan());
     {
         int want = settings().theme;
         if (want == 2) {
@@ -311,7 +312,11 @@ void App::render()
     gfx_.beginFrame();
     if (!busy_.active) for (auto& s : stack_) s->drawOffscreen(gfx_);
 
-    const float slider = osGet3DSliderState();
+    // A QR code for a camera is drawn flat, with the 3D (and its parallax
+    // barrier, which halves what the camera sees) off.
+    const bool flat = !stack_.empty() && stack_.back()->showsCodeToScan();
+    if (flat != flat_) { gfxSet3D(!flat); flat_ = flat; }
+    const float slider = flat ? 0.0f : osGet3DSliderState();
     gfx_.beginScreen(topLeft_, true, slider, theme::kBgTop1);
     drawScreen(true);
     if (slider > 0.0f) {

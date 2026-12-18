@@ -41,6 +41,9 @@
 #include "scenes/DialogScene.hpp"
 #include "scenes/TextEditScene.hpp"
 
+#include "qr/QrScannerScene.hpp"
+#include "qr/QrShare.hpp"
+#include "apps/ListStore.hpp"
 #include "ui/Gfx.hpp"
 #include "ui/Theme.hpp"
 
@@ -436,6 +439,53 @@ void debugAutoOpen(App& app)
         { ListsScene seedLists; }
         { JournalScene seedJournal; }
         expenses::seedDemo(date::today());
+    }
+    // QR Scanner: qr/fake/<url|vcard|mecard|event|wifi|otp|text> (a made-up
+    // camera, Azahar's left alone; /hold keeps scanning, /timing shows decode
+    // times). qrshow/<contact|event|note|list|todo|wifi|link|long|secret>.
+    if (strcmp(base, "qr") == 0) { app.push(std::make_unique<QrScannerScene>()); return; }
+    if (strcmp(base, "qrshow") == 0) {
+        qrshare::ShareItem it;
+        if (debugFlag("/contact")) {
+            Contact c;
+            c.first = "Sam"; c.last = "Rivera"; c.company = "Example Co"; c.mobile = "+1 555 0100";
+            c.email = "sam@example.com"; c.address = "12 Elm St\nSpringfield 12345"; c.birthday = date::pack(1990, 4, 12);
+            c.notes = "Met at the book club";
+            it = qrshare::fromContact(c);
+        } else if (debugFlag("/event")) {
+            Event e;
+            e.title = "Team lunch"; e.date = date::addDays(date::today(), 1); e.start = 12 * 60; e.end = 13 * 60 + 30;
+            e.notes = "Noodle Bar. Bring the gift card.";
+            it = qrshare::fromEvent(e);
+        } else if (debugFlag("/note")) {
+            Note n;
+            n.body = "Book club\nNext month: The Left Hand of Darkness. Bring snacks; Dana hosts.";
+            it = qrshare::fromNote(n);
+        } else if (debugFlag("/list")) {
+            CheckList l;
+            l.name = "Groceries";
+            const char* items[] = {"Milk", "Eggs", "Bread", "Apples", "Coffee"};
+            int id = 1;
+            for (const char* t : items) { listmath::Item x; x.id = id++; x.text = t; x.done = id == 3; l.items.push_back(x); }
+            it = qrshare::fromList(l);
+        } else if (debugFlag("/todo")) {
+            Task t;
+            t.title = "Renew the library card"; t.due = date::addDays(date::today(), 3); t.notes = "Bring proof of address";
+            it = qrshare::fromTask(t);
+        } else if (debugFlag("/wifi")) {
+            it.kind = "Wi-Fi network"; it.title = "Home Network";
+            it.text = "WIFI:T:WPA;S:Home Network;P:correct horse battery;;";
+        } else if (debugFlag("/long")) {   // too long even for version 23 at L: the refusal
+            it.kind = "Text"; it.title = "Long"; it.text = std::string(1500, 'x');
+        } else if (debugFlag("/secret")) {
+            it.kind = "2FA account (for an authenticator app)"; it.title = "Example Mail (alex@example.com)";
+            it.text = "otpauth://totp/Example%20Mail:alex%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Example%20Mail";
+            it.secret = true;
+        } else {
+            it.kind = "Link"; it.title = "https://example.com/folio"; it.text = "https://example.com/folio";
+        }
+        qrshare::show(app, std::move(it));
+        return;
     }
     int i = apps::find(base);
     if (i >= 0) app.push(apps::create(i));

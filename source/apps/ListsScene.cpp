@@ -13,6 +13,7 @@
 #include "core/App.hpp"
 #include "core/DebugOpen.hpp"
 #include "core/Sound.hpp"
+#include "qr/QrShare.hpp"
 #include "scenes/ActionSheetScene.hpp"
 #include "scenes/DialogScene.hpp"
 #include "scenes/TextEditScene.hpp"
@@ -213,7 +214,7 @@ CheckList fromStarter(int s)
 }
 
 // The menu for a whole list (overview: Y on a list; inside: SELECT or Menu).
-enum class ListAct { Open, Edit, Uncheck, Clear, HideDone, Up, Down, Delete };
+enum class ListAct { Open, Edit, Uncheck, Clear, HideDone, Up, Down, Delete, ShowQr };
 using ListActFn = std::function<void(App&, ListAct)>;
 
 void listMenu(App& app, int id, bool overview, ListActFn after)
@@ -232,6 +233,7 @@ void listMenu(App& app, int id, bool overview, ListActFn after)
     add(l->hideDone ? "Show checked items" : "Hide checked items", ListAct::HideDone);
     if (overview && index > 0) add("Move up", ListAct::Up);
     if (overview && index + 1 < total) add("Move down", ListAct::Down);
+    add("Show as QR code", ListAct::ShowQr);
     add("!Delete list", ListAct::Delete);
     sound::play(Sfx::Open);
     app.push(std::make_unique<ActionSheetScene>(l->name.empty() ? "List" : l->name, labels,
@@ -244,6 +246,7 @@ void listMenu(App& app, int id, bool overview, ListActFn after)
             const std::string count = std::to_string(n) + (n == 1 ? " checked item" : " checked items");
             switch (act) {
             case ListAct::Edit: a.push(std::make_unique<ListEditScene>(id)); return;
+            case ListAct::ShowQr: qrshare::show(a, qrshare::fromList(*x)); return;
             case ListAct::HideDone:
                 x->hideDone = !x->hideDone;
                 lists::save();

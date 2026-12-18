@@ -40,6 +40,10 @@ public:
     // Screens at their lowest brightness while this scene is on top (nightstand).
     virtual bool dimsScreens() const { return false; }
 
+    // A QR code on the top screen for another device's camera: 3D off and
+    // the screens at their brightest while this scene is on top.
+    virtual bool showsCodeToScan() const { return false; }
+
     // Called every frame before the screens are drawn, for scenes that paint
     // into their own render targets (e.g. the scribble canvas).
     virtual void drawOffscreen(Gfx& g) { (void)g; }

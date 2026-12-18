@@ -105,6 +105,7 @@ private:
     bool backFromAway_ = false;
 
     bool running_ = true;
+    bool flat_ = false;          // 3D switched off for a scene showing a QR code
     Scene* focusScene_ = nullptr;   // top scene the D-pad focus belongs to
     bool romfsOk_ = false;
     float time_ = 0.0f;

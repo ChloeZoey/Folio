@@ -114,6 +114,7 @@ AccessControlInfo:
   ServiceAccessControl:
     - APT:U          # apt (aptInit via libctru startup, sleep/HOME handling)
     - ac:u           # acInit: Wi-Fi status on the status bar
+    - cam:u          # camInit: the outer camera, for the QR Scanner (only while scanning)
     - cfg:u          # cfguInit: system language/region/clock settings
     - csnd:SND       # spare sound path (not used today, harmless)
     - dsp::DSP       # ndspInit: sound and voice memo playback

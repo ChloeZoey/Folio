@@ -269,6 +269,24 @@ void drawIcon(Gfx& g, IconId id, float cx, float cy, float size, u32 fg, u32 bg)
         g.line(X(14), Y(19.5f), X(21.5f), Y(10.5f), 3 * u, bg);
         break;
     }
+    case IconId::Qr: {   // a QR code: three finder squares and a few data modules
+        for (int i = 0; i < 3; i++) {
+            const float fx = i == 1 ? 19 : 4, fy = i == 2 ? 19 : 4;
+            R(fx, fy, 9, 9, fg);
+            R(fx + 2, fy + 2, 5, 5, bg);
+            R(fx + 3, fy + 3, 3, 3, fg);
+        }
+        R(19, 19, 3, 3, fg);
+        R(25, 19, 3, 3, fg);
+        R(22, 22, 3, 3, fg);
+        R(19, 25, 3, 3, fg);
+        R(25, 25, 3, 3, fg);
+        R(15, 4, 3, 3, fg);
+        R(15, 10, 3, 3, fg);
+        R(4, 15, 3, 3, fg);
+        R(10, 15, 3, 3, fg);
+        break;
+    }
     }
 }
 

@@ -24,6 +24,8 @@ public:
     void onResume(App& app) override { (void)app; refreshCodes(true); }
 
     void requestAdd() { pendingAdd_ = true; }   // quick action: after unlocking
+    // An otpauth link read by the QR Scanner: offered for a yes or no after unlocking.
+    void requestScanned(const std::string& uri) { pendingScan_ = uri; }
 
 private:
     struct Shown {
@@ -45,6 +47,7 @@ private:
     int64_t utcMs_ = 0;
     int held_ = -1;
     bool pendingAdd_ = false;
+    std::string pendingScan_;   // wiped (qr/CodesQr)
     bool wasReady_ = false;
     bool clockWarned_ = false;
     BackButton back_;

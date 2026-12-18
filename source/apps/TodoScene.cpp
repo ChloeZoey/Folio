@@ -9,6 +9,7 @@
 #include "core/App.hpp"
 #include "core/Date.hpp"
 #include "core/Sound.hpp"
+#include "qr/QrShare.hpp"
 #include "scenes/ActionSheetScene.hpp"
 #include "scenes/DatePickerScene.hpp"
 #include "scenes/DialogScene.hpp"
@@ -122,7 +123,7 @@ void TodoScene::taskMenu(App& app, int taskIndex)
     const int id = t.id;
     sound::play(Sfx::Open);
     app.push(std::make_unique<ActionSheetScene>(t.title,
-        std::vector<std::string>{t.done ? "Mark not done" : "Mark done", "Edit", "!Delete"},
+        std::vector<std::string>{t.done ? "Mark not done" : "Mark done", "Edit", "Show as QR code", "!Delete"},
         [this, id](App& a, int choice) {
             int idx = -1;
             auto& v = todos::all();
@@ -130,6 +131,7 @@ void TodoScene::taskMenu(App& app, int taskIndex)
             if (idx < 0 || choice < 0) return;
             if (choice == 0) toggle(idx);
             else if (choice == 1) a.push(std::make_unique<TaskEditScene>(id));
+            else if (choice == 2) qrshare::show(a, qrshare::fromTask(v[idx]));
             else {
                 a.push(std::make_unique<DialogScene>("Delete task?", "\"" + v[idx].title + "\" will be removed.",
                     "Delete", "Cancel", [this, id](App&, bool ok) {

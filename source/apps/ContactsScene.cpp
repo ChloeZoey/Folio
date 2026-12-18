@@ -10,6 +10,7 @@
 #include "core/App.hpp"
 #include "core/Date.hpp"
 #include "core/Sound.hpp"
+#include "qr/QrShare.hpp"
 #include "scenes/ActionSheetScene.hpp"
 #include "scenes/DatePickerScene.hpp"
 #include "scenes/DialogScene.hpp"
@@ -129,16 +130,20 @@ void ContactsScene::menu(App& app)
     const int sel = selectedIndex();
     const int id = sel >= 0 ? contacts::all()[sel].id : -1;
     std::vector<std::string> opts;
-    if (id >= 0) { opts.push_back("Edit"); opts.push_back("!Delete"); }
+    if (id >= 0) { opts.push_back("Edit"); opts.push_back("Show as QR code"); opts.push_back("!Delete"); }
     opts.push_back("Export all to contacts.vcf");
     opts.push_back("Import from contacts.vcf");
-    const int base = id >= 0 ? 2 : 0;
+    const int base = id >= 0 ? 3 : 0;
     sound::play(Sfx::Open);
     app.push(std::make_unique<ActionSheetScene>(id >= 0 ? contacts::all()[sel].displayName() : "Contacts", opts,
         [this, id, base](App& a, int choice) {
             if (choice < 0) return;
             if (choice == 0 && base) { a.push(std::make_unique<ContactEditScene>(id, false)); return; }
             if (choice == 1 && base) {
+                if (const Contact* c = contacts::find(id)) qrshare::show(a, qrshare::fromContact(*c));
+                return;
+            }
+            if (choice == 2 && base) {
                 Contact* c = contacts::find(id);
                 if (!c) return;
                 a.push(std::make_unique<DialogScene>("Delete contact?", c->displayName() + " will be removed.",

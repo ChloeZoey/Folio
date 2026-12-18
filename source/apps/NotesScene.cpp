@@ -14,6 +14,7 @@
 #include "core/Date.hpp"
 #include "core/Settings.hpp"
 #include "core/Sound.hpp"
+#include "qr/QrShare.hpp"
 #include "scenes/ActionSheetScene.hpp"
 #include "scenes/DialogScene.hpp"
 #include "scenes/TextEditScene.hpp"
@@ -137,13 +138,16 @@ void NotesScene::options(App& app, int noteId)
     const auto& cats = notes::categories();
     for (size_t c = 0; c < cats.size(); c++)
         if ((int)c != n->category) opts.push_back("Move to " + cats[c]);
+    const int qrChoice = n->scribble ? -1 : (int)opts.size();   // a scribble has no text to show
+    if (!n->scribble) opts.push_back("Show as QR code");
     opts.push_back("!Delete note");
 
     const int current = n->category;
     sound::play(Sfx::Open);
-    app.push(std::make_unique<ActionSheetScene>(n->title(), opts, [this, noteId, current, opts](App& a, int choice) {
+    app.push(std::make_unique<ActionSheetScene>(n->title(), opts, [this, noteId, current, opts, qrChoice](App& a, int choice) {
         Note* x = notes::find(noteId);
         if (!x || choice < 0) return;
+        if (choice == qrChoice) { qrshare::show(a, qrshare::fromNote(*x)); return; }
         if (choice == 0) {
             x->pinned = !x->pinned;
         } else if (choice == (int)opts.size() - 1) {
