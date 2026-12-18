@@ -9,6 +9,8 @@
 #include "apps/ListStore.hpp"
 #include "apps/MemoStore.hpp"
 #include "apps/CalendarScene.hpp"
+#include "apps/CodesScene.hpp"
+#include "apps/PasswordsScene.hpp"
 #include "apps/ClockScene.hpp"
 #include "apps/ContactsScene.hpp"
 #include "apps/LevelScene.hpp"
@@ -84,6 +86,12 @@ const AppInfo kApps[] = {
     {"Transfer", "Read, download and add to your Folio from a browser on the same Wi-Fi.",
      IconId::Transfer, hex(0xD58BF0), hex(0x9A43C9), 7,
      {"Pairing code each time", "Notes, journal, lists and more", ".vcf, .ics, .csv and backups", "Type notes on a keyboard"}},
+    {"Passwords", "Saved logins behind their own password, and a password generator.",
+     IconId::Key, hex(0x6E7F96), hex(0x2B3748), 7,
+     {"Its own password", "Hidden until you tap Show", "Generator: random or words", "Find by title"}},
+    {"2FA Codes", "Two-factor sign-in codes from the 3DS clock, behind their own password.",
+     IconId::Shield, hex(0xD9C24E), hex(0x8C7710), 7,
+     {"Time-based and counter codes", "Secret key or otpauth link", "UTC clock and correction", "Its own password"}},
 };
 
 } // namespace
@@ -147,6 +155,8 @@ std::unique_ptr<Scene> create(int index)
     case IconId::Lists: return std::make_unique<ListsScene>();
     case IconId::Expenses: return std::make_unique<ExpensesScene>();
     case IconId::Transfer: return std::make_unique<TransferScene>();
+    case IconId::Key: return std::make_unique<PasswordsScene>();
+    case IconId::Shield: return std::make_unique<CodesScene>();
     default:
         return std::make_unique<PlaceholderScene>(info);
     }

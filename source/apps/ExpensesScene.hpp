@@ -12,6 +12,7 @@
 
 #include "apps/AmountPad.hpp"
 #include "apps/ExpenseMath.hpp"
+#include "apps/VaultUi.hpp"
 #include "core/Scene.hpp"
 #include "ui/ListView.hpp"
 #include "ui/TopScroll.hpp"
@@ -32,7 +33,7 @@ public:
     const char* title() const override { return "Expenses"; }
     void onResume(App& app) override { (void)app; refresh(); }
 
-    void startNew(App& app) { newEntry(app); }   // launcher quick action
+    void startNew(App& app);                     // launcher quick action (after unlocking, if protected)
     void showThisMonth();                        // launcher quick action
 
 private:
@@ -55,6 +56,9 @@ private:
     ListView list_;
     TopScroll detail_;                 // the selected entry's note
     int pendingSelect_ = -1;           // an entry just saved: show it
+    VaultGate gate_;                   // optional password (core/AppVault)
+    bool wasReady_ = false;
+    bool pendingNew_ = false;
     int held_ = -1;
     BackButton back_;   // touch twin of B
 };

@@ -4,7 +4,10 @@
 #include <cstdio>
 #include <cstdlib>
 
+#include "core/AppVault.hpp"
 #include "core/Date.hpp"
+#include <cstring>
+#include <mbedtls/platform_util.h>
 #include "core/Json.hpp"
 #include "core/PrivateStore.hpp"
 #include "core/Storage.hpp"
@@ -20,6 +23,8 @@ struct Data {
     bool loaded = false;
     bool blocked = false;   // the file exists but couldn't be read: refuse to save over it
     bool demo = false;      // sample data for screenshots: never saved
+    bool isProtected = false;   // expenses.vault: the Expenses app's own password
+    bool locked = false;        // protected and not unlocked: nothing loaded, nothing saved
     std::vector<Expense> entries;
     std::string currency = "$";
     long long budget = 0;
@@ -27,15 +32,65 @@ struct Data {
 };
 Data g;
 
+AppVault& vault() { return AppVault::get(AppVault::Expenses); }
+
+void zero(std::string& s)
+{
+    if (!s.empty()) mbedtls_platform_zeroize(&s[0], s.size());
+    s.clear();
+}
+
+std::string serialize(const Data& d)
+{
+    json::Ref root(json_object());
+    json::set(root.get(), "currency", d.currency);
+    json::set(root.get(), "budget", d.budget);
+    json_t* cats = json_array();
+    for (const std::string& n : d.names) json_array_append_new(cats, json_string(n.c_str()));
+    json_object_set_new(root.get(), "categories", cats);
+    json_t* arr = json_array();
+    for (const Expense& e : d.entries) {
+        json_t* o = json_object();
+        json::set(o, "id", e.id);
+        json::set(o, "date", e.date);
+        json::set(o, "cents", e.cents);
+        json::set(o, "cat", e.category);
+        json::set(o, "income", e.income);
+        json::set(o, "note", e.note);
+        json_array_append_new(arr, o);
+    }
+    json_object_set_new(root.get(), "entries", arr);
+    char* dumped = json_dumps(root.get(), JSON_INDENT(1) | JSON_PRESERVE_ORDER);
+    if (!dumped) return "";
+    std::string text = dumped;
+    mbedtls_platform_zeroize(dumped, strlen(dumped));
+    free(dumped);
+    return text;
+}
+
 void load()
 {
+    const bool demo = g.demo;
+    g = Data();
+    g.demo = demo;
     g.loaded = true;
     std::string text;
-    const secure::Read r = secure::read(kFile, text);
-    g.blocked = r == secure::Read::Locked || r == secure::Read::Corrupt;
-    if (r != secure::Read::Ok) return;
+    if (vault().onCard()) {
+        // Protected: the plain file is never read (or written).
+        g.isProtected = true;
+        if (!vault().isOpen()) { g.locked = true; return; }
+        if (vault().demo()) return;
+        if (!vault().read(text)) { g.blocked = true; return; }
+        // A plain copy left by an interrupted change of protection.
+        if (storage::exists(storage::path(kFile))) storage::removeFile(storage::path(kFile));
+    } else {
+        const secure::Read r = secure::read(kFile, text);
+        g.blocked = r == secure::Read::Locked || r == secure::Read::Corrupt;
+        if (r != secure::Read::Ok) return;
+    }
     json_error_t err;
     json::Ref root(json_loadb(text.data(), text.size(), 0, &err));
+    zero(text);
     if (!root || !json_is_object(root.get())) {
         g.blocked = true;
         return;
@@ -72,33 +127,41 @@ std::vector<Expense>& all()
 bool save()
 {
     all();
-    if (g.blocked || g.demo) return false;
+    if (g.blocked || g.demo || g.locked) return false;
+    if (g.isProtected) {   // sealed with the Expenses password on the storage worker
+        std::string text = serialize(g);
+        const bool ok = !text.empty() && vault().write(text);
+        zero(text);
+        return ok;
+    }
     // Copied now, written out on the storage worker (see secure::writeLater).
     return secure::writeLater(kFile, [d = g](std::string& text) {
-        json::Ref root(json_object());
-        json::set(root.get(), "currency", d.currency);
-        json::set(root.get(), "budget", d.budget);
-        json_t* cats = json_array();
-        for (const std::string& n : d.names) json_array_append_new(cats, json_string(n.c_str()));
-        json_object_set_new(root.get(), "categories", cats);
-        json_t* arr = json_array();
-        for (const Expense& e : d.entries) {
-            json_t* o = json_object();
-            json::set(o, "id", e.id);
-            json::set(o, "date", e.date);
-            json::set(o, "cents", e.cents);
-            json::set(o, "cat", e.category);
-            json::set(o, "income", e.income);
-            json::set(o, "note", e.note);
-            json_array_append_new(arr, o);
-        }
-        json_object_set_new(root.get(), "entries", arr);
-        char* dumped = json_dumps(root.get(), JSON_INDENT(1) | JSON_PRESERVE_ORDER);
-        if (!dumped) return false;
-        text = dumped;
-        free(dumped);
-        return true;
+        text = serialize(d);
+        return !text.empty();
     });
+}
+
+bool isProtected() { all(); return g.isProtected; }
+bool locked() { all(); return g.locked; }
+
+void unload()
+{
+    for (Expense& e : g.entries) zero(e.note);
+    const bool demo = g.demo;
+    g = Data();
+    g.demo = demo;
+}
+
+std::string toText() { all(); return serialize(g); }
+
+bool writePlainFile(const std::string& text)
+{
+    if (!secure::write(kFile, text)) return false;
+    storage::flush();
+    std::string back;
+    const bool ok = secure::read(kFile, back) == secure::Read::Ok && back == text;
+    zero(back);
+    return ok;
 }
 
 int newId()
@@ -148,6 +211,7 @@ std::vector<std::string> categoryNames()
 
 bool exportCsv(int year, int month, std::string& file, int* count)
 {
+    if (locked()) return false;   // only from the unlocked app
     char name[48];
     snprintf(name, sizeof name, "exports/expenses-%04d-%02d.csv", year, month);
     file = name;

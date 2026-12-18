@@ -29,6 +29,23 @@ struct Settings {
     bool encryptData = false;
     std::string encSalt;           // hex; salt for the data key (separate from lockSalt)
 
+    // Apps with their own password (Passwords, 2FA Codes, and Journal and
+    // Expenses when protected; see core/AppVault). Their data is in *.vault files.
+    bool passwordsWarned = false;  // the first-use warning was read and acknowledged
+    bool codesWarned = false;      // the same for 2FA Codes (with the clock warning)
+    int otpCorrection = 0;         // seconds added to the console clock for 2FA codes
+    static constexpr int kVaults = 4;          // AppVault::Id
+    int vaultFails[kVaults] = {};              // wrong passwords in a row (throttling, as for the lock)
+    long long vaultBlockedUntil[kVaults] = {}; // console-clock ms
+
+    // Password generator (not secret: only how it generates).
+    int genMode = 0;               // 0 random, 1 passphrase
+    int genLength = 20;
+    bool genLetters = true, genDigits = true, genSymbols = true, genAvoid = true;
+    int phraseWords = 5;
+    int phraseSep = 1;             // pwgen::kSeparators index ("-")
+    bool phraseCaps = false, phraseExtra = false;
+
     void load();
     bool save() const;
 };

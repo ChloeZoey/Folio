@@ -30,4 +30,15 @@ void remove(int date);
 std::vector<int> dates();            // newest first
 bool blocked();                      // couldn't be read: saving is refused
 
+// Optional password protection (core/AppVault, journal.vault). While the
+// journal is protected and not unlocked in the Journal app, all() is empty and
+// nothing is saved: Find, the home screen, Transfer and the rest see nothing.
+bool isProtected();
+bool locked();                       // protected and not unlocked
+void unload();                       // forget (wipe) the entries; the next all() reads again
+std::string toText();                // the entries as journal.json holds them
+// Removing protection: writes journal.json (through PrivateStore, waits for
+// the card) and reads it back. False if it didn't land intact.
+bool writePlainFile(const std::string& text);
+
 } // namespace journal

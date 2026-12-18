@@ -7,6 +7,13 @@
 #include <string>
 
 #include "apps/AppRegistry.hpp"
+#include "apps/CodesScene.hpp"
+#include "apps/GeneratorScene.hpp"
+#include "apps/PasswordsScene.hpp"
+#include "apps/VaultFile.hpp"
+#include "apps/VaultMath.hpp"
+#include "apps/VaultStore.hpp"
+#include "core/AppVault.hpp"
 #include "apps/StressData.hpp"
 #include "apps/DataStores.hpp"
 #include "apps/ExpenseStore.hpp"
@@ -234,13 +241,58 @@ std::string cryptoSelfTest()
     settings().encryptData = wasOn;
     storage::removeFile(storage::path("selftest.bin"));
 
+    // 2FA: RFC 6238 appendix B vectors through mbedtls HMAC (8 digits).
+    {
+        auto acct = [](const char* seed, otp::Algo algo) {
+            otp::Account a;
+            a.secret = otp::base32Encode(std::vector<uint8_t>(seed, seed + strlen(seed)));
+            a.algo = algo;
+            a.digits = 8;
+            a.period = 30;
+            return a;
+        };
+        const otp::Account s1 = acct("12345678901234567890", otp::Algo::SHA1);
+        const otp::Account s256 = acct("12345678901234567890123456789012", otp::Algo::SHA256);
+        const otp::Account s512 = acct("1234567890123456789012345678901234567890123456789012345678901234",
+                                       otp::Algo::SHA512);
+        uint32_t c = 0;
+        check(vault::code(s1, 59, c) && c == 94287082u, "totp-sha1");
+        check(vault::code(s1, 1111111109, c) && c == 7081804u, "totp-sha1b");
+        check(vault::code(s256, 59, c) && c == 46119246u, "totp-sha256");
+        check(vault::code(s512, 59, c) && c == 90693936u, "totp-sha512");
+        check(vault::code(s512, 20000000000LL, c) && c == 47863826u, "totp-2603");
+    }
+    // App vault inner layer through mbedtls: round trip, wrong key, tamper.
+    {
+        vaultfile::Header h;
+        h.salt = crypto::randomBytes(vaultfile::kSaltLen);
+        h.iterations = vaultfile::kMinIterations;
+        std::string plainOut;
+        vaultfile::Key k;
+        const std::string sealedV =
+            vaultfile::seal(AppVault::crypto(), crypto::pbkdf2("selftest password", h.salt, (int)h.iterations, 32), h,
+                            "{\"logins\":[]}");
+        check(vaultfile::unlock(AppVault::crypto(), "selftest password", sealedV, plainOut, k) == vaultfile::Open::Ok &&
+                  plainOut == "{\"logins\":[]}", "vault-roundtrip");
+        check(vaultfile::unlock(AppVault::crypto(), "selftest passworD", sealedV, plainOut, k) ==
+                  vaultfile::Open::WrongKey, "vault-wrongpw");
+        std::string t = sealedV;
+        t[t.size() - 3] ^= 4;
+        check(vaultfile::unlock(AppVault::crypto(), "selftest password", t, plainOut, k) == vaultfile::Open::WrongKey,
+              "vault-tamper");
+    }
+
     const u64 t0 = osGetTime();
     crypto::pbkdf2("123456", crypto::randomBytes(16), settings().lockIterations, 32);
     const u64 ms = osGetTime() - t0;
+    const u64 t1 = osGetTime();
+    crypto::pbkdf2("selftest password", crypto::randomBytes(16), (int)vaultfile::kIterations, 32);
+    const u64 msVault = osGetTime() - t1;
 
-    char buf[160];
-    snprintf(buf, sizeof buf, "%d/%d passed%s%s\nPBKDF2 x%d: %llu ms", pass, total, failed.empty() ? "" : "\nFailed:",
-             failed.c_str(), settings().lockIterations, (unsigned long long)ms);
+    char buf[200];
+    snprintf(buf, sizeof buf, "%d/%d passed%s%s\nPBKDF2 x%d: %llu ms\nApp vault x%d: %llu ms", pass, total,
+             failed.empty() ? "" : "\nFailed:", failed.c_str(), settings().lockIterations, (unsigned long long)ms,
+             (int)vaultfile::kIterations, (unsigned long long)msVault);
     return buf;
 }
 } // namespace
@@ -297,6 +349,14 @@ void debugAutoOpen(App& app)
         app.push(std::make_unique<LockScene>(debugFlag("/setup") ? LockScene::Setup : LockScene::Unlock, t));
         return;
     }
+    // Passwords / 2FA Codes / generator. With /demo: FAKE sample data in
+    // memory, never saved. /warning, /setup, /unlock show those screens.
+    if (strcmp(base, "generator") == 0) {
+        if (debugFlag("/phrase")) settings().genMode = 1;   // not saved (demo)
+        app.push(std::make_unique<GeneratorScene>());
+        return;
+    }
+    if (strcmp(base, "codes") == 0) { app.push(std::make_unique<CodesScene>()); return; }
     if (strcmp(base, "selftest") == 0) {
         app.push(std::make_unique<DialogScene>("Crypto self-test", cryptoSelfTest(), "OK", "Close", nullptr, false));
         return;

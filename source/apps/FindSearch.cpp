@@ -99,6 +99,9 @@ std::vector<Hit> search(const std::string& query)
         if (ifind(h.name, q) == std::string::npos) continue;
         hits.push_back({HabitHit, h.id, h.name, h.perWeek ? std::to_string(h.perWeek) + " times a week" : "Every day"});
     }
+    // A journal with its own password is searched only... never: while it is
+    // locked all() is empty, and Find doesn't show it even when it isn't.
+    if (!journal::isProtected())
     for (const JournalEntry& e : journal::all()) {
         size_t at = ifind(e.text, q);
         if (at == std::string::npos) continue;

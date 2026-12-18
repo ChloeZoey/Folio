@@ -17,6 +17,7 @@
 #include "scenes/DatePickerScene.hpp"
 #include "scenes/DialogScene.hpp"
 #include "scenes/TextEditScene.hpp"
+#include "core/AppVault.hpp"
 #include "ui/Focus.hpp"
 #include "ui/Gfx.hpp"
 #include "ui/Theme.hpp"
@@ -146,10 +147,30 @@ void heroText(Gfx& g, const std::string& s, float x, float y, float maxScale, fl
 
 // ============================================================ ExpensesScene
 
-ExpensesScene::ExpensesScene()
+namespace {
+GateSpec expensesGate()
+{
+    GateSpec s;
+    s.id = AppVault::Expenses;
+    s.icon = IconId::Expenses;
+    s.accent = kAccentExp;
+    s.optional = true;
+    s.plainFile = "expenses.json";
+    s.dump = [] { return expenses::toText(); };
+    s.writePlain = [](const std::string& text) { return expenses::writePlainFile(text); };
+    s.onOpen = [] { expenses::unload(); };    // reads again from the protected file
+    s.onClose = [] { expenses::unload(); };   // locked: nothing in memory
+    return s;
+}
+
+AppVault& expVault() { return AppVault::get(AppVault::Expenses); }
+bool expensesProtected() { return expVault().onCard() || expVault().isOpen(); }
+} // namespace
+
+ExpensesScene::ExpensesScene() : gate_(expensesGate())
 {
     today_ = date::today();
-    if (debugDemo()) expenses::seedDemo(today_);
+    if (debugDemo() && !expenses::locked()) expenses::seedDemo(today_);
     list_.setBounds(6, kListY, 308, kListH);
     list_.setRowHeight(kRowH);
     list_.setSelectFirst(true);
@@ -230,6 +251,12 @@ void ExpensesScene::fixSelection(int previous)
         if (!rows_[i].header) { list_.setSelected(i); return; }
 }
 
+void ExpensesScene::startNew(App& app)
+{
+    if (!gate_.ready()) { pendingNew_ = true; return; }   // after unlocking
+    newEntry(app);
+}
+
 void ExpensesScene::newEntry(App& app)
 {
     Expense e;
@@ -279,7 +306,7 @@ void ExpensesScene::appMenu(App& app)
 {
     const std::string sym = expenses::currency();
     const long long budget = expenses::budget();
-    enum { Budget, Currency, Rename, Export, ThisMonth };
+    enum { Budget, Currency, Rename, Export, ThisMonth, Protect, ChangePw, Unprotect, LockNow };
     std::vector<std::string> labels;
     std::vector<int> actions;
     auto add = [&](const std::string& s, int a) { labels.push_back(s); actions.push_back(a); };
@@ -289,6 +316,13 @@ void ExpensesScene::appMenu(App& app)
     add("Export " + monthTitle(year_, month_) + " as CSV", Export);
     const date::Ymd t = date::unpack(date::today());
     if (t.y != year_ || t.m != month_) add("Go to this month", ThisMonth);
+    if (gate_.isProtected()) {
+        add("Change the Expenses password", ChangePw);
+        add("!Remove password protection", Unprotect);
+        add("Lock now", LockNow);
+    } else {
+        add("Protect with a password", Protect);
+    }
     sound::play(Sfx::Open);
     app.push(std::make_unique<ActionSheetScene>("Expenses", labels, [this, actions](App& a, int choice) {
         if (choice < 0 || choice >= (int)actions.size()) return;
@@ -306,6 +340,10 @@ void ExpensesScene::appMenu(App& app)
         case Currency: currencyMenu(a); break;
         case Rename: renameMenu(a); break;
         case Export: exportMonth(a); break;
+        case Protect: gate_.protect(a); break;
+        case ChangePw: gate_.changePassword(a); break;
+        case Unprotect: gate_.unprotect(a); break;
+        case LockNow: expVault().close(); break;
         default: showThisMonth(); break;
         }
     }));
@@ -377,6 +415,10 @@ void ExpensesScene::exportMonth(App& app)
 
 void ExpensesScene::update(App& app, const Input& in, float dt)
 {
+    const bool ready = gate_.update(app, in);
+    if (ready != wasReady_) { wasReady_ = ready; refresh(); }
+    if (!ready) return;
+    if (pendingNew_) { pendingNew_ = false; newEntry(app); return; }
     const bool backTap = back_.update(in);
     if (date::today() != today_) refresh();   // midnight with the app open
 
@@ -421,6 +463,7 @@ void ExpensesScene::update(App& app, const Input& in, float dt)
 
 void ExpensesScene::drawTop(Gfx& g)
 {
+    if (!gate_.ready()) { gate_.drawLockedTop(g); return; }
     const std::string sym = expenses::currency();
     const auto& all = expenses::all();
     const money::MonthTotals t = money::totalsFor(all, year_, month_);
@@ -589,6 +632,7 @@ void ExpensesScene::drawTop(Gfx& g)
 void ExpensesScene::drawBottom(Gfx& g)
 {
     back_.draw(g);
+    if (!gate_.ready()) { gate_.drawLockedBottom(g); return; }
     drawChip(g, kPrevX, kArrowY, kArrowW, kArrowH, "<", false, held_ == 0, kAccentExp);
     drawChip(g, kNextX, kArrowY, kArrowW, kArrowH, ">", false, held_ == 1, kAccentExp);
     const std::string m = std::string(date::monthShort(month_)) + " " + std::to_string(year_);
@@ -669,8 +713,13 @@ void ExpenseEditScene::setCategory(int c)
 void ExpenseEditScene::editNote(App& app)
 {
     sound::play(Sfx::Open);
-    app.push(std::make_unique<TextEditScene>("Note", e_.note, TextEditScene::SingleLine, 80,
-        [this](App&, bool saved, const std::string& text) { if (saved) e_.note = text; }));
+    auto editor = std::make_unique<TextEditScene>("Note", e_.note, TextEditScene::SingleLine, 80,
+        [this](App&, bool saved, const std::string& text) { if (saved) e_.note = text; });
+    if (expensesProtected()) {   // nothing learned; closes if Expenses locks itself
+        editor->setPrivacy(TextEditScene::Private);
+        editor->setGuard([](const Input& in) { return expVault().keepAlive(in.down || in.touching || in.held); });
+    }
+    app.push(std::move(editor));
 }
 
 void ExpenseEditScene::pickDate(App& app)
@@ -708,6 +757,12 @@ void ExpenseEditScene::save(App& app)
 void ExpenseEditScene::update(App& app, const Input& input, float)
 {
     if (closed_) return;
+    // Protected and locked meanwhile (idle, sleep): leave without showing or saving.
+    if (expensesProtected() && !expVault().keepAlive(input.down || input.touching || input.held)) {
+        closed_ = true;
+        app.pop();
+        return;
+    }
     Input in = input;
     if (pad_.updateStick(app, in)) { save(app); return; }
     const bool backTap = back_.update(in);

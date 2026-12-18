@@ -11,6 +11,7 @@
 #include <functional>
 #include <vector>
 
+#include "apps/VaultUi.hpp"
 #include "core/Scene.hpp"
 #include "ui/ListView.hpp"
 #include "ui/TopScroll.hpp"
@@ -26,7 +27,7 @@ public:
     const char* title() const override { return "Journal"; }
     void onResume(App& app) override { (void)app; refresh(); }
 
-    void writeToday(App& app);   // X, and the launcher quick action
+    void writeToday(App& app);   // X, and the launcher quick action (after unlocking, if protected)
 
 private:
     enum Tab { Entries, Month };
@@ -39,6 +40,11 @@ private:
     void menu(App& app, int date);
     void pickMood(App& app, int date);
     void updateMonth(App& app, const Input& in);
+    void appMenu(App& app);            // SELECT: password protection
+
+    VaultGate gate_;                   // optional password (core/AppVault)
+    bool wasReady_ = false;
+    bool pendingWrite_ = false;
 
     int tab_ = Entries;
     std::vector<int> rows_;   // Entries tab: dates, today first even when unwritten

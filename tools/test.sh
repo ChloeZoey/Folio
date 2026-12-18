@@ -36,3 +36,12 @@ $CXX -Itests/stubs -Isource tests/glance_test.cpp source/apps/GlanceMath.cpp sou
 "$out/glance_test"
 $CXX -Itests/stubs -Isource tests/transfer_test.cpp source/apps/TransferMath.cpp source/core/Date.cpp -o "$out/transfer_test"
 "$out/transfer_test"
+$CXX -O2 -Isource tests/vault_test.cpp source/apps/VaultMath.cpp -o "$out/vault_test"
+"$out/vault_test"
+# The vault file format needs OpenSSL's libcrypto as a stand-in for mbedtls.
+if echo 'int main(){}' | g++ -x c++ - -lcrypto -o "$out/has_crypto" 2>/dev/null; then
+  $CXX -Isource tests/vaultfile_test.cpp source/apps/VaultFile.cpp -lcrypto -o "$out/vaultfile_test"
+  "$out/vaultfile_test"
+else
+  echo "vaultfile_test: skipped (needs OpenSSL's libcrypto, e.g. openssl-devel / libssl-dev)"
+fi

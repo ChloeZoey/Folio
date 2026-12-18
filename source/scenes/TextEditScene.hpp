@@ -25,6 +25,19 @@ public:
     using Callback = std::function<void(App& app, bool saved, const std::string& text)>;
 
     TextEditScene(std::string title, std::string initial, Mode mode, size_t maxChars, Callback onClose);
+    ~TextEditScene() override;
+
+    // Private fields (Passwords, 2FA Codes): nothing typed is learned into
+    // word suggestions or handwriting. Private keeps the handwriting switch
+    // (handwriting reads but learns nothing); Secret is keyboard only (the
+    // password keyboard: no suggestions, no automatic capitals). Both wipe
+    // the text from memory when the editor closes.
+    enum Privacy { Normal, Private, Secret };
+    TextEditScene& setPrivacy(Privacy p);
+    // Called every frame with the input; returning false cancels the editor
+    // (the callback gets saved = false). Passwords uses it to close the
+    // editor when the vault locks itself (idle, sleep).
+    TextEditScene& setGuard(std::function<bool(const Input&)> guard);
 
     void update(App& app, const Input& in, float dt) override;
     void drawTop(Gfx& g) override;
@@ -46,6 +59,8 @@ private:
     size_t maxChars_;
     Callback onClose_;
     std::unique_ptr<InputMethod> im_;
+    Privacy privacy_ = Normal;
+    std::function<bool(const Input&)> guard_;
 
     size_t cursor_ = 0;
     float goalX_ = -1;       // remembered x for up/down movement

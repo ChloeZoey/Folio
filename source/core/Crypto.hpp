@@ -13,6 +13,9 @@ bool init();
 void fini();
 
 std::vector<uint8_t> randomBytes(size_t n);
+// Random bytes from the console's PS service only (no fallback): false if
+// it isn't available. For secrets such as generated passwords.
+bool secureRandom(uint8_t* out, size_t n);
 std::string toHex(const std::vector<uint8_t>& bytes);
 std::vector<uint8_t> fromHex(const std::string& hex);
 
@@ -24,8 +27,12 @@ std::vector<uint8_t> pbkdf2(const std::string& secret, const std::vector<uint8_t
 bool equal(const std::vector<uint8_t>& a, const std::vector<uint8_t>& b);
 
 // AES-256-GCM. Sealed format: 12-byte IV | 16-byte tag | ciphertext.
-std::vector<uint8_t> seal(const std::vector<uint8_t>& key, const std::string& plain);
-bool open(const std::vector<uint8_t>& key, const uint8_t* sealed, size_t len, std::string& plain);
+// Optional additional data (aad) is authenticated but not stored (the
+// Passwords vault binds its file header this way).
+std::vector<uint8_t> seal(const std::vector<uint8_t>& key, const std::string& plain, const uint8_t* aad = nullptr,
+                          size_t aadLen = 0);
+bool open(const std::vector<uint8_t>& key, const uint8_t* sealed, size_t len, std::string& plain,
+          const uint8_t* aad = nullptr, size_t aadLen = 0);
 
 // The key for encrypted data files, held in memory after unlocking.
 void setDataKey(std::vector<uint8_t> key);

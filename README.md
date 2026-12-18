@@ -23,13 +23,15 @@ The touch screen is for doing (keyboard, lists, drawing); the top screen shows t
 | Journal | One entry a day with a mood (five faces, Awful to Great): entries newest first and a month view coloured by mood (L/R switch). The top screen shows the day's entry, word count, your writing streak and "On this day" (the same date in earlier months and years). A writes or edits the day, X writes today, Y has Edit, Change mood, Delete |
 | Lists | Checklists for groceries, packing and shopping: named lists with a colour and icon, quantities ("2x Eggs"), checked items sink into a foldable Done section, drag the ≡ handle (or Y → Move) to reorder, Uncheck all to reuse a packing list. Start blank or from Groceries, Packing or Party; adding items keeps the editor open for the next one. Inside a list: A checks, X adds, Y item menu, SELECT list menu, L/R next list |
 | Expenses | Spending by month against a budget: quick add with a keypad, seven renameable categories, income entries, entries grouped by day, a category donut, what's left per day and a 6-month chart on top. L/R change month; SELECT (Menu): budget, currency symbol, category names, CSV export |
-| Transfer | Wi-Fi transfer: while this screen is open, a browser on the same network can read your notes, journal, lists, contacts, calendar, to-dos and expenses, download contacts (`.vcf`), the calendar (`.ics`), a month of expenses (`.csv`) and a full backup (`.tar`), and type new notes or list items on a real keyboard. Open the address shown (e.g. `https://192.168.1.20/`) and type the 6-digit pairing code; the connection is encrypted (HTTPS). A stops or restarts sharing, X makes a new certificate |
+| Passwords | Saved logins (title, username, password, website, notes) behind **their own password**: a searchable list sorted by title, a detail view with the password hidden until you tap Show (or Y; it hides again after 30 seconds or when you leave, and only then appears on the top screen, big, with digits blue, symbols orange and capitals underlined so look-alikes are told apart), editing on the password keyboard (nothing learned), delete with confirmation, and the **password generator**. See *Passwords and 2FA Codes* below |
+| 2FA Codes | Two-factor sign-in codes (TOTP, RFC 6238, SHA1/SHA256/SHA512, 6–8 digits, any period; counter-based HOTP too) behind **their own password**. Add an account by typing its secret key (Base32; spaces and lowercase are fine) and the website's name, or by typing its `otpauth://` link. Each row shows the code grouped ("123 456") with a countdown ring; in the last 5 seconds the next code shows too. The top screen shows the current UTC time (check it against a phone) and the clock correction, if any. Menu (Y/SELECT): Clock correction, Time zone, Help. No QR scanning yet |
+| Transfer | Wi-Fi transfer: while this screen is open, a browser on the same network can read your notes, journal, lists, contacts, calendar, to-dos and expenses, download contacts (`.vcf`), the calendar (`.ics`), a month of expenses (`.csv`) and a full backup (`.tar`; Passwords, 2FA Codes and protected Journal/Expenses only as their encrypted files), and type new notes or list items on a real keyboard. Open the address shown (e.g. `https://192.168.1.20/`) and type the 6-digit pairing code; the connection is encrypted (HTTPS). A stops or restarts sharing, X makes a new certificate |
 
 **Today at a glance:** the launcher's top screen shows the clock, then a short summary of your day: a running focus session or timer, the next alarm (within a day, with how long until it), today's next events (or tomorrow's first), to-dos due today or overdue, what's left of this month's budget (if you set one), daily habits still to do, a countdown within a week and a nudge when today's journal entry isn't written yet. Only things with something to say get a row, and the four most important are shown (the clock grows back when there are fewer). The selected app sits in a strip below it with the usual X Actions / A Open. It refreshes when you come back from an app and every minute, and stays hidden while Folio is locked. Settings → *Today on home screen* turns it off for the big clock and app card.
 
 **Find** (launcher, or Y) searches tasks, contacts, notes, events, countdowns and habits at once (tap a result to see it on top, double tap or A to open it).
 
-**Quick actions:** hold an app on the launcher (or press X on it) for shortcuts into it: New alarm, Nightstand, start a 5-minute timer or a focus session, start/stop the stopwatch, new note or scribble, new event, task, countdown or habit, record a memo, a level mode, Appearance or Lock now, write today's journal entry, a new list or your last one, add an expense, a tip calculator or unit converter, start sharing over Wi-Fi. Slide onto one and let go, or tap it; B or a tap elsewhere closes the menu.
+**Quick actions:** hold an app on the launcher (or press X on it) for shortcuts into it: New alarm, Nightstand, start a 5-minute timer or a focus session, start/stop the stopwatch, new note or scribble, new event, task, countdown or habit, record a memo, a level mode, Appearance or Lock now, write today's journal entry, a new list or your last one, add an expense, a tip calculator or unit converter, start sharing over Wi-Fi, a new login or *Generate a password* (no Passwords password needed: the generator stores nothing), show 2FA codes or add an account. Actions for Passwords, 2FA Codes and protected Journal/Expenses ask for that app's password first. Slide onto one and let go, or tap it; B or a tap elsewhere closes the menu.
 
 **Calculator modes:** tap **Modes** (inside a mode, L/R also switch). Tap a field (or highlight it with the D-Pad and press A) and type with the keypad; the first digit replaces the old value, A or **Next** moves on, ± makes a number negative, **Reset** restores the mode's defaults. Results show on the top screen; the mode and values are remembered.
 
@@ -72,6 +74,74 @@ with `HWSAMPLES=path` (a file, a folder of them, or several joined by `:`) and t
 handwriting test binary built by `tools/test.sh`; older one-file `hw-samples.txt` recordings
 still score the same way.
 
+## Passwords and 2FA Codes
+
+**Read the warning first** (it is shown on first use and from each app's menu). This is a
+hobby app on a games console, written without a security review and not tested the way a
+real password manager is. The 3DS has no secure storage for secrets, its operating system has
+known public exploits, and someone with the console or its SD card can copy the files and try
+passwords offline as fast as their computer allows. Use it for **low-stakes accounts**, keep
+another copy of anything that matters, and don't keep the only copy of an important password
+or your only second factor here.
+
+**Two layers.** Passwords and 2FA Codes each have their **own password**, separate from each
+other and from the screen lock (use different ones). It is asked every time the app opens.
+A key is made from it with PBKDF2-SHA256 (a random 16-byte salt and 20,000 iterations, about a
+second on an Old 3DS; both are in the file's header) and the app's data is sealed with
+AES-256-GCM, a fresh nonce on every save, the header bound to it, so a wrong password or a
+changed byte is refused. That is the **inner layer** (`passwords.vault`, `codes.vault`). If
+Folio's screen lock and data encryption are on, Folio's own encryption is added **on top**
+(the outer layer), like every other private file. The protection depends mainly on the app's
+password: choose a long one (a passphrase of 5+ words from the generator is good). Folio's
+lock and encryption add a second layer and are recommended. Changing Folio's lock or turning
+encryption on/off only adds, removes or re-wraps the outer layer: it never needs the apps'
+passwords. **If you forget an app's password, what's inside can't be recovered by anyone**;
+*Forgot the password?* on its unlock screen deletes everything in that app (after two
+confirmations) so you can start over. Wrong passwords are throttled per app (after 5, a wait
+of 30 s that doubles), and the count survives restarts.
+
+While an app is open its key and the decrypted entries are in memory only. They are wiped
+(best effort: `mbedtls_platform_zeroize` on the key and on the strings Folio owns; copies the
+JSON library or the C++ runtime made while parsing can't all be reached) when you leave the
+app, when the console sleeps or goes to the HOME Menu, and after **2 minutes without a tap or
+button press**, after which it asks for the password again. Each app's menu has *Change the
+password* (re-encrypts with a new salt) and *Lock now*. Passwords, 2FA codes and secrets never
+appear in Find, on the home screen (Today at a glance), on the Transfer pages or in the trace
+log; backups copy the encrypted files as they are. Fields typed in these apps (and in a
+protected Journal or Expenses) are never learned into word suggestions or handwriting.
+
+**Password generator** (Passwords' menu, its unlock screen, a login's password, or the
+launcher's *Generate a password* without unlocking anything): *Random* (8–64 characters; letters,
+digits, symbols; optionally without look-alikes `I l 1 | O 0 o`) or *Passphrase* (3–10 words,
+5 by default, from the [EFF large wordlist](https://www.eff.org/dice) of 7,776 words, with a
+space, `-`, `.`, `_` or nothing between them, optional capitals and an optional digit or
+symbol). It uses the console's secure random numbers (`PS_GenerateRandomBytes`) with rejection
+sampling, so every character and word is equally likely, shows the strength in bits of entropy
+(under 45 weak, 45–60 fair, 60–80 good, 80+ strong), and *Generate again* (X) is one tap.
+It keeps only its options; nothing it makes is saved unless you put it in a login.
+The wordlist (`romfs/eff_large_wordlist.txt`) is by the Electronic Frontier Foundation,
+CC BY 3.0 US; see `romfs/eff_large_wordlist-LICENSE.txt`.
+
+**2FA codes depend on the clock.** The 3DS doesn't set its clock from the network, so it
+drifts; codes change every 30 seconds and are wrong if the clock is off by more than about
+30 seconds. Folio turns the 3DS clock into UTC using **the time zone set in Folio (Settings),
+which must be the zone the 3DS clock is set to, daylight saving included** (fix it when DST
+starts or ends). The app shows the UTC time it uses: compare it with a phone's. *Clock
+correction* (menu, or tap the time) adds or takes away seconds for codes only (saved, shown
+on screen when it isn't zero). Never rely on the 3DS as your only second factor: keep each
+account's recovery codes somewhere else. Scanning QR codes isn't supported (the setup page's
+"can't scan?" link usually shows the key or link to type).
+
+**Journal and Expenses** can have their own password too (opt-in: SELECT in Journal, or
+Journal's entry menu, and Expenses' menu: *Protect with a password*; later *Change the
+password* or *Remove password protection*). Protecting writes `journal.vault` /
+`expenses.vault`, reads it back, and only then removes the plain file (removing protection
+does the reverse), so a failure never leaves you with neither. While protected and locked
+nothing of them is in memory: Find leaves the journal out, the home screen hides the journal
+nudge and the budget row, the Transfer pages say *Protected with its own password on the 3DS*
+(the backup `.tar` holds the encrypted file), quick actions ask for the password first, and
+the CSV export is only offered inside the unlocked app.
+
 ## Privacy and security
 
 - **Password lock** (Settings): a PIN, a 3×3 pattern or a password typed on the full
@@ -83,6 +153,8 @@ still score the same way.
   lock. **If you forget your PIN, pattern or password, that data cannot be recovered.** A short PIN
   can be brute-forced by someone who copies the SD card, so use a long password if it matters.
   Settings, alarms, timers, exported `.vcf` files and Expenses' CSV exports (`exports/`) are never encrypted.
+  Passwords and 2FA Codes are always encrypted with their own password, whatever this setting
+  says (see above); with it on they get this layer as well.
 - **Wi-Fi transfer** is off when the Transfer screen opens; you start it (or use the "Start sharing"
   quick action), and it only runs while the screen is open: leaving it, the HOME Menu,
   sleep and closing Folio all stop it. A browser must type the 6-digit code shown on the 3DS
@@ -108,7 +180,8 @@ still score the same way.
   download is the same set of files a backup copies (encrypted files stay encrypted); unpack
   it into `sdmc:/3ds/Folio/backups/` to restore it from Settings.
 - **Backups** (Settings → Backup & restore) copy everything (settings, alarms, tasks, contacts,
-  notes, scribbles, events, countdowns, habits, voice memos, journal, lists, expenses, learned handwriting) to
+  notes, scribbles, events, countdowns, habits, voice memos, journal, lists, expenses, learned handwriting,
+  and the `.vault` files of Passwords, 2FA Codes and protected Journal/Expenses, still encrypted) to
   `sdmc:/3ds/Folio/backups/<date_time>/`. Encrypted files stay encrypted. Restoring
   makes a safety backup first, then closes Folio so it reloads cleanly.
 
@@ -175,7 +248,10 @@ Uninstalling leaves `sdmc:/3ds/Folio/`, so delete that folder too if you want yo
 `tools/shot.sh out.png <scene>[/flags] [seconds]` builds a debug copy that opens a scene
 at startup, screenshots the emulator, closes it and rebuilds the normal app. Scenes are
 app names (`calendar`, `to-do`...) or `editor`, `dialog`, `pin`, `pattern`, `password` (`/setup` for the new-lock screen), `scribble`,
-`find`, `advanced`, `selftest` (crypto checks), `backuptest`, `hand` (handwriting pad), `transfer`.
+`find`, `advanced`, `selftest` (crypto checks, including RFC 6238 vectors and the app-vault format), `backuptest`, `hand` (handwriting pad), `transfer`,
+`passwords`, `codes` (2FA Codes), `generator` (`/phrase` for passphrases). For Passwords and 2FA Codes, `/demo` opens them
+without a password with FAKE sample entries that are never saved; `/warning`, `/setup` and `/unlock` show those screens
+instead, `/detail` opens a login and `/reveal` shows its password.
 Flags: `/demo` (sample data, kept in memory), `/stress` (a heavy user's data: thousands of notes, entries, expenses and events, kept in memory with every write to the card switched off), `/dark`, `/week`, `/agenda`, `/ink`
 (pre-written words on the handwriting pad; also writes the recognition time to
 `hw-timing.txt`), `/hold` (keep the ink unread), `/typing` and `/typo` (editor with a half-typed word),
@@ -251,7 +327,8 @@ Done saves the text and what was learned from it; if that takes a moment, a smal
 
     source/core/    App (main loop, scene stack, transitions, the "please wait" popup that
                     slow work runs behind: see Busy.hpp), Input, Clock, Date, Storage,
-                    Settings, Sound, Lock, Crypto, PrivateStore (encrypted files), Backup
+                    Settings, Sound, Lock, Crypto, PrivateStore (encrypted files), Backup,
+                    AppVault (an app's own password: key derivation, throttling, idle/sleep lock)
     source/ui/      Gfx (drawing + stereo depth), Theme (light/dark), Widgets, Icons,
                     ListView, Wheel, BigClock, TextLayout, input methods (KeyboardIM,
                     HandwritingIM behind the InputMethod interface)
@@ -261,7 +338,10 @@ Done saves the text and what was learned from it; if that takes a moment, a smal
     source/apps/    one scene per app, DataStores (tasks/contacts/notes/events), Services, QuickActions, AppOrder; Journal/List/Expense stores and their host-tested *Math files
                     (alarms, timers, stopwatch in the background), AppRegistry; Transfer* (Wi-Fi transfer:
                     an HTTPS server whose TLS runs on a network worker while pages are built on the main
-                    loop, the console's certificate (TransferTls), its pages, and host-tested TransferMath)
+                    loop, the console's certificate (TransferTls), its pages, and host-tested TransferMath);
+                    Passwords/Codes/Generator scenes, VaultUi (warning, password screens, the gate shared
+                    by the four protected apps), VaultStore, host-tested VaultMath (TOTP/HOTP, Base32,
+                    otpauth, generator) and VaultFile (the inner encrypted format)
     tests/          host-side unit tests
     meta/           .cia banner and settings
-    romfs/          English word list for handwriting
+    romfs/          English word list for handwriting; the EFF large wordlist (passphrases) and its licence

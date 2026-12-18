@@ -45,6 +45,31 @@ TextEditScene::TextEditScene(std::string title, std::string initial, Mode mode, 
     updateAutoCaps();
 }
 
+TextEditScene::~TextEditScene()
+{
+    if (privacy_ != Normal) {   // best effort: overwrite the text before it is freed
+        for (char& c : text_) c = 0;
+        text_.clear();
+        text_.shrink_to_fit();
+    }
+}
+
+TextEditScene& TextEditScene::setPrivacy(Privacy p)
+{
+    privacy_ = p;
+    if (p == Secret) im_ = createPasswordKeyboard();
+    else if (p == Private) im_ = createPrivateInputMethod(savedMethod());
+    else im_ = createInputMethod(savedMethod());
+    updateAutoCaps();
+    return *this;
+}
+
+TextEditScene& TextEditScene::setGuard(std::function<bool(const Input&)> guard)
+{
+    guard_ = std::move(guard);
+    return *this;
+}
+
 void TextEditScene::updateAutoCaps()
 {
     // Capitalize at the start, after a newline, or after ". " / "! " / "? ".
@@ -124,6 +149,10 @@ void TextEditScene::apply(App& app, const TextEvent& e)
 void TextEditScene::update(App& app, const Input& raw, float dt)
 {
     blink_ += dt;
+    if (guard_ && !guard_(raw)) {
+        finish(app, false);
+        return;
+    }
 
     // Button typing: A taps the highlighted key, suggestion or button, so
     // everything below sees it as a touch.
@@ -147,12 +176,12 @@ void TextEditScene::update(App& app, const Input& raw, float dt)
     if (in.pressed(KEY_SELECT)) events.push_back({TextEvent::Cancel, ""});
 
     held_ = in.holdingIn(kCancelX, kBarY, kBtnW, kBarH) ? 0 : in.holdingIn(kDoneX, kBarY, kBtnW, kBarH) ? 1
-          : in.holdingIn(kSwitchX, kBarY, kBtnW, kBarH) ? 2 : -1;
+          : (privacy_ != Secret && in.holdingIn(kSwitchX, kBarY, kBtnW, kBarH)) ? 2 : -1;
     if (in.tappedIn(kCancelX, kBarY, kBtnW, kBarH)) events.push_back({TextEvent::Cancel, ""});
     if (done) events.push_back({TextEvent::Done, ""});
 
-    // Switch keyboard <-> handwriting (remembered).
-    if (in.tappedIn(kSwitchX, kBarY, kBtnW, kBarH)) {
+    // Switch keyboard <-> handwriting (remembered). Secret fields are keyboard only.
+    if (privacy_ != Secret && in.tappedIn(kSwitchX, kBarY, kBtnW, kBarH)) {
         im_->flush(events);
         const int next = ((int)savedMethod() + 1) % kInputMethodCount;
         settings().inputMethod = next;
@@ -160,7 +189,7 @@ void TextEditScene::update(App& app, const Input& raw, float dt)
         for (const TextEvent& e : events) apply(app, e);
         if (closed_) return;
         events.clear();
-        im_ = createInputMethod((InputMethodId)next);
+        im_ = privacy_ == Private ? createPrivateInputMethod((InputMethodId)next) : createInputMethod((InputMethodId)next);
         updateAutoCaps();
         sound::play(Sfx::Toggle);
     }
@@ -226,8 +255,9 @@ void TextEditScene::drawBottom(Gfx& g)
     drawIconChip(g, kCancelX, kBarY, kBtnW, kBarH, IconId::Close, false, held_ == 0, kAccentDeep);
     // The switch shows the method it switches to.
     const bool toHand = (InputMethodId)(((int)savedMethod() + 1) % kInputMethodCount) == InputMethodId::Handwriting;
-    drawIconChip(g, kSwitchX, kBarY, kBtnW, kBarH, toHand ? IconId::Pen : IconId::Keyboard, false, held_ == 2,
-                 kAccentDeep);
+    if (privacy_ != Secret)
+        drawIconChip(g, kSwitchX, kBarY, kBtnW, kBarH, toHand ? IconId::Pen : IconId::Keyboard, false, held_ == 2,
+                     kAccentDeep);
     drawIconChip(g, kDoneX, kBarY, kBtnW, kBarH, IconId::Check, true, held_ == 1, kAccentDeep);
     im_->draw(g);
     nav_.draw(g);

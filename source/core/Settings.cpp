@@ -32,6 +32,23 @@ void Settings::load()
     lockIterations = (int)json::integer(r, "lockIterations", lockIterations);
     encryptData = json::boolean(r, "encryptData", encryptData);
     encSalt = json::str(r, "encSalt");
+    passwordsWarned = json::boolean(r, "passwordsWarned", passwordsWarned);
+    codesWarned = json::boolean(r, "codesWarned", codesWarned);
+    otpCorrection = (int)json::integer(r, "otpCorrection", otpCorrection);
+    for (int i = 0; i < kVaults; i++) {
+        vaultFails[i] = (int)json_integer_value(json_array_get(json_object_get(r, "vaultFails"), i));
+        vaultBlockedUntil[i] = json_integer_value(json_array_get(json_object_get(r, "vaultBlockedUntil"), i));
+    }
+    genMode = (int)json::integer(r, "genMode", genMode);
+    genLength = (int)json::integer(r, "genLength", genLength);
+    genLetters = json::boolean(r, "genLetters", genLetters);
+    genDigits = json::boolean(r, "genDigits", genDigits);
+    genSymbols = json::boolean(r, "genSymbols", genSymbols);
+    genAvoid = json::boolean(r, "genAvoid", genAvoid);
+    phraseWords = (int)json::integer(r, "phraseWords", phraseWords);
+    phraseSep = (int)json::integer(r, "phraseSep", phraseSep);
+    phraseCaps = json::boolean(r, "phraseCaps", phraseCaps);
+    phraseExtra = json::boolean(r, "phraseExtra", phraseExtra);
 }
 
 bool Settings::save() const
@@ -55,5 +72,26 @@ bool Settings::save() const
     json::set(r, "lockIterations", lockIterations);
     json::set(r, "encryptData", encryptData);
     json::set(r, "encSalt", encSalt);
+    json::set(r, "passwordsWarned", passwordsWarned);
+    json::set(r, "codesWarned", codesWarned);
+    json::set(r, "otpCorrection", otpCorrection);
+    json_t* fails = json_array();
+    json_t* until = json_array();
+    for (int i = 0; i < kVaults; i++) {
+        json_array_append_new(fails, json_integer(vaultFails[i]));
+        json_array_append_new(until, json_integer(vaultBlockedUntil[i]));
+    }
+    json_object_set_new(r, "vaultFails", fails);
+    json_object_set_new(r, "vaultBlockedUntil", until);
+    json::set(r, "genMode", genMode);
+    json::set(r, "genLength", genLength);
+    json::set(r, "genLetters", genLetters);
+    json::set(r, "genDigits", genDigits);
+    json::set(r, "genSymbols", genSymbols);
+    json::set(r, "genAvoid", genAvoid);
+    json::set(r, "phraseWords", phraseWords);
+    json::set(r, "phraseSep", phraseSep);
+    json::set(r, "phraseCaps", phraseCaps);
+    json::set(r, "phraseExtra", phraseExtra);
     return json::save(storage::path(kFile), r);
 }

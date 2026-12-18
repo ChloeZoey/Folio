@@ -163,6 +163,10 @@ std::string pairPage(const std::string& message)
            "font-size:1.6em;letter-spacing:.2em\"></p><p><button>Connect</button></p></form></div>";
 }
 
+// Journal and Expenses with their own password (core/AppVault): never served.
+const char* const kProtectedNote =
+    "<div class=\"card\"><p>Protected with its own password on the 3DS. Open it there to read it.</p></div>";
+
 std::string homePage()
 {
     const int today = date::today();
@@ -171,12 +175,14 @@ std::string homePage()
     for (const Note& n : notes::all()) textNotes += !n.scribble;
     std::string o = "<h1>Your Folio</h1><div class=\"card\"><h2>Read</h2><ul>";
     o += "<li><a href=\"/notes\">Notes</a> <span class=\"meta\">" + num(textNotes) + "</span></li>";
-    o += "<li><a href=\"/journal\">Journal</a> <span class=\"meta\">" + num(journal::all().size()) + " entries</span></li>";
+    o += "<li><a href=\"/journal\">Journal</a> <span class=\"meta\">" +
+         (journal::isProtected() ? std::string("protected") : num(journal::all().size()) + " entries") + "</span></li>";
     o += "<li><a href=\"/lists\">Lists</a> <span class=\"meta\">" + num(lists::all().size()) + "</span></li>";
     o += "<li><a href=\"/contacts\">Contacts</a> <span class=\"meta\">" + num(contacts::all().size()) + "</span></li>";
     o += "<li><a href=\"/calendar\">Calendar</a> <span class=\"meta\">" + num(events::all().size()) + " events</span></li>";
     o += "<li><a href=\"/todos\">To-Do</a> <span class=\"meta\">" + num(todos::all().size()) + " tasks</span></li>";
-    o += "<li><a href=\"/expenses\">Expenses</a> <span class=\"meta\">this month</span></li></ul></div>";
+    o += "<li><a href=\"/expenses\">Expenses</a> <span class=\"meta\">" +
+         std::string(expenses::isProtected() ? "protected" : "this month") + "</span></li></ul></div>";
     o += "<div class=\"card\"><h2>Write</h2><ul><li><a href=\"/notes/new\">New note</a></li>"
          "<li><a href=\"/lists\">Add items to a list</a></li></ul></div>";
     o += "<div class=\"card\"><h2>Download</h2><ul>"
@@ -229,6 +235,7 @@ std::string journalPage(int pageNo)
     const int pages = std::max(1, ((int)all.size() + kJournalPage - 1) / kJournalPage);
     pageNo = std::clamp(pageNo, 1, pages);
     std::string o = "<h1>Journal</h1>";
+    if (journal::isProtected()) return o + kProtectedNote;   // its own password: nothing is served
     if (journal::blocked()) o += "<p class=\"err\">The journal couldn't be read.</p>";
     if (all.empty()) o += "<p class=\"meta\">No entries yet.</p>";
     for (int i = (pageNo - 1) * kJournalPage; i < std::min((int)all.size(), pageNo * kJournalPage); i++) {
@@ -358,6 +365,7 @@ std::string todosPage()
 
 std::string expensesPage(int y, int m)
 {
+    if (expenses::isProtected()) return "<h1>Expenses</h1>" + std::string(kProtectedNote);   // its own password
     const std::string& cur = expenses::currency();
     const auto& all = expenses::all();
     const money::MonthTotals tot = money::totalsFor(all, y, m);
@@ -640,6 +648,7 @@ void TransferSite::handle(const web::Request& req, const std::string& peer, tran
             m = t.m;
         }
         if (p == "/expenses") html(res, 200, "Expenses", expensesPage(y, m));
+        else if (expenses::isProtected()) html(res, 403, "Expenses", expensesPage(y, m));
         else {
             download(res, "text/csv; charset=utf-8", "expenses-" + monthKey(y, m) + ".csv",
                      money::toCsv(expenses::all(), y, m, expenses::categoryNames()));
