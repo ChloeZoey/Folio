@@ -18,6 +18,8 @@
 #include <string>
 #include <vector>
 
+#include "games/GameHub.hpp"
+
 namespace sudoku {
 
 using Grid = std::array<uint8_t, 81>;
@@ -126,5 +128,10 @@ private:
 // Puzzle as 81 digits ('0' for empty) and back.
 std::string toString(const Grid& g);
 bool fromString(const std::string& s, Grid& g);
+
+// The Games hub's summary: `playing` is the puzzle in progress (null if none
+// or solved), `best` the best times in seconds (0 = none) and `solved` the
+// puzzles solved, per difficulty.
+games::Hub hubSummary(const Game* playing, const double best[kDifficulties], const int solved[kDifficulties]);
 
 } // namespace sudoku

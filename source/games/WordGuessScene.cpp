@@ -137,13 +137,14 @@ void WordGuessScene::load()
 {
     std::string text;
     if (storage::readText(storage::path(kSaveName), text)) fromJson(text, save_);
+    if (text.find("\"hub\"") == std::string::npos) dirty_ = true;   // an older save: add the Games list's summary
 }
 
 void WordGuessScene::save()
 {
     if (!dirty_ || noSave_) return;
     storage::makeDir(storage::path("games"));
-    if (storage::writeTextAtomic(storage::path(kSaveName), toJson(save_))) dirty_ = false;
+    if (storage::writeTextAtomic(storage::path(kSaveName), toJson(save_, hubJson(save_, today_, date::addDays(today_, 1))))) dirty_ = false;
 }
 
 void WordGuessScene::refreshDay(bool opening)

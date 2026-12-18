@@ -2,6 +2,7 @@
 // save file. Run: tools/test.sh (from the repo root: it reads the blocklist
 // in tools/gen_words5.py).
 #include "games/WordGuessLogic.hpp"
+#include "beam/MiniJson.hpp"
 
 #include <cstdio>
 #include <cstring>
@@ -202,6 +203,34 @@ int main()
         CHECK(!c.daily.active(), "bad answer dropped");
         CHECK(c.practice.guesses.size() == 1 && c.practice.won() && c.practice.typing.empty(), "nothing after a win");
         CHECK(c.practiceStats.wins == 2, "wins clamped to played");
+    }
+
+    // --- the Games hub's summary ---------------------------------------------------------
+    {
+        Save s;
+        CHECK(hubSummary(s, 20261218).status == "New word today" && hubSummary(s, 20261218).lines.empty(), "hub: new");
+        s.daily.start(dailyWord(20261218), 20261218);
+        for (const char* w : {"pious", "nacre", "plant"}) { for (const char* c = w; *c; c++) s.daily.type(*c); s.daily.submit(); }
+        s.dailyStats.record(true, 3, 20261217);
+        s.practiceStats.record(true, 2); s.practiceStats.record(false, 6);
+        games::Hub h = hubSummary(s, 20261218);
+        CHECK(h.status == "Today's word: 3 tries left", "hub status: %s", h.status.c_str());
+        CHECK(h.lines.size() == 4 && h.lines[0] == "Daily streak: 1 day" && h.lines[1] == "Best streak: 1 day" &&
+              h.lines[2] == "Won 100% of 1 daily word" && h.lines[3] == "Practice: won 1 of 2", "hub lines");
+        // The next day: a new word, the streak still alive; the day after, broken.
+        CHECK(hubSummary(s, 20261219).status == "New word today", "hub: tomorrow");
+        CHECK(hubSummary(s, 20261220).lines[0] == "Daily streak: 0 days", "hub: streak broken");
+        for (char c : dailyWord(20261218)) s.daily.type(c);
+        s.daily.submit();
+        CHECK(hubSummary(s, 20261218).status == "Today's word solved in 4", "hub: solved");
+        // Written into the save, which still reads back the same.
+        const std::string text = toJson(s, hubJson(s, 20261218, 20261219));
+        beam::mj::Value v;
+        CHECK(beam::mj::parse(text, v) && v.get("hub") && v.get("hub")->str("status") == "Today's word solved in 4" &&
+              v.get("hub")->num("date") == 20261218 && v.get("hub")->get("later") &&
+              v.get("hub")->get("later")->str("status") == "New word today", "hub in save");
+        Save t;
+        CHECK(fromJson(text, t) && toJson(t) == toJson(s), "save with hub round trip");
     }
 
     if (fails) { printf("wordguess_test: %d failure(s)\n", fails); return 1; }

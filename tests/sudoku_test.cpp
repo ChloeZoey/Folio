@@ -241,6 +241,26 @@ int main()
         printf("sudoku: %d/%d written digits read\n", read, total);
     }
 
+    // The Games hub's summary.
+    {
+        const double none[kDifficulties] = {0, 0, 0};
+        const int zero[kDifficulties] = {0, 0, 0};
+        games::Hub h = hubSummary(nullptr, none, zero);
+        CHECK(h.status == "Not played yet" && h.lines.empty());
+        Game g;
+        g.difficulty = Medium;
+        for (int i = 0; i < 50; i++) g.values[i] = (uint8_t)(i % 9 + 1);
+        g.seconds = 312;
+        const double best[kDifficulties] = {251, 0, 0};
+        const int solved[kDifficulties] = {3, 1, 0};
+        h = hubSummary(&g, best, solved);
+        CHECK(h.status == "Medium in progress \u00B7 50 of 81");
+        CHECK(h.lines.size() == 4 && h.lines[0] == "Solved 4 puzzles" && h.lines[1] == "Puzzle in progress: Medium, 5:12" &&
+              h.lines[2] == "Easy: best 4:11, 3 solved" && h.lines[3] == "Medium: 1 solved");
+        h = hubSummary(nullptr, best, solved);
+        CHECK(h.status == "Solved 4" && h.lines.size() == 3);
+    }
+
     printf(fails ? "sudoku: %d FAILED\n" : "sudoku: all passed\n", fails);
     return fails != 0;
 }

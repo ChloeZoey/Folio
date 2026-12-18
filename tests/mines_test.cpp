@@ -223,6 +223,26 @@ int main()
         CHECK(won > 0 && lost > 0);
     }
 
+    // The Games hub's summary.
+    {
+        const double none[kSizes] = {0, 0, 0};
+        const int zero[kSizes] = {0, 0, 0};
+        games::Hub h = hubSummary(nullptr, none, zero, zero);
+        CHECK(h.status == "Not played yet" && h.lines.empty());
+        const double best[kSizes] = {42, 0, 0};
+        const int won[kSizes] = {3, 0, 0}, played[kSizes] = {7, 2, 0};
+        h = hubSummary(nullptr, best, won, played);
+        CHECK(h.status == "Won 3 of 9");
+        CHECK(h.lines.size() == 3 && h.lines[0] == "Won 3 of 9 games" && h.lines[1] == "Beginner: best 0:42, won 3 of 7" &&
+              h.lines[2] == "Intermediate: won 0 of 2");
+        Board b;
+        b.reset(Intermediate, 5);
+        b.dig(8, 8);
+        b.seconds = 74;
+        h = hubSummary(&b, best, won, played);
+        CHECK(h.status == "Intermediate in progress" && h.lines.size() == 4 && h.lines[1] == "Game in progress: Intermediate, 1:14");
+    }
+
     printf(fails ? "mines: %d FAILED\n" : "mines: all passed\n", fails);
     return fails != 0;
 }

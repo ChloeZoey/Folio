@@ -650,4 +650,29 @@ bool Game::load(const std::string& text)
     return true;
 }
 
+games::Hub hubSummary(const Game* playing, const double best[kDifficulties], const int solved[kDifficulties])
+{
+    games::Hub h;
+    int total = 0;
+    for (int d = 0; d < kDifficulties; d++) total += solved[d];
+    char buf[64];
+    if (playing) {
+        snprintf(buf, sizeof buf, "%s in progress \u00B7 %d of 81", difficultyName(playing->difficulty), playing->filled());
+        h.status = buf;
+    } else {
+        h.status = total ? "Solved " + games::hubNumber(total) : "Not played yet";
+    }
+    if (total) h.lines.push_back("Solved " + games::hubCount(total, "puzzle", "puzzles"));
+    if (playing)
+        h.lines.push_back(std::string("Puzzle in progress: ") + difficultyName(playing->difficulty) + ", " +
+                          games::hubClock(playing->seconds));
+    for (int d = 0; d < kDifficulties && (int)h.lines.size() < games::kHubLines; d++) {
+        if (!solved[d]) continue;
+        std::string line = std::string(difficultyName(d)) + ": ";
+        if (best[d] > 0) line += "best " + games::hubClock(best[d]) + ", ";
+        h.lines.push_back(line + games::hubNumber(solved[d]) + " solved");
+    }
+    return h;
+}
+
 } // namespace sudoku

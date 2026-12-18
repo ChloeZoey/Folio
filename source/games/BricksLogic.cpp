@@ -879,4 +879,20 @@ uint32_t Game::hash() const
     return h;
 }
 
+games::Hub hubSummary(const Game* playing, int bestScore, int bestLevel, int played)
+{
+    games::Hub h;
+    if (playing)
+        h.status = "Level " + std::to_string(playing->levelIndex + 1) + " in progress \u00B7 " + games::hubNumber(playing->score);
+    else if (bestScore > 0) h.status = "Best " + games::hubNumber(bestScore);
+    else h.status = "Not played yet";
+    if (bestScore > 0) h.lines.push_back("Best score " + games::hubNumber(bestScore));
+    if (bestLevel > 0) h.lines.push_back("Furthest level " + std::to_string(bestLevel));
+    if (played > 0) h.lines.push_back(games::hubCount(played, "game", "games") + " played");
+    if (playing)
+        h.lines.push_back("Game in progress: level " + std::to_string(playing->levelIndex + 1) + ", " +
+                          games::hubCount(playing->score, "point", "points"));
+    return h;
+}
+
 } // namespace bricks

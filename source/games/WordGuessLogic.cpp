@@ -255,9 +255,10 @@ void readStats(const Value* v, Stats& s)
 }
 } // namespace
 
-std::string toJson(const Save& s)
+std::string toJson(const Save& s, const std::string& hub)
 {
-    return ObjWriter()
+    ObjWriter w;
+    w
         .add("version", 1)
         .add("mode", s.mode)
         .add("highContrast", s.highContrast)
@@ -265,8 +266,9 @@ std::string toJson(const Save& s)
         .raw("daily", gameJson(s.daily))
         .raw("practice", gameJson(s.practice))
         .raw("dailyStats", statsJson(s.dailyStats))
-        .raw("practiceStats", statsJson(s.practiceStats))
-        .done();
+        .raw("practiceStats", statsJson(s.practiceStats));
+    if (!hub.empty()) w.raw("hub", hub);
+    return w.done();
 }
 
 bool fromJson(const std::string& text, Save& out)
@@ -284,6 +286,38 @@ bool fromJson(const std::string& text, Save& out)
     readStats(root.get("practiceStats"), out.practiceStats);
     out.practiceStats.lastDate = 0;
     return true;
+}
+
+games::Hub hubSummary(const Save& s, int today)
+{
+    games::Hub h;
+    const Game& d = s.daily;
+    const int used = (int)d.guesses.size();
+    if (!d.active() || d.date != today || (!used && !d.over())) h.status = "New word today";
+    else if (d.won()) h.status = "Today's word solved in " + std::to_string(used);
+    else if (d.lost()) h.status = "Today's word: not solved";
+    else h.status = "Today's word: " + games::hubCount(kRows - used, "try", "tries") + " left";
+    const Stats& ds = s.dailyStats;
+    if (ds.played) {
+        h.lines.push_back("Daily streak: " + games::hubCount(ds.currentStreak(today), "day", "days"));
+        h.lines.push_back("Best streak: " + games::hubCount(ds.best, "day", "days"));
+        h.lines.push_back("Won " + std::to_string(ds.winPercent()) + "% of " +
+                          games::hubCount(ds.played, "daily word", "daily words"));
+    }
+    const Stats& ps = s.practiceStats;
+    if (ps.played) h.lines.push_back("Practice: won " + games::hubNumber(ps.wins) + " of " + games::hubNumber(ps.played));
+    return h;
+}
+
+std::string hubJson(const Save& s, int today, int tomorrow)
+{
+    auto obj = [&](const games::Hub& h) {
+        std::string arr = "[";
+        for (size_t i = 0; i < h.lines.size(); i++) arr += (i ? "," : "") + beam::mj::quote(h.lines[i]);
+        arr += "]";
+        return ObjWriter().add("status", h.status).raw("lines", arr);
+    };
+    return obj(hubSummary(s, today)).add("date", today).raw("later", obj(hubSummary(s, tomorrow)).done()).done();
 }
 
 } // namespace wordguess

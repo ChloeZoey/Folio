@@ -11,6 +11,8 @@
 #include <string>
 #include <vector>
 
+#include "games/GameHub.hpp"
+
 namespace mines {
 
 struct Size {
@@ -84,5 +86,9 @@ private:
     int boomX_ = -1, boomY_ = -1;
     int flags_ = 0, open_ = 0;
 };
+
+// The Games hub's summary: `playing` is the field in progress (null if none),
+// and per size the best times in seconds (0 = none), games won and played.
+games::Hub hubSummary(const Board* playing, const double best[kSizes], const int won[kSizes], const int played[kSizes]);
 
 } // namespace mines

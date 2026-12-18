@@ -11,6 +11,7 @@
 #include "core/Json.hpp"
 #include "core/Sound.hpp"
 #include "core/Storage.hpp"
+#include "games/GameList.hpp"
 #include "scenes/DialogScene.hpp"
 #include "ui/Focus.hpp"
 #include "ui/Gfx.hpp"
@@ -166,13 +167,15 @@ void BricksScene::save()
     json::Ref root(json_object());
     json::set(root.get(), "version", 1);
     // A game that's over isn't carried on; one between levels resumes at the next.
+    Game next = game_;
+    const Game* kept = nullptr;
     if (game_.phase == Phase::Cleared) {
-        Game next = game_;
         next.nextLevel();
-        json::set(root.get(), "game", next.save());
+        kept = &next;
     } else if (game_.phase != Phase::Over) {
-        json::set(root.get(), "game", game_.save());
+        kept = &game_;
     }
+    if (kept) json::set(root.get(), "game", kept->save());
     json_t* arr = json_array();
     for (const Score& s : scores_) {
         if (s.score <= 0) continue;
@@ -185,6 +188,9 @@ void BricksScene::save()
     json_object_set_new(root.get(), "scores", arr);
     json::set(root.get(), "played", gamesPlayed_);
     json::set(root.get(), "bestLevel", bestLevel_);
+    // For the Games list: a game counts as in progress once it has points or a level behind it.
+    const bool playing = kept && (kept->score > 0 || kept->levelIndex > 0);
+    games::setHub(root.get(), hubSummary(playing ? kept : nullptr, scores_[0].score, bestLevel_, gamesPlayed_));
     json::save(storage::path(kFile), root.get());
 }
 
@@ -350,6 +356,7 @@ void BricksScene::update(App& app, const Input& in, float dt)
             mode_ = Mode::Scores;
         } else if (in.pressed(KEY_B) || backTap) {
             sound::play(Sfx::Close);
+            save();   // now, so the Games list shows it
             app.pop();
         }
         return;
@@ -370,6 +377,7 @@ void BricksScene::update(App& app, const Input& in, float dt)
             mode_ = Mode::Scores;
         } else if (in.pressed(KEY_B) || backTap) {
             sound::play(Sfx::Close);
+            save();   // now, so the Games list shows it
             app.pop();
         }
         return;
@@ -382,6 +390,7 @@ void BricksScene::update(App& app, const Input& in, float dt)
     if (in.pressed(KEY_B) || backTap) {
         if (game_.phase == Phase::Play) { pause(); return; }   // mid-flight: pause first
         sound::play(Sfx::Close);
+        save();
         app.pop();
         return;
     }

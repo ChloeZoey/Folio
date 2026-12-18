@@ -3,13 +3,19 @@
 #include <3ds.h>
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 
 #include "core/App.hpp"
+#include "core/Date.hpp"
 #include "core/DebugOpen.hpp"
 #include "core/Input.hpp"
 #include "core/Json.hpp"
 #include "core/Sound.hpp"
+#include "games/BricksLogic.hpp"
 #include "games/GameList.hpp"
+#include "games/MinesLogic.hpp"
+#include "games/SudokuLogic.hpp"
+#include "games/WordGuessLogic.hpp"
 #include "ui/Gfx.hpp"
 #include "ui/Theme.hpp"
 
@@ -18,6 +24,48 @@ using namespace theme;
 namespace {
 constexpr float kListY = 38, kListH = 180, kRowH = 36;
 int g_lastSelected = 0;   // the list comes back where it was
+
+// Debug "games/demo": each game's own summary of a sample state, nothing read.
+games::Hub demoHub(const char* id)
+{
+    if (strcmp(id, "sudoku") == 0) {
+        sudoku::Game g;
+        g.difficulty = sudoku::Medium;
+        for (int i = 0; i < 50; i++) g.values[i] = (uint8_t)(i % 9 + 1);
+        g.seconds = 312;
+        const double best[sudoku::kDifficulties] = {251, 498, 0};
+        const int solved[sudoku::kDifficulties] = {9, 4, 1};
+        return sudoku::hubSummary(&g, best, solved);
+    }
+    if (strcmp(id, "mines") == 0) {
+        const double best[mines::kSizes] = {42, 0, 0};
+        const int won[mines::kSizes] = {3, 0, 0}, played[mines::kSizes] = {7, 2, 0};
+        return mines::hubSummary(nullptr, best, won, played);
+    }
+    if (strcmp(id, "wordguess") == 0) {
+        using namespace wordguess;
+        const int today = date::today();
+        Save s;
+        s.daily.start(dailyWord(today), today);
+        for (int k = 1; k <= 3; k++) s.daily.guesses.push_back(dailyWord(date::addDays(today, -k)));
+        s.dailyStats.played = 21;
+        s.dailyStats.wins = 18;
+        s.dailyStats.streak = 4;
+        s.dailyStats.best = 9;
+        s.dailyStats.lastDate = date::addDays(today, -1);
+        s.practiceStats.played = 8;
+        s.practiceStats.wins = 5;
+        return hubSummary(s, today);
+    }
+    if (strcmp(id, "bricks") == 0) {
+        bricks::Game g;
+        g.levelIndex = 7;
+        g.score = 1240;
+        return bricks::hubSummary(&g, 18420, 12, 23);
+    }
+    // Solitaire builds its summary in its scene: the same wording.
+    return {"In progress, 42 moves", {"Won 12 of 31 games", "Best time 3:48", "Best score 4860", "Game in progress: 6:15, 42 moves"}};
+}
 }
 
 GamesScene::GamesScene()
@@ -27,6 +75,9 @@ GamesScene::GamesScene()
     list_.setSelectFirst(true);
     list_.setCount(games::count());
     list_.setSelected(std::clamp(g_lastSelected, 0, games::count() - 1));
+    if (debugDemo())   // "games/demo/<id>": that game selected
+        for (int i = 0; i < games::count(); i++)
+            if (debugFlag((std::string("/") + games::get(i).id).c_str())) list_.setSelected(i);
     readStatus();
 }
 
@@ -36,12 +87,22 @@ void GamesScene::onResume(App&) { readStatus(); }
 void GamesScene::readStatus()
 {
     status_.assign(games::count(), Status{});
+    const int today = date::today();
     for (int i = 0; i < games::count(); i++) {
         const games::GameInfo& gi = games::get(i);
         if (!gi.factory) continue;
+        if (debugDemo()) {
+            games::Hub h = demoHub(gi.id);
+            status_[i].line = h.status;
+            status_[i].lines = h.lines;
+            continue;
+        }
         json::Ref root = json::load(games::savePath(gi.id));
         json_t* hub = root ? json_object_get(root.get(), "hub") : nullptr;
         if (!hub) continue;
+        // A summary written for another day: what it says for later days.
+        json_t* later = json_object_get(hub, "later");
+        if (json_is_object(later) && json::integer(hub, "date") != today) hub = later;
         status_[i].line = json::str(hub, "status");
         json_t* lines = json_object_get(hub, "lines");
         for (size_t k = 0; k < json_array_size(lines) && k < 4; k++)

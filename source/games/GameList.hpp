@@ -6,11 +6,17 @@
 // writes one: a top-level "hub" object,
 //   "hub": {"status": "In progress", "lines": ["Won 3 of 7", "Best time 4:12"]}
 // where "status" is the short line under the game's name in the list and
-// "lines" (up to four) are shown on the top screen.
+// "lines" (up to four) are shown on the top screen. A summary that depends on
+// the day may add "date" (packed yyyymmdd) and "later": {"status", "lines"},
+// shown instead once the console's date is no longer "date".
 
 #include <3ds/types.h>
 #include <memory>
 #include <string>
+
+#include "games/GameHub.hpp"
+
+typedef struct json_t json_t;
 
 class Gfx;
 class Scene;
@@ -36,5 +42,8 @@ void drawBadge(Gfx& g, int index, float x, float y, float size, bool dim = false
 
 // Full path of sdmc:/3ds/Folio/games/<id>.json; makes the folder the first time.
 std::string savePath(const char* id);
+
+// Sets `root`'s "hub" object to `h`.
+void setHub(json_t* root, const Hub& h);
 
 } // namespace games

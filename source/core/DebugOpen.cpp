@@ -550,7 +550,8 @@ void debugAutoOpen(App& app)
         app.push(std::make_unique<AdvancedScene>());
         return;
     }
-    // Games: "sudoku" (/demo: a game under way with pencil marks; /write:
+    // Games: "games/demo" (the hub with each game's summary of a sample state),
+    // "sudoku" (/demo: a game under way with pencil marks; /write:
     // Write mode with an unread 7 on the grid), "mines" (/demo: a field with flags).
     if (strcmp(base, "sudoku") == 0) { app.push(std::make_unique<SudokuScene>()); return; }
     if (strcmp(base, "mines") == 0) { app.push(std::make_unique<MinesScene>()); return; }

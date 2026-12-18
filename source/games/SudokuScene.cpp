@@ -14,6 +14,7 @@
 #include "core/Sound.hpp"
 #include "core/Storage.hpp"
 #include "games/DigitInk.hpp"
+#include "games/GameList.hpp"
 #include "hw/HandwritingStore.hpp"
 #include "scenes/ActionSheetScene.hpp"
 #include "scenes/DialogScene.hpp"
@@ -184,6 +185,7 @@ void SudokuScene::save()
         snprintf(key, sizeof key, "won%d", d);
         json::set(r, key, won_[d]);
     }
+    games::setHub(r, hubSummary(unfinished() ? &game_ : nullptr, best_, won_));   // for the Games list
     json::save(storage::path(kFile), r);
 }
 
@@ -353,6 +355,7 @@ void SudokuScene::update(App& app, const Input& in, float dt)
 
     if (back_.update(in) || (in.pressed(KEY_B) && !picker_)) {
         sound::play(Sfx::Close);
+        save();   // now, so the Games list shows it
         app.pop();
         return;
     }

@@ -13,6 +13,8 @@
 #include <cstdint>
 #include <string>
 
+#include "games/GameHub.hpp"
+
 namespace bricks {
 
 // --- field geometry (pixels) --------------------------------------------------
@@ -198,5 +200,9 @@ private:
     Event events_[kMaxEvents];
     int eventCount_ = 0;
 };
+
+// The Games hub's summary: `playing` is the game in progress (null if none),
+// then the best score, the furthest level reached (1-based) and games played.
+games::Hub hubSummary(const Game* playing, int bestScore, int bestLevel, int played);
 
 } // namespace bricks

@@ -17,6 +17,8 @@
 #include <string>
 #include <vector>
 
+#include "games/GameHub.hpp"
+
 namespace wordguess {
 
 constexpr int kLen = 5;
@@ -96,7 +98,15 @@ struct Save {
     bool write = false;          // handwriting input was on
 };
 
-std::string toJson(const Save& s);
+// `hub`, if given, is written as the "hub" object (see hubJson).
+std::string toJson(const Save& s, const std::string& hub = "");
 bool fromJson(const std::string& text, Save& out);   // false: unreadable (out is then defaults)
+
+// The Games hub's summary on the packed date `today`.
+games::Hub hubSummary(const Save& s, int today);
+// The "hub" object for the save: today's summary, with "date": today and,
+// under "later", the summary as of `tomorrow` (what the hub shows once the
+// day has changed, before the game is opened again).
+std::string hubJson(const Save& s, int today, int tomorrow);
 
 } // namespace wordguess

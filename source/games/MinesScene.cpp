@@ -14,6 +14,7 @@
 #include "core/Json.hpp"
 #include "core/Sound.hpp"
 #include "core/Storage.hpp"
+#include "games/GameList.hpp"
 #include "scenes/ActionSheetScene.hpp"
 #include "scenes/DialogScene.hpp"
 #include "ui/Gfx.hpp"
@@ -167,6 +168,8 @@ void MinesScene::save()
         snprintf(key, sizeof key, "played%d", s);
         json::set(r, key, played_[s]);
     }
+    const bool playing = board_.laid() && !board_.over();
+    games::setHub(r, mines::hubSummary(playing ? &board_ : nullptr, best_, won_, played_));   // for the Games list
     json::save(storage::path(kFile), r);
 }
 
@@ -289,6 +292,7 @@ void MinesScene::update(App& app, const Input& in, float dt)
 
     if (back_.update(in) || in.pressed(KEY_B)) {
         sound::play(Sfx::Close);
+        save();   // now, so the Games list shows it
         app.pop();
         return;
     }

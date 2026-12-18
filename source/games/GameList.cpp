@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "core/Json.hpp"
 #include "core/Storage.hpp"
 #include "games/BricksScene.hpp"
 #include "games/MinesScene.hpp"
@@ -103,6 +104,16 @@ std::string savePath(const char* id)
         made = true;
     }
     return storage::path(std::string("games/") + id + ".json");
+}
+
+void setHub(json_t* root, const Hub& h)
+{
+    json_t* hub = json_object();
+    json::set(hub, "status", h.status);
+    json_t* lines = json_array();
+    for (size_t i = 0; i < h.lines.size() && (int)i < kHubLines; i++) json_array_append_new(lines, json_string(h.lines[i].c_str()));
+    json_object_set_new(hub, "lines", lines);
+    json_object_set_new(root, "hub", hub);
 }
 
 } // namespace games

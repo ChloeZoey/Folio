@@ -470,6 +470,21 @@ static void bench()
            (double)active / n, us * 2);
 }
 
+static void testHub()
+{
+    games::Hub h = hubSummary(nullptr, 0, 0, 0);
+    check("hub: not played", h.status == "Not played yet" && h.lines.empty());
+    Game g;
+    g.levelIndex = 7;
+    g.score = 1240;
+    h = hubSummary(&g, 18420, 12, 1);
+    check("hub: in progress", h.status == "Level 8 in progress \u00B7 1,240");
+    check("hub: lines", h.lines.size() == 4 && h.lines[0] == "Best score 18,420" && h.lines[1] == "Furthest level 12" &&
+                            h.lines[2] == "1 game played" && h.lines[3] == "Game in progress: level 8, 1,240 points");
+    h = hubSummary(nullptr, 18420, 12, 23);
+    check("hub: best", h.status == "Best 18,420" && h.lines.size() == 3 && h.lines[2] == "23 games played");
+}
+
 int main(int argc, char** argv)
 {
     testSweep();
@@ -481,6 +496,7 @@ int main(int argc, char** argv)
     testLevels();
     testSaveLoad();
     testReplay();
+    testHub();
     if (argc > 1 && strcmp(argv[1], "--bench") == 0) bench();
     printf(fails ? "%d FAILED\n" : "bricks: all passed\n", fails);
     return fails != 0;

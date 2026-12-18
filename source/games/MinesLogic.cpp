@@ -261,4 +261,24 @@ bool Board::load(const std::string& text)
     return true;
 }
 
+games::Hub hubSummary(const Board* playing, const double best[kSizes], const int won[kSizes], const int played[kSizes])
+{
+    games::Hub h;
+    int w = 0, p = 0;
+    for (int s = 0; s < kSizes; s++) { w += won[s]; p += played[s]; }
+    const char* name = playing && playing->sizeId() >= 0 ? size(playing->sizeId()).name : "Custom";
+    if (playing) h.status = std::string(name) + " in progress";
+    else if (p) h.status = "Won " + games::hubNumber(w) + " of " + games::hubNumber(p);
+    else h.status = "Not played yet";
+    if (p) h.lines.push_back("Won " + games::hubNumber(w) + " of " + games::hubCount(p, "game", "games"));
+    if (playing) h.lines.push_back(std::string("Game in progress: ") + name + ", " + games::hubClock(playing->seconds));
+    for (int s = 0; s < kSizes && (int)h.lines.size() < games::kHubLines; s++) {
+        if (!played[s]) continue;
+        std::string line = std::string(size(s).name) + ": ";
+        if (best[s] > 0) line += "best " + games::hubClock(best[s]) + ", ";
+        h.lines.push_back(line + "won " + games::hubNumber(won[s]) + " of " + games::hubNumber(played[s]));
+    }
+    return h;
+}
+
 } // namespace mines
