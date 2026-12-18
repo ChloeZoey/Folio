@@ -80,8 +80,9 @@ using ByteSource = std::function<bool(uint8_t* buf, size_t n)>;
 // The character classes Options selects, each without look-alikes if asked.
 std::vector<std::string> classes(const Options& o);
 
-// A uniform index below n (1..256) by rejection sampling: bytes at or above
-// the largest multiple of n are thrown away, so there is no modulo bias.
+// A uniform index below n (1 to 2^32) by rejection sampling: values are read
+// as 1, 2 or 4 big-endian bytes (as few as n needs), and those at or above the
+// largest multiple of n are thrown away, so there is no modulo bias.
 bool uniformIndex(const ByteSource& rnd, size_t n, size_t& out);
 
 // A password of o.length characters drawn uniformly from the selected
@@ -89,6 +90,32 @@ bool uniformIndex(const ByteSource& rnd, size_t n, size_t& out);
 // so the result stays uniform over the passwords that qualify). False if no
 // class is selected or the random source fails.
 bool generate(const Options& o, const ByteSource& rnd, std::string& out);
+
+// Bits of entropy of generate(o): log2 of the number of passwords it can
+// produce with equal chance (inclusion-exclusion over the required classes).
+double entropy(const Options& o);
+
+// Passphrases: words drawn uniformly from a list (the EFF large wordlist,
+// romfs/eff_large_wordlist.txt, 7,776 words).
+struct PhraseOptions {
+    int words = 5;                // kMinWords..kMaxWords
+    int separator = 0;            // index into kSeparators
+    bool capitalize = false;      // Every Word Capitalized
+    bool addExtra = false;        // one random digit or symbol after a random word
+};
+constexpr int kMinWords = 3, kMaxWords = 10;
+constexpr int kSeparatorCount = 5;
+extern const char* const kSeparators[kSeparatorCount];       // " ", "-", ".", "_", ""
+extern const char* const kSeparatorNames[kSeparatorCount];   // "Space", "-", ".", "_", "None"
+extern const char* const kExtraChars;                         // digits and symbols for addExtra
+
+bool passphrase(const PhraseOptions& o, const std::vector<std::string>& list, const ByteSource& rnd,
+                std::string& out);
+// log2(list size) per word, plus the extra character and where it went.
+double passphraseEntropy(const PhraseOptions& o, size_t listSize);
+
+// "Weak" (< 45 bits), "Fair" (< 60), "Good" (< 80), "Strong".
+const char* entropyLabel(double bits);
 
 } // namespace pwgen
 

@@ -796,10 +796,12 @@ bool rekey(void (*switchKeys)(void* ctx, const Progress& progress), void* ctx, c
         if (r == secure::Read::Ok) blobs.emplace_back("lists.json", std::move(data));
         else if (r != secure::Read::Missing) return false;
     }
-    // Passwords and 2FA Codes (apps/VaultStore): their own password always
-    // encrypts them (the inner layer); only this outer layer, Folio's data
-    // key, is added, removed or changed here, so their passwords aren't needed.
-    for (const char* name : {"passwords.vault", "codes.vault"}) {
+    // Apps with their own password (core/AppVault: Passwords, 2FA Codes and a
+    // protected Journal or Expenses): that password always encrypts them (the
+    // inner layer); only the outer layer, Folio's data key, is added, removed
+    // or changed here, so their passwords aren't needed. (A protected Journal
+    // isn't loaded above: journal::save does nothing while it is locked.)
+    for (const char* name : {"passwords.vault", "codes.vault", "journal.vault", "expenses.vault"}) {
         std::string data;
         secure::Read r = secure::read(name, data);
         if (r == secure::Read::Ok) blobs.emplace_back(name, std::move(data));

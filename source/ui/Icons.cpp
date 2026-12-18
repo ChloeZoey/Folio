@@ -252,6 +252,23 @@ void drawIcon(Gfx& g, IconId id, float cx, float cy, float size, u32 fg, u32 bg)
         g.circle(X(16), Y(25), 3 * u, fg);
         break;
     }
+
+    case IconId::Key:   // a key lying diagonally: round bow with a hole, shaft, two teeth
+        g.ring(X(10), Y(22), 3 * u, 7.5f * u, fg);
+        g.line(X(15), Y(17), X(27), Y(5), 4 * u, fg);
+        g.line(X(22.5f), Y(9.5f), X(26.5f), Y(13.5f), 3.6f * u, fg);
+        g.line(X(18.5f), Y(13.5f), X(21.5f), Y(16.5f), 3.6f * u, fg);
+        break;
+
+    case IconId::Shield: {   // a shield (flat top, pointed bottom) with a check cut out
+        g.roundRect(std::round(X(6)), std::round(Y(3)), std::round(20 * u), std::round(14 * u), 2.5f * u, fg);
+        g.tri(X(6), Y(15), X(26), Y(15), X(16), Y(30), fg);
+        g.tri(X(6), Y(14), X(6), Y(19), X(11), Y(23), fg);     // round out the sides toward the point
+        g.tri(X(26), Y(14), X(26), Y(19), X(21), Y(23), fg);
+        g.line(X(11), Y(15.5f), X(14.8f), Y(19.5f), 3 * u, bg);
+        g.line(X(14), Y(19.5f), X(21.5f), Y(10.5f), 3 * u, bg);
+        break;
+    }
     }
 }
 

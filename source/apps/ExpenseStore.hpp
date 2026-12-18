@@ -36,6 +36,17 @@ std::vector<std::string> categoryNames();
 // false if it couldn't; `file` gets the name relative to the data folder.
 bool exportCsv(int year, int month, std::string& file, int* count);
 
+// Optional password protection (core/AppVault, expenses.vault). While
+// Expenses is protected and not unlocked in its app, all() is empty, the
+// settings are the defaults and nothing is saved: the home screen and
+// Transfer see nothing.
+bool isProtected();
+bool locked();                 // protected and not unlocked
+void unload();                 // forget (wipe) the data; the next all() reads again
+std::string toText();          // everything as expenses.json holds it
+// Removing protection: writes expenses.json (waits for the card) and reads it back.
+bool writePlainFile(const std::string& text);
+
 // Debug screenshots: sample data, kept in memory (never saved).
 void seedDemo(int today);
 

@@ -173,7 +173,7 @@ void Glance::step()
         break;
     }
     case 4: {   // budget
-        if (!priv) break;
+        if (!priv || expenses::isProtected()) break;   // its own password: never on the home screen
         const long long budget = expenses::budget();
         if (budget <= 0) break;
         const date::Ymd d = date::unpack(today);
@@ -225,7 +225,7 @@ void Glance::step()
         break;
     }
     case 7: {   // journal
-        if (!priv) break;
+        if (!priv || journal::isProtected()) break;   // its own password: never on the home screen
         if (journal::all().empty()) break;   // not a journal user
         const std::vector<int> dates = journal::dates();
         const int streak = journalmath::currentStreak(dates, today);

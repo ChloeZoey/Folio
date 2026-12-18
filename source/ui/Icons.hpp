@@ -17,6 +17,8 @@ enum class IconId {
     Lists,                         // a clipboard checklist
     Expenses,
     Transfer,                      // Wi-Fi waves: share with a browser
+    Key,                           // Passwords
+    Shield,                        // 2FA Codes: a shield with a check
 };
 
 // Glyph centered on (cx, cy), designed on a 32-unit grid scaled to `size`.

@@ -459,6 +459,153 @@ void testGenerator()
     }
 }
 
+
+void testPassphrase()
+{
+    // Entropy of random passwords: one class is exact, log2(26^L).
+    pwgen::Options o;
+    o.letters = true; o.digits = false; o.symbols = false; o.avoidLookAlike = false; o.length = 10;
+    // Letters are two classes (lower and upper, each required): 52^10 minus
+    // the all-lower and all-upper ones.
+    const double want = log2(pow(52.0, 10) - 2 * pow(26.0, 10));
+    CHECK(fabs(pwgen::entropy(o) - want) < 1e-6, "letters entropy %.4f vs %.4f", pwgen::entropy(o), want);
+    o.letters = false; o.digits = true;
+    CHECK(fabs(pwgen::entropy(o) - 10 * log2(10.0)) < 1e-9, "digits only %.4f", pwgen::entropy(o));
+    o = pwgen::Options();
+    o.symbols = false; o.avoidLookAlike = true; o.length = 8;
+    // lower 24 (no l o), upper 24 (no I O), digits 8 (no 0 1): inclusion-exclusion by hand.
+    const double L = 24, U = 24, D = 8, T = L + U + D;
+    const double count = pow(T, 8) - pow(U + D, 8) - pow(L + D, 8) - pow(L + U, 8) + pow(D, 8) + pow(U, 8) + pow(L, 8);
+    CHECK(pwgen::classes(o).size() == 3 && pwgen::classes(o)[0].size() == 24 && pwgen::classes(o)[1].size() == 24 &&
+              pwgen::classes(o)[2].size() == 8, "class sizes without look-alikes");
+    CHECK(fabs(pwgen::entropy(o) - log2(count)) < 1e-6, "inclusion-exclusion %.4f vs %.4f", pwgen::entropy(o), log2(count));
+    o = pwgen::Options();
+    o.length = 20;
+    CHECK(pwgen::entropy(o) > 120 && pwgen::entropy(o) < 20 * log2(94.0), "default 20 chars: %.1f bits", pwgen::entropy(o));
+    o.letters = o.digits = o.symbols = false;
+    CHECK(pwgen::entropy(o) == 0, "nothing selected");
+
+    // Passphrase entropy: words * log2(7776) (= 12.925 bits a word).
+    pwgen::PhraseOptions p;
+    CHECK(fabs(pwgen::passphraseEntropy(p, 7776) - 5 * log2(7776.0)) < 1e-9, "5 words %.3f", pwgen::passphraseEntropy(p, 7776));
+    p.words = 3;
+    CHECK(fabs(pwgen::passphraseEntropy(p, 7776) - 38.77) < 0.01, "3 words");
+    p.addExtra = true;
+    CHECK(fabs(pwgen::passphraseEntropy(p, 7776) - (3 * log2(7776.0) + log2(24.0) + log2(3.0))) < 1e-9, "extra");
+    p.capitalize = true;
+    p.separator = 3;
+    CHECK(fabs(pwgen::passphraseEntropy(p, 7776) - (3 * log2(7776.0) + log2(24.0) + log2(3.0))) < 1e-9,
+          "capitals and separator add nothing");
+    p.words = 50;
+    CHECK(fabs(pwgen::passphraseEntropy(pwgen::PhraseOptions{10, 0, false, false}, 7776) - 10 * log2(7776.0)) < 1e-9 &&
+              fabs(pwgen::passphraseEntropy(p, 7776) - pwgen::passphraseEntropy(pwgen::PhraseOptions{10, 3, true, true}, 7776)) < 1e-9,
+          "clamped to 10 words");
+    CHECK(std::string(pwgen::entropyLabel(30)) == "Weak" && std::string(pwgen::entropyLabel(50)) == "Fair" &&
+              std::string(pwgen::entropyLabel(70)) == "Good" && std::string(pwgen::entropyLabel(90)) == "Strong", "labels");
+    CHECK(std::string(pwgen::entropyLabel(pwgen::passphraseEntropy(pwgen::PhraseOptions(), 7776))) == "Good", "5 words: Good");
+
+    // Format and options.
+    std::vector<std::string> list;
+    for (int i = 0; i < 7776; i++) list.push_back("w" + std::to_string(i));
+    TestRandom tr;
+    pwgen::ByteSource rnd = [&](uint8_t* b, size_t n) { return tr.fill(b, n); };
+    std::string out;
+    for (int words = 1; words <= 12; words++) {
+        for (int sep = 0; sep < pwgen::kSeparatorCount; sep++) {
+            pwgen::PhraseOptions q;
+            q.words = words; q.separator = sep;
+            if (!pwgen::passphrase(q, list, rnd, out)) { CHECK(false, "passphrase"); continue; }
+            const int n = std::max(3, std::min(10, words));
+            const std::string sp = pwgen::kSeparators[sep];
+            if (!sp.empty()) {
+                int count = 0;
+                for (size_t at = out.find(sp); at != std::string::npos; at = out.find(sp, at + 1)) count++;
+                CHECK(count == n - 1, "%d words sep '%s': %s", n, sp.c_str(), out.c_str());
+            } else {
+                int count = 0;
+                for (char ch : out) count += ch == 'w';
+                CHECK(count == n, "no separator: %s", out.c_str());
+            }
+        }
+    }
+    std::vector<std::string> real = {"abacus", "badge", "cactus", "dazzle"};
+    pwgen::PhraseOptions cap;
+    cap.capitalize = true; cap.separator = 1; cap.words = 4;
+    CHECK(pwgen::passphrase(cap, real, rnd, out), "capitals");
+    {
+        bool ok = true;
+        size_t start = 0;
+        while (start < out.size()) {
+            ok = ok && isupper((unsigned char)out[start]);
+            const size_t dash = out.find('-', start);
+            if (dash == std::string::npos) break;
+            start = dash + 1;
+        }
+        CHECK(ok, "every word capitalized: %s", out.c_str());
+    }
+    pwgen::PhraseOptions ex;
+    ex.addExtra = true; ex.separator = 0;
+    for (int i = 0; i < 200; i++) {
+        pwgen::passphrase(ex, real, rnd, out);
+        int extras = 0;
+        for (char ch : out) extras += strchr(pwgen::kExtraChars, ch) != nullptr;
+        if (extras != 1) { CHECK(false, "one extra character: %s", out.c_str()); break; }
+    }
+    CHECK(!pwgen::passphrase(pwgen::PhraseOptions(), {}, rnd, out), "empty list");
+    CHECK(!pwgen::passphrase(pwgen::PhraseOptions(), real, [](uint8_t*, size_t) { return false; }, out) && out.empty(),
+          "no random source");
+
+    // Uniform word choice: 2-byte values, every value 0-65535 once: each of the
+    // 7776 words exactly 8 times, and only 65536 % 7776 = 3328 values rejected.
+    {
+        std::vector<int> counts(7776, 0);
+        int rejected = 0;
+        for (int v = 0; v < 65536; v++) {
+            bool first = true;
+            pwgen::ByteSource two = [&](uint8_t* buf, size_t len) {
+                if (!first) { rejected++; return false; }
+                first = false;
+                for (size_t i = 0; i + 1 < len; i += 2) { buf[i] = (uint8_t)(v >> 8); buf[i + 1] = (uint8_t)v; }
+                return true;
+            };
+            size_t idx;
+            if (pwgen::uniformIndex(two, 7776, idx)) counts[idx]++;
+        }
+        bool even = true;
+        for (int c : counts) even = even && c == 8;
+        CHECK(even && rejected == 3328, "7776 words exactly uniform (rejected %d)", rejected);
+    }
+    // And statistically, through passphrase(): word frequencies over many draws.
+    {
+        std::vector<std::string> small;
+        for (int i = 0; i < 300; i++) small.push_back(std::to_string(i));
+        std::vector<long> f(300, 0);
+        long total = 0;
+        pwgen::PhraseOptions q;
+        q.words = 10;
+        for (int i = 0; i < 9000; i++) {
+            pwgen::passphrase(q, small, rnd, out);
+            size_t start = 0;
+            while (true) {
+                const size_t sp = out.find(' ', start);
+                f[atoi(out.substr(start, sp - start).c_str())]++;
+                total++;
+                if (sp == std::string::npos) break;
+                start = sp + 1;
+            }
+        }
+        const double e = (double)total / 300;
+        double chi = 0;
+        for (long x : f) chi += (x - e) * (x - e) / e;
+        // 299 degrees of freedom: 99.9% critical value ~ 386.
+        CHECK(total == 90000 && chi < 386, "word choice chi-square %.1f", chi);
+    }
+    // 4-byte values for big lists.
+    size_t idx;
+    CHECK(pwgen::uniformIndex(rnd, 100000, idx) && idx < 100000, "n > 65536");
+    CHECK(!pwgen::uniformIndex(rnd, (size_t)(1ULL << 33), idx), "n > 2^32 refused");
+}
+
 void testTime()
 {
     // 2026-12-17 12:00:00 local on the console clock (ms since 1900).
@@ -493,6 +640,7 @@ int main()
     testBase32();
     testUri();
     testGenerator();
+    testPassphrase();
     testTime();
     if (fails) {
         printf("vault_test: %d failure(s)\n", fails);

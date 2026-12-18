@@ -6,6 +6,8 @@
 
 #include <cstdio>
 #include <cstring>
+#include <map>
+#include <string>
 #include <openssl/evp.h>
 #include <openssl/rand.h>
 
@@ -191,6 +193,50 @@ int main()
     std::string to = rekeyed;
     to[to.size() / 2] ^= 0x40;
     CHECK(!vaultfile::unwrapOuter(c, newDataKey, to, inner), "outer tamper");
+
+    // Journal/Expenses protection, simulated on a map of files the way
+    // VaultGate::protect/unprotect and the stores do it (with Folio's outer
+    // layer on): the new file is written and read back before the old one goes.
+    {
+        std::map<std::string, std::string> card;
+        const std::string journal = "{\"entries\":[{\"date\":20261217,\"mood\":4,\"text\":\"Quiet day.\"}]}";
+        card["journal.json"] = vaultfile::wrapOuter(c, dataKey, journal);
+        const std::map<std::string, std::string> before = card;
+        // Protect: seal with the new password, write journal.vault, read it back, then remove journal.json.
+        vaultfile::Header jh;
+        jh.salt = rnd(vaultfile::kSaltLen);
+        const Key jk = kdf("journal password 1", jh.salt, jh.iterations);
+        std::string dumped;
+        CHECK(vaultfile::unwrapOuter(c, dataKey, card["journal.json"], dumped) && dumped == journal, "dump");
+        card["journal.vault"] = vaultfile::wrapOuter(c, dataKey, vaultfile::seal(c, jk, jh, dumped));
+        std::string check, checkPlain;
+        CHECK(vaultfile::unwrapOuter(c, dataKey, card["journal.vault"], check) &&
+                  vaultfile::open(c, jk, check, checkPlain) == vaultfile::Open::Ok && checkPlain == journal,
+              "protected copy reads back before the plain one is removed");
+        card.erase("journal.json");
+        CHECK(card.size() == 1 && card["journal.vault"].find("Quiet") == std::string::npos, "only the vault is left");
+        // A wrong password changes nothing on the card and returns nothing.
+        const std::map<std::string, std::string> locked = card;
+        std::string in3, out3;
+        Key k3;
+        vaultfile::unwrapOuter(c, dataKey, card["journal.vault"], in3);
+        CHECK(vaultfile::unlock(c, "journal password 2", in3, out3, k3) == vaultfile::Open::WrongKey && out3.empty(),
+              "wrong journal password");
+        CHECK(card == locked, "wrong password leaves the files untouched");
+        // Unprotect: unlock, write journal.json and read it back, then remove the vault.
+        CHECK(vaultfile::unlock(c, "journal password 1", in3, out3, k3) == vaultfile::Open::Ok && out3 == journal, "unlock");
+        card["journal.json"] = vaultfile::wrapOuter(c, dataKey, out3);
+        std::string back2;
+        CHECK(vaultfile::unwrapOuter(c, dataKey, card["journal.json"], back2) && back2 == journal, "plain reads back");
+        card.erase("journal.vault");
+        std::string fin;
+        CHECK(card.size() == before.size() && vaultfile::unwrapOuter(c, dataKey, card["journal.json"], fin) &&
+                  fin == journal, "protected and unprotected again: the same journal");
+        // Folio encryption off meanwhile: the outer layer goes, the inner stays protected.
+        const std::string bare = vaultfile::seal(c, jk, jh, journal);
+        CHECK(vaultfile::unlock(c, "journal password 1", bare, out3, k3) == vaultfile::Open::Ok && out3 == journal,
+              "protected without Folio encryption");
+    }
 
     // Strength hint.
     CHECK(vaultfile::strength("short") == 0 && vaultfile::strength("1234567") == 0, "too short");

@@ -28,6 +28,8 @@ enum class Id {
     NewList, RecentList,                           // Lists
     NewExpense, ExpensesThisMonth,                 // Expenses
     StartSharing,                                  // Transfer
+    NewLogin, GeneratePassword,                    // Passwords
+    ShowCodes, AddCode,                            // 2FA Codes
 };
 
 struct Action {

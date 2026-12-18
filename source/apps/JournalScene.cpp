@@ -17,6 +17,7 @@
 #include "scenes/ActionSheetScene.hpp"
 #include "scenes/DialogScene.hpp"
 #include "scenes/TextEditScene.hpp"
+#include "core/AppVault.hpp"
 #include "ui/Focus.hpp"
 #include "ui/Gfx.hpp"
 #include "ui/Theme.hpp"
@@ -103,13 +104,34 @@ void drawJournalMood(Gfx& g, float cx, float cy, float r, int mood, uint32_t bg)
 
 // ============================================================ JournalScene
 
-JournalScene::JournalScene(int showDate) : selDate_(date::today()), today_(date::today())
+namespace {
+GateSpec journalGate()
+{
+    GateSpec s;
+    s.id = AppVault::Journal;
+    s.icon = IconId::Journal;
+    s.accent = kAccentJ;
+    s.optional = true;
+    s.plainFile = "journal.json";
+    s.dump = [] { return journal::toText(); };
+    s.writePlain = [](const std::string& text) { return journal::writePlainFile(text); };
+    // Unlocked, locked or left: the store reads again (from the protected file
+    // while it is open, otherwise nothing).
+    s.onOpen = [] { journal::unload(); };
+    s.onClose = [] { journal::unload(); };
+    return s;
+}
+
+bool journalProtected() { return AppVault::get(AppVault::Journal).onCard() || AppVault::get(AppVault::Journal).isOpen(); }
+} // namespace
+
+JournalScene::JournalScene(int showDate) : gate_(journalGate()), selDate_(date::today()), today_(date::today())
 {
     list_.setBounds(6, kListY, 308, kListH);
     list_.setRowHeight(kRowH);
     list_.setSelectFirst(true);
     list_.setDpadOnly(true);   // the Circle Pad scrolls the entry on top
-    if (debugDemo() && journal::all().empty()) {   // screenshots: sample entries, not saved
+    if (debugDemo() && !journal::locked() && journal::all().empty()) {   // screenshots: sample entries, not saved
         static const char* const kText[] = {
             "Long walk by the river after work. The leaves have almost all fallen now, and the light was gold for "
             "about ten minutes before it went. Called Mom on the way back; she sounds better.",
@@ -170,6 +192,7 @@ void JournalScene::setTab(int tab)
 
 void JournalScene::writeToday(App& app)
 {
+    if (!gate_.ready()) { pendingWrite_ = true; return; }   // after unlocking
     select(today_);
     write(app, today_);
 }
@@ -190,8 +213,9 @@ void JournalScene::write(App& app, int d)
     const bool isNew = !e || (journalmath::blank(e->text) && !e->mood);
     const std::string title = d == today_ ? "How was your day?" : date::formatShort(d);
     sound::play(Sfx::Open);
-    app.push(std::make_unique<TextEditScene>(title, e ? e->text : "", TextEditScene::MultiLine, kMaxChars,
+    auto editor = std::make_unique<TextEditScene>(title, e ? e->text : "", TextEditScene::MultiLine, kMaxChars,
         [this, d, isNew](App& a, bool saved, const std::string& text) {
+            if (!gate_.ready()) return;   // locked meanwhile (idle, sleep)
             if (!saved) return;
             const bool empty = journalmath::blank(text);
             JournalEntry* x = journal::find(d);
@@ -211,7 +235,35 @@ void JournalScene::write(App& app, int d)
             body_.reset();
             JournalEntry* y = journal::find(d);
             if (isNew && y && !y->mood) pickMood(a, d);   // a new entry: how did the day feel?
-        }));
+        });
+    if (journalProtected()) {
+        // Protected: nothing written here is learned into word suggestions or
+        // handwriting, and the editor closes if the journal locks itself.
+        editor->setPrivacy(TextEditScene::Private);
+        editor->setGuard([](const Input& in) {
+            return AppVault::get(AppVault::Journal).keepAlive(in.down || in.touching || in.held);
+        });
+    }
+    app.push(std::move(editor));
+}
+
+void JournalScene::appMenu(App& app)
+{
+    std::vector<std::string> labels;
+    const bool prot = gate_.isProtected();
+    if (prot) {
+        labels = {"Change the Journal password", "!Remove password protection", "Lock now"};
+    } else {
+        labels = {"Protect with a password"};
+    }
+    sound::play(Sfx::Open);
+    app.push(std::make_unique<ActionSheetScene>("Journal", labels, [this, prot](App& a, int c) {
+        if (c < 0) return;
+        if (!prot) { gate_.protect(a); return; }
+        if (c == 0) gate_.changePassword(a);
+        else if (c == 1) gate_.unprotect(a);
+        else AppVault::get(AppVault::Journal).close();
+    }));
 }
 
 void JournalScene::pickMood(App& app, int d)
@@ -248,12 +300,15 @@ void JournalScene::menu(App& app, int d)
     add(e ? "Edit entry" : "Write entry", Edit);
     add(e && e->mood ? "Change mood" : "Set mood", Mood);
     if (e) add("!Delete entry", Delete);
+    enum { Protection = 100 };
+    add(gate_.isProtected() ? "Password protection..." : "Protect with a password...", Protection);
     sound::play(Sfx::Open);
     app.push(std::make_unique<ActionSheetScene>(date::formatShort(d), labels, [this, d, actions](App& a, int choice) {
         if (choice < 0 || choice >= (int)actions.size()) return;
         switch (actions[choice]) {
         case Edit: write(a, d); break;
         case Mood: pickMood(a, d); break;
+        case Protection: appMenu(a); break;
         default:
             a.push(std::make_unique<DialogScene>("Delete entry?",
                 "Your entry for " + date::formatLong(d) + " will be removed.", "Delete", "Cancel",
@@ -304,6 +359,11 @@ void JournalScene::updateMonth(App& app, const Input& in)
 
 void JournalScene::update(App& app, const Input& in, float dt)
 {
+    const bool ready = gate_.update(app, in);
+    if (ready != wasReady_) { wasReady_ = ready; refresh(); }
+    if (!ready) return;
+    if (pendingWrite_) { pendingWrite_ = false; writeToday(app); return; }
+    if (in.pressed(KEY_SELECT)) { appMenu(app); return; }
     const bool backTap = back_.update(in);
     if (date::today() != today_) refresh();   // past midnight with the app open
     body_.update(dt);
@@ -345,6 +405,7 @@ void JournalScene::update(App& app, const Input& in, float dt)
 
 void JournalScene::drawTop(Gfx& g)
 {
+    if (!gate_.ready()) { gate_.drawLockedTop(g); return; }
     const int d = focusDate();
     const JournalEntry* e = journal::find(d);
     body_.follow(d);
@@ -440,6 +501,7 @@ void JournalScene::drawTop(Gfx& g)
 void JournalScene::drawBottom(Gfx& g)
 {
     back_.draw(g);
+    if (!gate_.ready()) { gate_.drawLockedBottom(g); return; }
     const std::vector<int> all = journal::dates();
     const int streak = journalmath::currentStreak(all, today_);
     char head[64];

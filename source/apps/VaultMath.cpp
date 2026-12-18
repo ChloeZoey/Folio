@@ -1,6 +1,8 @@
 #include "apps/VaultMath.hpp"
 
+#include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -299,14 +301,18 @@ std::vector<std::string> classes(const Options& o)
 
 bool uniformIndex(const ByteSource& rnd, size_t n, size_t& out)
 {
-    if (n == 0 || n > 256 || !rnd) return false;
-    const unsigned limit = 256 - (256 % n);   // a multiple of n
+    if (n == 0 || (uint64_t)n > (1ULL << 32) || !rnd) return false;
+    const int width = n <= 256 ? 1 : n <= 65536 ? 2 : 4;            // bytes per value
+    const uint64_t range = 1ULL << (8 * width);
+    const uint64_t limit = range - (range % n);                     // a multiple of n
     uint8_t buf[32];
-    for (int round = 0; round < 64; round++) {   // each byte is rejected with p < 1/2
+    for (int round = 0; round < 64; round++) {   // each value is rejected with p < 1/2
         if (!rnd(buf, sizeof buf)) return false;
-        for (uint8_t b : buf) {
-            if (b < limit) {
-                out = b % n;
+        for (int i = 0; i + width <= (int)sizeof buf; i += width) {
+            uint64_t v = 0;
+            for (int k = 0; k < width; k++) v = (v << 8) | buf[i + k];
+            if (v < limit) {
+                out = (size_t)(v % n);
                 memset(buf, 0, sizeof buf);
                 return true;
             }
@@ -339,6 +345,78 @@ bool generate(const Options& o, const ByteSource& rnd, std::string& out)
         std::fill(pw.begin(), pw.end(), 0);
     }
     return false;
+}
+
+double entropy(const Options& o)
+{
+    const std::vector<std::string> cls = classes(o);
+    if (cls.empty()) return 0;
+    const int length = o.length < kMinLength ? kMinLength : o.length > kMaxLength ? kMaxLength : o.length;
+    size_t total = 0;
+    for (const std::string& c : cls) total += c.size();
+    // Passwords of `length` over all classes that use every class at least
+    // once: sum over subsets S of the classes left out, (-1)^|S| (total - |S chars|)^length.
+    // Computed relative to total^length so it stays in range.
+    const int k = (int)cls.size();
+    double ratio = 0;
+    for (int mask = 0; mask < (1 << k); mask++) {
+        size_t left = total;
+        int bits = 0;
+        for (int i = 0; i < k; i++)
+            if (mask & (1 << i)) { left -= cls[i].size(); bits++; }
+        const double term = pow((double)left / (double)total, length);
+        ratio += (bits & 1) ? -term : term;
+    }
+    if (ratio <= 0) return 0;
+    return length * log2((double)total) + log2(ratio);
+}
+
+const char* const kSeparators[kSeparatorCount] = {" ", "-", ".", "_", ""};
+const char* const kSeparatorNames[kSeparatorCount] = {"Space", "-", ".", "_", "None"};
+const char* const kExtraChars = "0123456789!#$%&*+-=?@^_~";
+
+bool passphrase(const PhraseOptions& o, const std::vector<std::string>& list, const ByteSource& rnd, std::string& out)
+{
+    out.clear();
+    if (list.empty()) return false;
+    const int n = o.words < kMinWords ? kMinWords : o.words > kMaxWords ? kMaxWords : o.words;
+    const char* sep = kSeparators[(o.separator % kSeparatorCount + kSeparatorCount) % kSeparatorCount];
+    size_t extraWord = 0, extraChar = 0;
+    if (o.addExtra) {
+        if (!uniformIndex(rnd, (size_t)n, extraWord) || !uniformIndex(rnd, strlen(kExtraChars), extraChar)) return false;
+    }
+    std::string s;
+    for (int i = 0; i < n; i++) {
+        size_t k;
+        if (!uniformIndex(rnd, list.size(), k)) {
+            std::fill(s.begin(), s.end(), 0);
+            return false;
+        }
+        std::string w = list[k];
+        if (o.capitalize && !w.empty()) w[0] = (char)toupper((unsigned char)w[0]);
+        if (i) s += sep;
+        s += w;
+        if (o.addExtra && (size_t)i == extraWord) s += kExtraChars[extraChar];
+    }
+    out.swap(s);
+    return true;
+}
+
+double passphraseEntropy(const PhraseOptions& o, size_t listSize)
+{
+    if (listSize == 0) return 0;
+    const int n = o.words < kMinWords ? kMinWords : o.words > kMaxWords ? kMaxWords : o.words;
+    double bits = n * log2((double)listSize);
+    if (o.addExtra) bits += log2((double)strlen(kExtraChars)) + log2((double)n);
+    return bits;
+}
+
+const char* entropyLabel(double bits)
+{
+    if (bits < 45) return "Weak";
+    if (bits < 60) return "Fair";
+    if (bits < 80) return "Good";
+    return "Strong";
 }
 
 } // namespace pwgen

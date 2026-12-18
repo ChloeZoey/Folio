@@ -1,0 +1,469 @@
+#include "apps/PasswordsScene.hpp"
+
+#include <3ds.h>
+#include <algorithm>
+#include <cctype>
+#include <cstdio>
+#include <memory>
+
+#include "apps/GeneratorScene.hpp"
+#include "apps/VaultStore.hpp"
+#include "core/App.hpp"
+#include "core/Clock.hpp"
+#include "core/DebugOpen.hpp"
+#include "core/Input.hpp"
+#include "core/Settings.hpp"
+#include "core/Sound.hpp"
+#include "scenes/ActionSheetScene.hpp"
+#include "scenes/DialogScene.hpp"
+#include "scenes/TextEditScene.hpp"
+#include "ui/Gfx.hpp"
+#include "ui/Theme.hpp"
+
+using namespace theme;
+
+namespace {
+const u32 kAccentPw = hex(0x4A5F7A);
+constexpr float kFindX = 40, kFindY = 6, kFindW = 186, kFindH = 26;
+constexpr float kNewX = 232, kNewW = 82;
+constexpr float kListX = 6, kListY = 38, kListW = 308, kListH = 178;
+constexpr float kRevealSeconds = 30;
+
+AppVault& pwVault() { return AppVault::get(AppVault::Passwords); }
+
+std::string lowerStr(std::string s)
+{
+    for (char& c : s) c = (char)tolower((unsigned char)c);
+    return s;
+}
+
+// The editor for a login's fields: nothing typed is learned, and it closes
+// itself if Passwords locks (idle, sleep).
+std::unique_ptr<TextEditScene> privateEditor(const std::string& title, const std::string& text, bool multi, size_t max,
+                                             bool secret, TextEditScene::Callback done)
+{
+    auto ed = std::make_unique<TextEditScene>(title, text, multi ? TextEditScene::MultiLine : TextEditScene::SingleLine,
+                                              max, std::move(done));
+    ed->setPrivacy(secret ? TextEditScene::Secret : TextEditScene::Private);
+    ed->setGuard([](const Input& in) { return pwVault().keepAlive(in.down || in.touching || in.held); });
+    return ed;
+}
+
+struct FieldDef {
+    const char* label;
+    std::string Login::*member;
+    bool multiline;
+    bool secret;      // password keyboard only
+    size_t max;
+};
+const FieldDef kFields[] = {
+    {"Title", &Login::title, false, false, 60},
+    {"Username", &Login::username, false, true, 120},
+    {"Password", &Login::password, false, true, 128},
+    {"Website", &Login::website, false, true, 200},
+    {"Notes", &Login::notes, true, false, 1000},
+};
+constexpr int kFieldCount = sizeof kFields / sizeof kFields[0];
+constexpr int kPasswordField = 2;
+
+std::vector<WarnSection> helpText()
+{
+    return {
+        {"Passwords", "Saved logins: a title, username, password, website and notes. Tap one to see it; double tap "
+                      "or A opens it. X or + New adds one. Find (or SELECT) filters by typing."},
+        {"Seeing a password", "It shows as dots until you tap Show (or Y). It hides again after 30 seconds or when "
+                              "you leave. The top screen never shows it unless you reveal it. Digits are blue, "
+                              "symbols orange and capitals underlined, so look-alikes are easy to tell apart."},
+        {"The generator", "Random passwords or passphrases of words, from the console's secure random numbers. Open "
+                          "it from a login's password, from the menu, or from the launcher without unlocking "
+                          "Passwords. Nothing it makes is saved unless you put it in a login."},
+        {"Two layers", "Passwords is always encrypted with its own password (AES-256, a key made from the password "
+                       "with PBKDF2). With Folio's screen lock and data encryption on, Folio's layer is added on top."},
+        {"Locks itself", "Asked every time you open it, after the console sleeps or goes to the HOME Menu, and after "
+                         "2 minutes without a tap or button press. Leaving wipes the decrypted logins and the key "
+                         "from memory (as far as the app can: see the README)."},
+        {"Kept private", "Nothing typed here is learned for word suggestions or handwriting. Find, the home screen and "
+                         "Transfer never show Passwords. Backups copy it still encrypted."},
+    };
+}
+} // namespace
+
+void openGenerator(App& app)
+{
+    sound::play(Sfx::Open);
+    app.push(std::make_unique<GeneratorScene>());
+}
+
+// ============================================================ PasswordsScene
+
+PasswordsScene::PasswordsScene()
+    : gate_([] {
+          GateSpec s;
+          s.id = AppVault::Passwords;
+          s.icon = IconId::Key;
+          s.accent = kAccentPw;
+          s.warned = &settings().passwordsWarned;
+          s.warning = passwordsWarning();
+          s.emptyText = "{\"logins\":[]}";
+          s.extras.push_back({"Password generator", [](App& a) { openGenerator(a); }});
+          s.onOpen = [] {
+              if (pwVault().demo()) logins::seedDemo();
+              else logins::load();
+          };
+          s.onClose = [] { logins::wipe(); };
+          return s;
+      }())
+{
+    list_.setBounds(kListX, kListY, kListW, kListH);
+    list_.setRowHeight(38);
+    list_.setSelectFirst(true);
+}
+
+void PasswordsScene::refresh()
+{
+    rows_.clear();
+    const std::string f = lowerStr(filter_);
+    for (const Login& l : logins::all()) {
+        if (!f.empty() && lowerStr(l.title + " " + l.username + " " + l.website).find(f) == std::string::npos) continue;
+        rows_.push_back(l.id);
+    }
+    list_.setCount((int)rows_.size());
+}
+
+int PasswordsScene::selectedId() const
+{
+    if (rows_.empty()) return -1;
+    return rows_[std::min(list_.selected(), (int)rows_.size() - 1)];
+}
+
+void PasswordsScene::help(App& app)
+{
+    sound::play(Sfx::Open);
+    app.push(std::make_unique<VaultWarningScene>("Passwords help", IconId::Key, kAccentPw, helpText(), false, nullptr));
+}
+
+void PasswordsScene::newLogin(App& app)
+{
+    Login l;
+    l.id = logins::newId();
+    l.modified = (long long)rtc::nowMs();
+    logins::all().push_back(l);
+    sound::play(Sfx::Open);
+    app.push(std::make_unique<LoginScene>(l.id, true));
+}
+
+void PasswordsScene::menu(App& app)
+{
+    const int id = selectedId();
+    const Login* l = logins::find(id);
+    std::vector<std::string> opts;
+    if (l) { opts.push_back("Open"); opts.push_back("!Delete"); }
+    const int base = (int)opts.size();
+    opts.push_back("Password generator");
+    opts.push_back("Change the Passwords password");
+    opts.push_back("Help");
+    opts.push_back("Read the warning again");
+    opts.push_back("Lock now");
+    sound::play(Sfx::Open);
+    app.push(std::make_unique<ActionSheetScene>(l ? (l->title.empty() ? "Untitled" : l->title) : "Passwords", opts,
+        [this, id, base](App& a, int c) {
+            if (c < 0) return;
+            if (base && c == 0) { a.push(std::make_unique<LoginScene>(id, false)); return; }
+            if (base && c == 1) {
+                const Login* x = logins::find(id);
+                if (!x) return;
+                a.push(std::make_unique<DialogScene>("Delete this login?",
+                    (x->title.empty() ? std::string("It") : "\"" + x->title + "\"") + " will be deleted for good.",
+                    "Delete", "Cancel", [this, id](App&, bool ok) {
+                        if (!ok) return;
+                        auto& v = logins::all();
+                        for (Login& y : v) if (y.id == id) { vault::wipe(y.password); vault::wipe(y.notes); }
+                        v.erase(std::remove_if(v.begin(), v.end(), [id](const Login& y) { return y.id == id; }), v.end());
+                        logins::save();
+                        refresh();
+                    }, true));
+                return;
+            }
+            switch (c - base) {
+            case 0: openGenerator(a); break;
+            case 1: gate_.changePassword(a); break;
+            case 2: help(a); break;
+            case 3: gate_.showWarning(a); break;
+            case 4: pwVault().close(); break;   // the gate wipes and asks again
+            }
+        }));
+}
+
+void PasswordsScene::update(App& app, const Input& in, float dt)
+{
+    const bool ready = gate_.update(app, in);
+    if (ready != wasReady_) {   // unlocked or locked: rebuild (or empty) the list
+        wasReady_ = ready;
+        filter_.clear();
+        refresh();
+    }
+    if (!ready) return;
+    if (pendingNew_) { pendingNew_ = false; newLogin(app); return; }
+    static bool shownDetail = false;   // screenshots: a login opened (debug builds only)
+    if (!shownDetail && debugFlag("/detail") && !rows_.empty()) {
+        shownDetail = true;
+        int id = rows_[0];
+        for (const Login& l : logins::all()) if (l.title == "Library card") id = l.id;
+        app.push(std::make_unique<LoginScene>(id, false));
+        return;
+    }
+
+    const bool backTap = back_.update(in);
+    const int picked = list_.update(in, dt);
+    if (picked >= 0 && picked < (int)rows_.size()) {
+        sound::play(Sfx::Open);
+        app.push(std::make_unique<LoginScene>(rows_[picked], false));
+        return;
+    }
+    held_ = in.holdingIn(kFindX, kFindY, kFindW, kFindH) ? 0 : in.holdingIn(kNewX, kFindY, kNewW, kFindH) ? 1 : -1;
+    if (in.tappedIn(kFindX, kFindY, kFindW, kFindH) || in.pressed(KEY_SELECT)) {
+        sound::play(Sfx::Open);
+        app.push(privateEditor("Find a login", filter_, false, 40, false, [this](App&, bool saved, const std::string& t) {
+            if (!saved) return;
+            filter_ = t;
+            list_.setSelected(0);
+            refresh();
+        }));
+        return;
+    }
+    if (in.pressed(KEY_X) || in.tappedIn(kNewX, kFindY, kNewW, kFindH)) { newLogin(app); return; }
+    if (list_.longPressed() >= 0 || in.pressed(KEY_Y)) { menu(app); return; }
+    if (in.pressed(KEY_B) || backTap) {
+        if (!filter_.empty()) { filter_.clear(); refresh(); sound::play(Sfx::Close); return; }
+        sound::play(Sfx::Close);
+        app.pop();
+    }
+}
+
+void PasswordsScene::drawTop(Gfx& g)
+{
+    if (!gate_.ready()) { gate_.drawLockedTop(g); return; }
+    g.setDepth(depth::kPanel);
+    drawPanel(g, 14, 28, 372, 204);
+    g.setDepth(depth::kContent);
+    const Login* l = logins::find(selectedId());
+    if (!l) {
+        g.text(filter_.empty() ? "No saved logins yet" : "No matches", 200, 90, 0.65f, kInkSoft, Align::Center);
+        g.text(filter_.empty() ? "Press  or tap + New" : "Press  to clear the search", 200, 120, 0.45f,
+               kInkSoft, Align::Center);
+    } else {
+        g.circle(52, 66, 20, kAccentPw);
+        drawIcon(g, IconId::Key, 52, 66, 24, kWhite, kAccentPw);
+        g.textFit(l->title.empty() ? "Untitled" : l->title.c_str(), 84, 48, 290, 0.75f, kInk);
+        if (!l->website.empty()) g.textFit(l->website.c_str(), 84, 74, 290, 0.46f, kInkSoft);
+        float y = 104;
+        auto row = [&](const char* label, const std::string& v) {
+            g.text(label, 104, y + 2, 0.42f, kInkSoft, Align::Right);
+            g.textFit(v.c_str(), 114, y, 260, 0.52f, kInk);
+            y += 24;
+        };
+        if (!l->username.empty()) row("username", l->username);
+        row("password", l->password.empty() ? std::string("(none)") : std::string("••••••••••"));
+        if (!l->notes.empty()) {
+            std::string n = l->notes;
+            std::replace(n.begin(), n.end(), '\n', ' ');
+            row("notes", n);
+        }
+        g.text("Open it (A) to see or edit the password", 200, 180, 0.42f, kInkSoft, Align::Center);
+    }
+    g.text("For low-stakes accounts. Keep another copy of anything important.", 200, 210, 0.4f, kInkSoft,
+           Align::Center);
+}
+
+void PasswordsScene::drawBottom(Gfx& g)
+{
+    back_.draw(g);
+    if (!gate_.ready()) { gate_.drawLockedBottom(g); return; }
+    const std::string find = filter_.empty() ? "Find..." : "\"" + filter_ + "\"";
+    const u32 findBg = held_ == 0 ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0xE8));
+    g.roundRect(kFindX, kFindY, kFindW, kFindH, 13, findBg);
+    drawIcon(g, IconId::Find, kFindX + 16, kFindY + 13, 16, kInkSoft, withAlpha(findBg, 0xFF));
+    g.textFit(find.c_str(), kFindX + 30, kFindY + 5, kFindW - 40, 0.5f, filter_.empty() ? kInkSoft : kInk);
+    drawChip(g, kNewX, kFindY, kNewW, kFindH, "+ New", true, held_ == 1, kAccentPw);
+    if (rows_.empty()) {
+        drawEmptyState(g, 160, kListY + kListH * 0.5f, filter_.empty() ? "No logins" : "No matches",
+                       filter_.empty() ? "Tap + New to save one" : nullptr);
+    } else {
+        const int pressed = list_.pressedRow();
+        list_.draw(g, [&](Gfx& g, int i, float x, float y, float w, float h, bool sel) {
+            const Login* l = logins::find(rows_[i]);
+            if (!l) return;
+            g.roundRect(x + 2, y + 2, w - 10, h - 4, 10,
+                        sel ? ui(hex(0xFFFFFF, 0xF0)) : (i == pressed ? ui(hex(0xFFFFFF, 0xC0)) : ui(hex(0xFFFFFF, 0x80))));
+            drawIcon(g, IconId::Key, x + 20, y + h * 0.5f, 18, kInkSoft, ui(hex(0xFFFFFF)));
+            const std::string sub = !l->username.empty() ? l->username : l->website;
+            g.textFit(l->title.empty() ? "Untitled" : l->title.c_str(), x + 38, sub.empty() ? y + 10 : y + 3, w - 56,
+                      0.52f, kInk);
+            if (!sub.empty()) g.textFit(sub.c_str(), x + 38, y + 20, w - 56, 0.4f, kInkSoft);
+        });
+    }
+    g.text(" Menu: generator, help, password", 160, 222, 0.38f, kInkSoft, Align::Center);
+}
+
+// ================================================================ LoginScene
+
+LoginScene::LoginScene(int id, bool isNew) : id_(id), isNew_(isNew)
+{
+    fields_.setBounds(6, 6, 308, 190);
+    fields_.setRowHeight(38);
+    fields_.setCount(kFieldCount);
+    if (debugFlag("/reveal")) { reveal_ = true; revealLeft_ = kRevealSeconds; }
+}
+
+LoginScene::~LoginScene() { reveal_ = false; }
+
+void LoginScene::close(App& app)
+{
+    // A brand-new login left empty is dropped.
+    Login* l = logins::find(id_);
+    if (l && l->title.empty() && l->username.empty() && l->password.empty() && l->website.empty() && l->notes.empty()) {
+        auto& v = logins::all();
+        const int id = id_;
+        v.erase(std::remove_if(v.begin(), v.end(), [id](const Login& x) { return x.id == id; }), v.end());
+    } else if (l) {
+        logins::sort();
+    }
+    logins::save();
+    sound::play(Sfx::Close);
+    app.pop();
+}
+
+void LoginScene::editField(App& app, int f)
+{
+    Login* l = logins::find(id_);
+    if (!l) return;
+    const int id = id_;
+    auto member = kFields[f].member;
+    if (f == kPasswordField) {
+        sound::play(Sfx::Open);
+        app.push(std::make_unique<ActionSheetScene>("Password", std::vector<std::string>{"Type it", "Generate one"},
+            [id, member](App& a, int c) {
+                if (c == 0) {
+                    Login* x = logins::find(id);
+                    if (!x) return;
+                    a.push(privateEditor("Password (shown while you type)", x->password, false, 128, true,
+                        [id](App&, bool saved, const std::string& t) {
+                            Login* y = logins::find(id);
+                            if (!y || !saved) return;
+                            vault::wipe(y->password);
+                            y->password = t;
+                            y->modified = (long long)rtc::nowMs();
+                            logins::save();
+                        }));
+                } else if (c == 1) {
+                    a.push(std::make_unique<GeneratorScene>([id](App&, const std::string& pw) {
+                        Login* y = logins::find(id);
+                        if (!y || !pwVault().isOpen()) return;
+                        vault::wipe(y->password);
+                        y->password = pw;
+                        y->modified = (long long)rtc::nowMs();
+                        logins::save();
+                    }));
+                }
+                (void)member;
+            }));
+        return;
+    }
+    sound::play(Sfx::Open);
+    app.push(privateEditor(kFields[f].label, (*l).*member, kFields[f].multiline, kFields[f].max, kFields[f].secret,
+        [id, member](App&, bool saved, const std::string& t) {
+            Login* y = logins::find(id);
+            if (!y || !saved) return;
+            (*y).*member = t;
+            y->modified = (long long)rtc::nowMs();
+            logins::save();
+        }));
+}
+
+void LoginScene::update(App& app, const Input& in, float dt)
+{
+    // Locked meanwhile (idle, sleep): nothing to show here.
+    if (!pwVault().keepAlive(in.down || in.touching || in.held) || !logins::find(id_)) {
+        reveal_ = false;
+        app.pop();
+        return;
+    }
+    if (reveal_ && (revealLeft_ -= dt) <= 0) reveal_ = false;
+    const int picked = fields_.update(in, dt);
+    if (picked >= 0) { editField(app, picked); return; }
+    held_ = in.holdingIn(8, 202, 72, 32) ? 0 : in.holdingIn(86, 202, 72, 32) ? 1 : in.holdingIn(164, 202, 72, 32) ? 2
+          : in.holdingIn(242, 202, 70, 32) ? 3 : -1;
+    if (in.pressed(KEY_Y) || in.tappedIn(8, 202, 72, 32)) {
+        reveal_ = !reveal_;
+        revealLeft_ = kRevealSeconds;
+        sound::play(Sfx::Toggle);
+        return;
+    }
+    if (in.tappedIn(86, 202, 72, 32)) { editField(app, kPasswordField); return; }
+    if (in.tappedIn(164, 202, 72, 32)) {
+        const int id = id_;
+        const Login* l = logins::find(id_);
+        sound::play(Sfx::Open);
+        app.push(std::make_unique<DialogScene>("Delete this login?",
+            (l && !l->title.empty() ? "\"" + l->title + "\"" : std::string("It")) + " will be deleted for good.",
+            "Delete", "Cancel", [id](App& a, bool ok) {
+                if (!ok) return;
+                auto& v = logins::all();
+                for (Login& y : v) if (y.id == id) { vault::wipe(y.password); vault::wipe(y.notes); }
+                v.erase(std::remove_if(v.begin(), v.end(), [id](const Login& y) { return y.id == id; }), v.end());
+                logins::save();
+                a.pop();
+            }, true));
+        return;
+    }
+    if (in.pressed(KEY_B) || in.tappedIn(242, 202, 70, 32)) close(app);
+}
+
+void LoginScene::drawTop(Gfx& g)
+{
+    const Login* l = logins::find(id_);
+    if (!l) return;
+    g.setDepth(depth::kPanel);
+    drawPanel(g, 14, 28, 372, 204);
+    g.setDepth(depth::kContent);
+    g.textFit(l->title.empty() ? "Untitled" : l->title.c_str(), 200, 36, 350, 0.7f, kInk, Align::Center);
+    if (!l->username.empty()) g.textFit(l->username.c_str(), 200, 64, 350, 0.5f, kInkSoft, Align::Center);
+    if (l->password.empty()) {
+        g.text("No password saved", 200, 110, 0.55f, kInkSoft, Align::Center);
+    } else if (reveal_) {
+        // Big and readable, look-alikes told apart.
+        const float scale = l->password.size() > 40 ? 0.6f : l->password.size() > 20 ? 0.75f : 0.95f;
+        g.setDepth(depth::kHero);
+        drawSecretText(g, l->password, 26, 92, 348, scale, true);
+        g.setDepth(depth::kContent);
+        char buf[96];
+        snprintf(buf, sizeof buf, "Hides in %d s. Blue: digits, orange: symbols, underlined: capitals.",
+                 (int)(revealLeft_ + 0.99f));
+        g.text(buf, 200, 192, 0.4f, kInkSoft, Align::Center);
+    } else {
+        const int dots = 12;
+        for (int i = 0; i < dots; i++) g.circle(200 + (i - (dots - 1) * 0.5f) * 20, 118, 6, kAccentPw);
+        g.text("Hidden. Show () reveals it for 30 seconds.", 200, 150, 0.44f, kInkSoft, Align::Center);
+    }
+    g.text("Make sure nobody can see the screens before you reveal it.", 200, 212, 0.38f, kInkSoft, Align::Center);
+}
+
+void LoginScene::drawBottom(Gfx& g)
+{
+    const Login* l = logins::find(id_);
+    if (!l) return;
+    const int pressed = fields_.pressedRow();
+    fields_.draw(g, [&](Gfx& g, int i, float x, float y, float w, float h, bool sel) {
+        g.roundRect(x + 2, y + 2, w - 10, h - 4, 9,
+                    sel ? ui(hex(0xFFFFFF, 0xF0)) : (i == pressed ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0x90))));
+        g.text(kFields[i].label, x + 12, y + 3, 0.38f, kInkSoft);
+        std::string v = (*l).*kFields[i].member;
+        if (i == kPasswordField && !v.empty()) v = reveal_ ? v : std::string("••••••••");
+        std::replace(v.begin(), v.end(), '\n', ' ');
+        g.textFit(v.empty() ? "Add" : v.c_str(), x + 12, y + 17, w - 32, 0.5f, v.empty() ? fade(kInkSoft, 0.6f) : kInk);
+    });
+    drawButton(g, 8, 202, 72, 32, reveal_ ? "Hide" : "Show", held_ == 0, kAccentPw);
+    drawButton(g, 86, 202, 72, 32, "Generate", held_ == 1, kAccentPw);
+    drawButton(g, 164, 202, 72, 32, "Delete", held_ == 2, kDanger);
+    drawButton(g, 242, 202, 70, 32, "Done", held_ == 3, kAccentPw);
+}

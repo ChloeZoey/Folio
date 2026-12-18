@@ -6,6 +6,9 @@
 #include "apps/AppRegistry.hpp"
 #include "apps/CalculatorScene.hpp"
 #include "apps/CalendarScene.hpp"
+#include "apps/CodesScene.hpp"
+#include "apps/GeneratorScene.hpp"
+#include "apps/PasswordsScene.hpp"
 #include "apps/ClockScene.hpp"
 #include "apps/ContactsScene.hpp"
 #include "apps/CountdownsScene.hpp"
@@ -161,6 +164,15 @@ std::vector<Action> actionsFor(int appIndex)
         a.push_back({Id::ExpensesThisMonth, "This month", false});
         break;
     case IconId::Transfer: a.push_back({Id::StartSharing, "Share over Wi-Fi", false}); break;
+    // Both open their app, which asks for its password first.
+    case IconId::Key:
+        a.push_back({Id::NewLogin, "New login", true});
+        a.push_back({Id::GeneratePassword, "Generate a password", false});   // no password needed
+        break;
+    case IconId::Shield:
+        a.push_back({Id::ShowCodes, "Show 2FA codes", false});
+        a.push_back({Id::AddCode, "Add an account", true});
+        break;
     default: break;
     }
     return a;
@@ -228,6 +240,13 @@ void run(App& app, Id id)
     case Id::NewExpense: openApp<ExpensesScene>(app)->startNew(app); break;
     case Id::ExpensesThisMonth: openApp<ExpensesScene>(app)->showThisMonth(); break;
     case Id::StartSharing: openApp<TransferScene>(app); break;
+    case Id::NewLogin: openApp<PasswordsScene>(app)->requestNew(); break;   // after its password
+    case Id::GeneratePassword:
+        if (app.depth() > 1) app.goHome();
+        openGenerator(app);
+        break;
+    case Id::ShowCodes: openApp<CodesScene>(app); break;
+    case Id::AddCode: openApp<CodesScene>(app)->requestAdd(); break;
     }
 }
 
