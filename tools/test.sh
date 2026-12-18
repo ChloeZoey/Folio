@@ -105,6 +105,10 @@ else
   echo "wipe_test: skipped (needs jansson and OpenSSL's libcrypto; see tools/test.sh)"
 fi
 
+# Games: Bricks (physics, levels, saves, replays). `bricks_test --bench` times a step.
+$CXX -O2 -Isource tests/bricks_test.cpp source/games/BricksLogic.cpp -o "$out/bricks_test"
+"$out/bricks_test"
+
 # The About screen's copy of Folio's own license must match LICENSE.
 if cmp -s LICENSE romfs/licenses/folio.txt; then echo "license copy: matches"; else
   echo "license copy: romfs/licenses/folio.txt differs from LICENSE (cp LICENSE romfs/licenses/folio.txt)"; exit 1; fi

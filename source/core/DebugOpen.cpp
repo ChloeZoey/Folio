@@ -50,6 +50,7 @@
 #include "scenes/DialogScene.hpp"
 #include "scenes/TextEditScene.hpp"
 
+#include "games/BricksScene.hpp"
 #include "qr/QrScannerScene.hpp"
 #include "qr/QrShare.hpp"
 #include "apps/ListStore.hpp"
@@ -658,6 +659,17 @@ void debugAutoOpen(App& app)
         if (debugFlag("/ask")) raw->debugCompressDialog(app);
         else if (debugFlag("/menu")) raw->debugOptions(app);
         else if (debugFlag("/play")) raw->debugPlay(app);
+        return;
+    }
+    // Bricks: bricks/demo (mid-level, frozen), bricks/auto (plays itself),
+    // bricks/pause, bricks/scores. The debug screens never save.
+    if (strcmp(base, "bricks") == 0) {
+        auto b = std::make_unique<BricksScene>();
+        if (debugFlag("/demo")) b->debugDemo();
+        else if (debugFlag("/auto")) b->debugAuto();
+        else if (debugFlag("/pause")) b->debugPause();
+        else if (debugFlag("/scores")) b->debugScores();
+        app.push(std::move(b));
         return;
     }
     int i = apps::find(base);

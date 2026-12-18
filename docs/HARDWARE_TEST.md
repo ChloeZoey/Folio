@@ -185,3 +185,26 @@ Note the console (Old/New 3DS) for each result. Try with data encryption on and 
       compressing: both finish; the backup has the memo (.wav or .opus); restoring it plays.
 - [ ] Settings: turn data encryption on (or off) with compressed memos: they still play
       afterwards, and download from Transfer.
+
+## Games
+
+### Bricks (Old 3DS first)
+- [ ] A full level with two balls (Multi), sparks and a capsule falling: smooth, no dropped
+      frames or stutter, with the 3D slider off and fully up.
+- [ ] The paddle with the Circle Pad: small nudges move it a little, holding it speeds up;
+      the D-Pad the same. No drift with the stick at rest.
+- [ ] The stylus: put it down anywhere below the top buttons and slide: the paddle follows
+      without lag or jitter and reaches both walls before the screen's edges. A quick tap
+      launches the ball; dragging doesn't.
+- [ ] A late-level fast ball (level 10+, or a long rally) never passes through a brick or
+      the paddle; it never gets stuck going flat across the field.
+- [ ] Each capsule does what it says (Wide, Multi, Slow, Catch then A to let go, Life).
+- [ ] Sounds: blips on the paddle and bricks, a chime on clearing a level; none with
+      Settings > Sounds off.
+- [ ] Mid-level, press HOME, then come back: the game is paused. Close the lid and open it:
+      paused. Leave with B from the pause menu, reopen Bricks: same level, bricks, score and
+      lives, ball on the paddle. Power off from the HOME Menu mid-game: the same.
+- [ ] Lose every life: Game over with the score's place; High scores lists it with today's
+      date. Both themes look right (Settings > Appearance).
+- [ ] Settings > Backup: the backup includes games/bricks.json; restoring brings back the
+      high scores.

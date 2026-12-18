@@ -29,6 +29,8 @@ std::vector<std::string> dataFiles(const std::string& base)
         if (endsWith(n, ".bin")) out.push_back("scribbles/" + n);
     for (const std::string& n : storage::listDir(base + "/memos"))
         if (endsWith(n, ".wav") || endsWith(n, ".opus")) out.push_back("memos/" + n);   // not .part/.tmp
+    for (const std::string& n : storage::listDir(base + "/games"))   // games in progress, high scores
+        if (endsWith(n, ".json")) out.push_back("games/" + n);
     return out;
 }
 
@@ -79,6 +81,7 @@ std::string create(int* fileCount, const char* suffix, const Progress& progress)
     if (!storage::makeDir(dir)) return "";
     storage::makeDir(dir + "/scribbles");
     storage::makeDir(dir + "/memos");
+    storage::makeDir(dir + "/games");
 
     int n = 0;
     memos::CompressHold hold;   // no memo swaps its .wav for a .opus mid-copy
@@ -115,6 +118,7 @@ bool restore(const std::string& name, int* fileCount, const Progress& progress)
     if (create(nullptr, "-before-restore", progress.part(0.0f, 0.5f)).empty()) return false;
     const Progress restoring = progress.part(0.5f, 1.0f);
     storage::makeDir(storage::path("memos"));
+    storage::makeDir(storage::path("games"));
 
     // Remove current data files so nothing newer lingers next to the old set.
     const std::string root = storage::path("").substr(0, storage::path("").size() - 1);

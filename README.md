@@ -321,6 +321,41 @@ slow encoder. Then a background worker at the lowest priority compresses the mem
   the fly (12 kHz, plays anywhere); memos not compressed yet download as `.wav`.
 - Backups and the Transfer `.tar` include `.opus` files.
 
+## Games
+
+### Bricks
+
+A brick breaker on the top screen. Knock out every breakable brick to clear a level; 15
+original levels (Sunrise, Checkers, Staircase, Lantern, Picket fence, Grin, Gate, Tide,
+Heart, Spiral, Fuse, Fortress, Columns, Hourglass, Confetti), then they come round again a
+little faster.
+
+- **Moving:** the Circle Pad or D-Pad (the paddle speeds up as you hold it), or slide the
+  stylus anywhere on the bottom screen: the paddle follows your finger, the screen's width
+  spread across the field. **A** or a tap launches the ball. Where the ball lands on the
+  paddle sets its angle: straight up in the middle, steeper towards the ends.
+- **Bricks:** coloured ones break at once; slate ones with rivets take two hits; steel
+  ones never break; dark bombs blow up their neighbours (and set off other bombs).
+- **Capsules** sometimes fall from broken bricks; catch them with the paddle. *Wide*
+  (arrows: a longer paddle for 15 s), *Multi* (three dots: two more balls), *Slow*
+  (hourglass: a slower ball for 10 s), *Catch* (cup: the ball sticks to the paddle until
+  you press A, or 3 s; 15 s), *Life* (heart: one more life, up to 9). The bottom screen
+  shows what's active and how long it lasts.
+- **Pause:** START, SELECT, the pause button, or B while the ball is moving. The pause menu
+  has Resume, New game and High scores; B there leaves. Nothing is lost by leaving: the game
+  (level, bricks, score, lives) is kept and carries on next time with a fresh serve, also
+  after the HOME Menu or closing the lid (it comes back paused).
+- **High scores:** the top five (score, level reached, date), games played and the
+  furthest level, in `games/bricks.json`.
+
+The physics run at a fixed 120 steps a second whatever the frame rate, and the ball is
+swept against the walls, bricks and paddle each step, so it never passes through a brick
+at any speed; a ball circling off walls and steel without hitting anything useful gets a
+small nudge. The rules are in `source/games/BricksLogic.cpp` and tested on the PC
+(`tests/bricks_test.cpp`: collisions at corners and edges, 400 random shots up to 35 000
+px/s with no tunnelling, paddle angles, power-ups, every level clearable, saves, and
+replays: the same seed and input give the same game).
+
 ## Privacy and security
 
 - **Password lock** (Settings): a PIN, a 3×3 pattern or a password typed on the full
@@ -598,6 +633,7 @@ Done saves the text and what was learned from it; if that takes a moment, a smal
     source/qr/      QR codes: the camera and decoder threads (QrCamera), image clean-up and the quirc wrapper
                     (QrImage), host-tested content parsers (QrContent) and formats (QrFormats), the scanner,
                     the QR Scanner app, showing codes (QrShare) and 2FA Codes' scan/export (CodesQr)
+    source/games/   games: BricksScene and its host-tested rules and physics (BricksLogic)
     source/third_party/  quirc (QR decoding) and qrcodegen (QR encoding), unchanged, with licences
     tests/          host-side unit tests
     meta/           .cia banner and settings
