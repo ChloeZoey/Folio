@@ -158,7 +158,7 @@ void Server::respond(Conn& c, Response& res)
             "Cache-Control: no-store\r\n"
             "X-Content-Type-Options: nosniff\r\n"
             "X-Frame-Options: DENY\r\n"
-            "Referrer-Policy: no-referrer\r\n"
+            "Referrer-Policy: same-origin\r\n"
             "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; "
             "frame-ancestors 'none'\r\n";
     for (const auto& h : res.headers) head += h.first + ": " + h.second + "\r\n";

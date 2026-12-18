@@ -63,6 +63,15 @@ void testForms()
     expect("form missing", formValue(f, "nope"), "");
     expectTrue("form count", f.size() == 5);
     expectTrue("form empty string", parseForm("").empty());
+    // Where a form post came from (a phone browser sent "Origin: null" from Folio's own page).
+    expectTrue("self: null origin, same-origin fetch", formFromSelf("null", "same-origin", "192.168.1.20"));
+    expectTrue("self: matching origin", formFromSelf("http://192.168.1.20", "", "192.168.1.20"));
+    expectTrue("self: no headers (old browser)", formFromSelf("", "", "192.168.1.20"));
+    expectTrue("self: typed or bookmarked", formFromSelf("", "none", "192.168.1.20"));
+    expectTrue("other: cross-site fetch", !formFromSelf("null", "cross-site", "192.168.1.20"));
+    expectTrue("other: same-site but other port", !formFromSelf("http://192.168.1.20:8000", "same-site", "192.168.1.20"));
+    expectTrue("other: foreign origin", !formFromSelf("http://evil.example", "", "192.168.1.20"));
+    expectTrue("other: null origin alone", !formFromSelf("null", "", "192.168.1.20"));
 }
 
 void testText()

@@ -251,6 +251,12 @@ bool sameSecret(const std::string& a, const std::string& b)
     return diff == 0;
 }
 
+bool formFromSelf(const std::string& origin, const std::string& secFetchSite, const std::string& host)
+{
+    if (!secFetchSite.empty()) return secFetchSite == "same-origin" || secFetchSite == "none";
+    return origin.empty() || origin == "http://" + host;
+}
+
 bool isPairCode(const std::string& s)
 {
     if (s.size() != 6) return false;

@@ -64,6 +64,12 @@ bool sameSecret(const std::string& a, const std::string& b);
 // Six digits exactly.
 bool isPairCode(const std::string& s);
 
+// Whether a form post came from Folio's own pages. The browser's
+// Sec-Fetch-Site says so directly when it sends one; otherwise the Origin
+// must be this address. Some browsers send "Origin: null" for their own
+// pages, so "null" is only trusted together with Sec-Fetch-Site.
+bool formFromSelf(const std::string& origin, const std::string& secFetchSite, const std::string& host);
+
 // --------------------------------------------------------- pairing throttle
 // Wrong pairing codes: the first four are free, then each miss blocks
 // guessing for 30 s, doubling every time (up to an hour). A right code resets it.

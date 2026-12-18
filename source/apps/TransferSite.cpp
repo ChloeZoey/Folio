@@ -510,8 +510,7 @@ void TransferSite::handle(const web::Request& req, const std::string& peer, tran
     }
     // Forms must come from these pages (the session cookie is SameSite=Strict too).
     if (post) {
-        const std::string origin = req.header("origin");
-        if (!origin.empty() && origin != "http://" + h) {
+        if (!web::formFromSelf(req.header("origin"), req.header("sec-fetch-site"), h)) {
             html(res, 403, "Refused", "<p>That form came from another site.</p>", false);
             return;
         }
