@@ -7,6 +7,7 @@
 
 #include "apps/VaultFile.hpp"
 #include "core/App.hpp"
+#include "core/Clipboard.hpp"
 #include "core/DebugOpen.hpp"
 #include "core/Input.hpp"
 #include "core/Settings.hpp"
@@ -29,6 +30,7 @@ constexpr float kBarY = imbar::kY, kBarH = imbar::kH;
 constexpr float kOkW = 44, kOkX = 320 - 4 - kOkW;
 constexpr float kMoreW = 34, kMoreX = kOkX - 4 - kMoreW;
 constexpr float kShowW = 46;
+constexpr float kPasteW = 50;   // left of Show while the clipboard has something
 } // namespace
 
 // ======================================================= VaultPasswordScene
@@ -127,9 +129,20 @@ void VaultPasswordScene::update(App& app, const Input& in, float dt)
         return;
     }
     const float showX = extras_.empty() ? kMoreX + kMoreW - kShowW : kMoreX - 4 - kShowW;
+    const bool canPaste = !clipboard::empty();
+    const float pasteX = showX - 4 - kPasteW;
     held_ = in.holdingIn(showX, kBarY, kShowW, kBarH) ? 0
           : (!extras_.empty() && in.holdingIn(kMoreX, kBarY, kMoreW, kBarH)) ? 1
-          : in.holdingIn(kOkX, kBarY, kOkW, kBarH) ? 2 : -1;
+          : in.holdingIn(kOkX, kBarY, kOkW, kBarH) ? 2
+          : (canPaste && in.holdingIn(pasteX, kBarY, kPasteW, kBarH)) ? 3 : -1;
+    if (canPaste && in.tappedIn(pasteX, kBarY, kPasteW, kBarH)) {
+        // Like typing it: printable characters only, up to the limit.
+        for (char c : clipboard::text())
+            if ((unsigned char)c >= 0x20 && c != 0x7F && (int)entry_.size() < kMaxPassword) entry_ += c;
+        message_.clear();
+        sound::play(Sfx::Tap);
+        return;
+    }
     if (in.tappedIn(showX, kBarY, kShowW, kBarH)) { reveal_ = !reveal_; sound::play(Sfx::Tap); return; }
     if (in.tappedIn(kOkX, kBarY, kOkW, kBarH)) { submit(app); return; }
     if (!extras_.empty() && in.tappedIn(kMoreX, kBarY, kMoreW, kBarH)) {
@@ -220,7 +233,9 @@ void VaultPasswordScene::drawBottom(Gfx& g)
 {
     const float sx = shake_ > 0 ? sinf(shake_ * 60) * 8 * (shake_ / 0.4f) : 0;
     const float showX = extras_.empty() ? kMoreX + kMoreW - kShowW : kMoreX - 4 - kShowW;
-    const float fieldX = 4 + sx, fieldW = showX - 8;
+    const bool canPaste = !clipboard::empty();
+    const float pasteX = showX - 4 - kPasteW;
+    const float fieldX = 4 + sx, fieldW = (canPaste ? pasteX : showX) - 8;
     g.roundRect(fieldX, kBarY + 1.5f, fieldW, kBarH, 8, kShadow);
     g.roundRect(fieldX, kBarY, fieldW, kBarH, 8, ui(hex(0xFFFFFF, 0xF2)));
     const float inner = fieldW - 16, cy = kBarY + kBarH * 0.5f;
@@ -235,6 +250,7 @@ void VaultPasswordScene::drawBottom(Gfx& g)
         const int fit = (int)(inner / 12), n = (int)entry_.size();
         for (int i = 0; i < std::min(n, fit); i++) g.circle(fieldX + 13 + i * 12, cy, 4.5f, accent_);
     }
+    if (canPaste) drawButton(g, pasteX, kBarY, kPasteW, kBarH, "Paste", held_ == 3, kInkSoft);
     drawButton(g, showX, kBarY, kShowW, kBarH, reveal_ ? "Hide" : "Show", held_ == 0, kInkSoft);
     focus::add(showX, kBarY, kShowW, kBarH);
     if (!extras_.empty()) {

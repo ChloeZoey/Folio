@@ -5,6 +5,7 @@
 #include <cstdio>
 
 #include "core/App.hpp"
+#include "core/Clipboard.hpp"
 #include "core/Clock.hpp"
 #include "core/Date.hpp"
 #include "core/Input.hpp"
@@ -26,6 +27,9 @@ constexpr int kMinPassword = 4, kMaxPassword = 64;
 constexpr float kBarY = imbar::kY, kBarH = imbar::kH;
 constexpr float kOkW = 48, kOkX = 320 - 4 - kOkW, kShowW = 48, kShowX = kOkX - 4 - kShowW;
 constexpr float kFieldX = 4, kFieldW = kShowX - 4 - kFieldX;
+// Paste (when the clipboard has something) goes left of Show; the field shrinks.
+constexpr float kPasteW = 52, kPasteX = kShowX - 4 - kPasteW;
+float fieldW() { return clipboard::empty() ? kFieldW : kPasteX - 4 - kFieldX; }
 // PIN pad
 constexpr float kKeyW = 86, kKeyH = 36, kKeyGap = 6, kPadX = (320 - 3 * kKeyW - 2 * kKeyGap) / 2, kPadY = 62;
 const char* const kKeys[12] = {"7", "8", "9", "4", "5", "6", "1", "2", "3", "Del", "0", "OK"};   // same layout as the Calculator
@@ -39,7 +43,12 @@ float dotY(int d) { return kGridCY + (d / 3 - 1) * kDotGap; }
 LockScene::LockScene(Mode mode, lock::Type type, std::string purpose, Callback onDone)
     : mode_(mode), type_(type == lock::None ? lock::Pin : type), purpose_(std::move(purpose)), onDone_(std::move(onDone))
 {
-    if (mode_ == Unlock) lock::setShowing(true);
+    if (mode_ == Unlock) {
+        lock::setShowing(true);
+        // Locking empties the clipboard: whoever is at the lock screen can't
+        // paste (and Show) what was copied.
+        clipboard::clear();
+    }
     if (type_ == lock::Password) keyboard_ = createPasswordKeyboard();
     // Room for the longest entry up front: typing never moves it (and
     // dots_ never moves: a pattern uses each of the 9 dots once at most).
@@ -219,7 +228,17 @@ void LockScene::update(App& app, const Input& in, float dt)
 
 void LockScene::updatePassword(App& app, const Input& in, float dt)
 {
-    heldBar_ = in.holdingIn(kShowX, kBarY, kShowW, kBarH) ? 0 : in.holdingIn(kOkX, kBarY, kOkW, kBarH) ? 1 : -1;
+    const bool canPaste = !clipboard::empty();
+    heldBar_ = in.holdingIn(kShowX, kBarY, kShowW, kBarH) ? 0 : in.holdingIn(kOkX, kBarY, kOkW, kBarH) ? 1
+             : (canPaste && in.holdingIn(kPasteX, kBarY, kPasteW, kBarH)) ? 2 : -1;
+    if (canPaste && in.tappedIn(kPasteX, kBarY, kPasteW, kBarH)) {
+        // Like typing it: printable characters only, up to the limit.
+        for (char c : clipboard::text())
+            if ((unsigned char)c >= 0x20 && c != 0x7F && (int)entry_.size() < kMaxPassword) entry_ += c;
+        message_.clear();
+        sound::play(Sfx::Tap);
+        return;
+    }
     if (in.tappedIn(kShowX, kBarY, kShowW, kBarH)) { reveal_ = !reveal_; sound::play(Sfx::Tap); return; }
     if (in.tappedIn(kOkX, kBarY, kOkW, kBarH)) { submit(app); return; }
     if (in.repeated(KEY_B) && !entry_.empty()) {
@@ -339,9 +358,10 @@ void LockScene::drawPassword(Gfx& g, float sx)
 {
     // The field: dots (or the text, with Show), newest at the right edge when it overflows.
     const float fx = kFieldX + sx;
-    g.roundRect(fx, kBarY + 1.5f, kFieldW, kBarH, 8, kShadow);
-    g.roundRect(fx, kBarY, kFieldW, kBarH, 8, ui(hex(0xFFFFFF, 0xF2)));
-    const float inner = kFieldW - 16, cy = kBarY + kBarH * 0.5f;
+    const float fw = fieldW();
+    g.roundRect(fx, kBarY + 1.5f, fw, kBarH, 8, kShadow);
+    g.roundRect(fx, kBarY, fw, kBarH, 8, ui(hex(0xFFFFFF, 0xF2)));
+    const float inner = fw - 16, cy = kBarY + kBarH * 0.5f;
     if (entry_.empty()) {
         g.text(mode_ == Setup && first_.empty() ? "At least 4 characters" : "Password", fx + 8,
                cy - g.lineHeight(0.45f) * 0.5f, 0.45f, inkA(0x70));
@@ -354,6 +374,7 @@ void LockScene::drawPassword(Gfx& g, float sx)
         const int shown = std::min(n, fit);
         for (int i = 0; i < shown; i++) g.circle(fx + 8 + 5 + i * 12, cy, 4.5f, kAccentDeep);
     }
+    if (!clipboard::empty()) drawButton(g, kPasteX, kBarY, kPasteW, kBarH, "Paste", heldBar_ == 2, kInkSoft);
     drawButton(g, kShowX, kBarY, kShowW, kBarH, reveal_ ? "Hide" : "Show", heldBar_ == 0, kInkSoft);
     focus::add(kShowX, kBarY, kShowW, kBarH);
     drawButton(g, kOkX, kBarY, kOkW, kBarH, "OK", heldBar_ == 1, kAccentDeep);

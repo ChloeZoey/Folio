@@ -23,6 +23,8 @@ $CXX -Isource tests/level_test.cpp source/apps/LevelMath.cpp -o "$out/level_test
 $CXX -Isource tests/memo_test.cpp source/apps/MemoFormat.cpp -o "$out/memo_test"
 "$out/memo_test"
 $CXX -Isource tests/apporder_test.cpp source/apps/AppOrderMath.cpp -o "$out/apporder_test"
+$CXX -Isource tests/edit_test.cpp source/ui/EditMath.cpp -o "$out/edit_test"
+"$out/edit_test"
 "$out/apporder_test"
 $CXX -Itests/stubs -Isource tests/journal_test.cpp source/apps/JournalMath.cpp source/apps/TrackerMath.cpp source/core/Date.cpp -o "$out/journal_test"
 "$out/journal_test"

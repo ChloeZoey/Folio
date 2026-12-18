@@ -15,7 +15,7 @@ The touch screen is for doing (keyboard, lists, drawing); the top screen shows t
 | Notes | Text notes with categories and pins, plus stylus **scribble** notes |
 | Calendar | Month, week and agenda views; repeating events; shows to-dos and birthdays |
 | To-Do | Today / Upcoming / Someday / Done, priorities 1–5, due dates |
-| Settings | 24-hour clock, sounds, word suggestions, time zone, lock, backups. Timer sound, Appearance (Light/Dark/Auto) and Lock after sleep open a list of every choice with the current one ticked |
+| Settings | 24-hour clock, sounds, word suggestions, shake to undo, time zone, lock, backups. Timer sound, Appearance (Light/Dark/Auto) and Lock after sleep open a list of every choice with the current one ticked |
 | Level | Bubble level (lying flat), edge level for hanging pictures, and an angle finder between two surfaces; calibrate on a flat surface. No compass: the 3DS has no magnetometer |
 | Countdowns | Days until (or since) anything; yearly birthdays and anniversaries roll over; big 3D card with hours and minutes near the day |
 | Habits | Daily or N-times-a-week habits: check today (or yesterday), streaks, 30-day completion, month heat map. A checks today off |
@@ -23,7 +23,7 @@ The touch screen is for doing (keyboard, lists, drawing); the top screen shows t
 | Journal | One entry a day with a mood (five faces, Awful to Great): entries newest first and a month view coloured by mood (L/R switch). The top screen shows the day's entry, word count, your writing streak and "On this day" (the same date in earlier months and years). A writes or edits the day, X writes today, Y has Edit, Change mood, Delete |
 | Lists | Checklists for groceries, packing and shopping: named lists with a colour and icon, quantities ("2x Eggs"), checked items sink into a foldable Done section, drag the ≡ handle (or Y → Move) to reorder, Uncheck all to reuse a packing list. Start blank or from Groceries, Packing or Party; adding items keeps the editor open for the next one. Inside a list: A checks, X adds, Y item menu, SELECT list menu, L/R next list |
 | Expenses | Spending by month against a budget: quick add with a keypad, seven renameable categories, income entries, entries grouped by day, a category donut, what's left per day and a 6-month chart on top. L/R change month; SELECT (Menu): budget, currency symbol, category names, CSV export |
-| Passwords | Saved logins (title, username, password, website, notes) behind **their own password**: a searchable list sorted by title, a detail view with the password hidden until you tap Show (or Y; it hides again after 30 seconds or when you leave, and only then appears on the top screen, big, with digits blue, symbols orange and capitals underlined so look-alikes are told apart), editing on the password keyboard (nothing learned), delete with confirmation, and the **password generator**. See *Passwords and 2FA Codes* below |
+| Passwords | Saved logins (title, username, password, website, notes) behind **their own password**: a searchable list sorted by title, a detail view with the password hidden until you tap Show (or Y; it hides again after 30 seconds or when you leave, and only then appears on the top screen, big, with digits blue, symbols orange and capitals underlined so look-alikes are told apart), **Copy** (or X: on the clipboard for 60 seconds, see *Editing text*), editing on the password keyboard (nothing learned), delete with confirmation, and the **password generator**. See *Passwords and 2FA Codes* below |
 | 2FA Codes | Two-factor sign-in codes (TOTP, RFC 6238, SHA1/SHA256/SHA512, 6–8 digits, any period; counter-based HOTP too) behind **their own password**. Add an account by typing its secret key (Base32; spaces and lowercase are fine) and the website's name, or by typing its `otpauth://` link. Each row shows the code grouped ("123 456") with a countdown ring; in the last 5 seconds the next code shows too. The top screen shows the current UTC time (check it against a phone) and the clock correction, if any. Add one by **scanning its QR code** with the outer camera (a Google Authenticator export too), by typing its secret key or its `otpauth://` link; you see what will be added first. An account's menu has *Export to phone (QR)*. Menu (Y/SELECT): Clock correction, Time zone, Help |
 | Transfer | Wi-Fi transfer: while this screen is open, a browser on the same network can read your notes, journal, lists, contacts, calendar, to-dos and expenses, download contacts (`.vcf`), the calendar (`.ics`), a month of expenses (`.csv`) and a full backup (`.tar`; Passwords, 2FA Codes and protected Journal/Expenses only as their encrypted files), and type new notes or list items on a real keyboard. Open the address shown (e.g. `https://192.168.1.20/`) and type the 6-digit pairing code; the connection is encrypted (HTTPS). A stops or restarts sharing, X makes a new certificate. A phone can instead scan the QR code beside the address (**Scan to connect**): it opens the address with the code in it and pairs straight away (the phone still warns about the certificate the first time) |
 | Beam | Send one note, contact, event, to-do or whole list to someone nearby, or receive one: another 3DS over local wireless (the sender shows a 6-digit code to type) or infrared (backs of the consoles together), or a Palm by infrared (**experimental: needs a real Palm to test**). Every item that arrives is shown first: Accept adds it as a new item, Decline drops it. Also *Beam…* in the item menus of Notes, Contacts, Calendar (events), Lists and To-Do. See [Beam](#beam) |
@@ -83,6 +83,29 @@ wrapped in IrDA SIR framing (BOF/EOF, escapes, CRC-16) at 96 kbps, since the 3DS
 `ir:u` service sends raw bytes. The protocol layers are in `source/beam/` with no 3DS
 dependencies, tested on the PC (`tests/beam_test.cpp`, `tests/palm_test.cpp`) with lossy
 loopbacks; the 3DS parts (`IrPort`, `Uds`, `Session`) run on a worker thread.
+
+## Editing text
+
+Every text field has an **Edit** button beside Done (✓): *Select…*, *Select word*, *Select
+all*, *Paste*, *Undo* and *Redo*. Selecting swaps the keyboard for a panel: drag on it like a
+touchpad (or use the D-Pad; L + D-Pad moves by word) to move the end of the selection, which
+is highlighted on the top screen, then **Cut** (X), **Copy** (Y), **Paste** or **Delete**; B or
+*Back to typing* returns to the keyboard. L + D-Pad while typing starts selecting from the
+cursor (L on its own is still Shift). Undo takes back one burst of typing or deleting at a
+time (up to 40 steps).
+
+**Shake to undo:** shake the console a couple of times back and forth while typing and Folio
+asks "Undo typing?" (Undo / Cancel). Tilting, walking or putting the console down doesn't
+count. Turn it off in Settings (*Shake to undo*). The accelerometer is only on while an editor
+is open.
+
+**The clipboard** is shared by all of Folio and kept in memory only: never written to the SD
+card, and emptied when Folio closes or locks. **Copy** in a login (or X) and in the password
+generator (or Y) copies the password as a *secret*: it is cleared from the clipboard 60
+seconds later (wiped from memory, like every other secret), and text pasted from it is never
+learned into word suggestions. Text copied from a Passwords or 2FA Codes field counts as a
+secret too. The password screens (Passwords and 2FA Codes, and setting or checking Folio's
+lock) show **Paste** while the clipboard has something.
 
 ## Handwriting
 

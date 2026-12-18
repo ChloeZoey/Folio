@@ -2,7 +2,7 @@
 //  - Keys commit when the stylus lifts, so you can slide to correct a miss.
 //  - A balloon shows the key under the stylus.
 //  - Shift: tap for one capital, double-tap for caps lock.  "?123" for symbols.
-//  - Holding Del repeats.  L = shift, R = symbols.
+//  - Holding Del repeats.  L = shift (on release; L + D-Pad selects), R = symbols.
 //  - Word suggestions (Settings): the editor's toolbar strip completes the
 //    word being typed, or offers a fix for a typo; tapping one replaces the
 //    word and adds a space. Learns the words you save (shared with handwriting).
@@ -110,6 +110,7 @@ private:
     int suggHeld_ = -1;
     bool delTouched_ = false;             // the stylus went down on Del (it deletes then)
     bool autoSpaced_ = false;             // a suggestion just added a space
+    bool lChord_ = true;                  // L was used with the D-Pad (not shift)
 };
 
 std::string matchCase(std::string word, const std::string& typed)
@@ -276,7 +277,11 @@ void KeyboardIM::update(const Input& in, float dt, std::vector<TextEvent>& out)
             if (i >= 0) pickSuggestion(i, out);
         }
     }
-    if (in.pressed(KEY_L)) activate({"", 1, Shift}, out);
+    // L is shift when pressed on its own: on release, so that L + D-Pad
+    // (selecting text in the editor) doesn't also shift.
+    if (in.pressed(KEY_L)) lChord_ = false;
+    if ((in.held & KEY_L) && in.pressed(KEY_DLEFT | KEY_DRIGHT | KEY_DUP | KEY_DDOWN)) lChord_ = true;
+    if ((in.up & KEY_L) && !lChord_) activate({"", 1, Shift}, out);
     if (in.pressed(KEY_R)) activate({"", 1, Sym}, out);
 
     if (in.touching) {

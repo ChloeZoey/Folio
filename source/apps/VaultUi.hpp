@@ -66,7 +66,7 @@ private:
     SecureString entry_, first_;   // wiped on every clear and when the screen closes
     std::string message_;
     bool reveal_ = false;
-    int held_ = -1;        // bar button held: 0 Show, 1 More, 2 OK
+    int held_ = -1;        // bar button held: 0 Show, 1 More, 2 OK, 3 Paste
     int checking_ = 0;     // frames until the slow check runs
     float shake_ = 0;
     bool done_ = false;

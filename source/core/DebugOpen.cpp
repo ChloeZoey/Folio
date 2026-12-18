@@ -36,6 +36,7 @@
 #include "scenes/LockScene.hpp"
 #include "core/Crypto.hpp"
 #include "core/Backup.hpp"
+#include "core/Clipboard.hpp"
 #include "core/PrivateStore.hpp"
 #include "core/Settings.hpp"
 #include "core/Storage.hpp"
@@ -375,11 +376,22 @@ void debugAutoOpen(App& app)
         return;
     }
     if (strcmp(base, "editor") == 0) {
-        app.push(std::make_unique<TextEditScene>(
+        auto ed = std::make_unique<TextEditScene>(
             "New note", "Shopping list for Saturday. Remember to pick up the dry cleaning before noon,\nand call about the dentist appointment.",
-            TextEditScene::MultiLine, 2000, nullptr));
+            TextEditScene::MultiLine, 2000, nullptr);
+        if (debugFlag("/select")) ed->startSelecting(40, 76);   // "pick up the dry cleaning before noon"
+        if (debugFlag("/clip")) clipboard::set("Pick up the dry cleaning");
+        app.push(std::move(ed));
+        if (debugFlag("/menu")) {   // the Edit menu as it looks with something to paste
+            app.push(std::make_unique<ActionSheetScene>("Edit", std::vector<std::string>{"Select...", "Select word", "Select all", "Paste", "Undo"},
+                                                        [](App&, int) {}));
+        }
+        if (debugFlag("/shake"))
+            app.push(std::make_unique<DialogScene>("Undo typing?", "Shaking the console takes back what you typed last.",
+                                                   "Undo", "Cancel", [](App&, bool) {}));
         return;
     }
+    if (debugFlag("/clip")) clipboard::set("correct-horse-battery", true);
     if (strcmp(base, "pin") == 0 || strcmp(base, "pattern") == 0 || strcmp(base, "password") == 0) {
         const lock::Type t = base[1] == 'i' ? lock::Pin : strcmp(base, "password") == 0 ? lock::Password : lock::Pattern;
         app.push(std::make_unique<LockScene>(debugFlag("/setup") ? LockScene::Setup : LockScene::Unlock, t));

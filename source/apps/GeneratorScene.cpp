@@ -9,6 +9,7 @@
 
 #include "apps/VaultMath.hpp"
 #include "core/App.hpp"
+#include "core/Clipboard.hpp"
 #include "core/Crypto.hpp"
 #include "core/DebugOpen.hpp"
 #include "core/Input.hpp"
@@ -26,7 +27,7 @@ const u32 kDigitColor = hex(0x2B72D2);
 const u32 kSymbolColor = hex(0xE0761C);
 
 enum Btn {
-    Seg0, Seg1, Minus, Plus, Letters, Digits, Symbols, Avoid, Sep0, Sep1, Sep2, Sep3, Sep4, Caps, Extra, Again, UseIt,
+    Seg0, Seg1, Minus, Plus, Letters, Digits, Symbols, Avoid, Sep0, Sep1, Sep2, Sep3, Sep4, Caps, Extra, Again, UseIt, CopyIt,
     kBtnCount
 };
 struct Rect { float x, y, w, h; };
@@ -49,10 +50,12 @@ std::vector<std::pair<Btn, Rect>> buttons(bool phrase, bool canUse)
         b.push_back({Extra, {164, 120, 148, 30}});
     }
     if (canUse) {
-        b.push_back({Again, {8, 196, 148, 36}});
-        b.push_back({UseIt, {164, 196, 148, 36}});
+        b.push_back({Again, {8, 196, 96, 36}});
+        b.push_back({CopyIt, {112, 196, 96, 36}});
+        b.push_back({UseIt, {216, 196, 96, 36}});
     } else {
-        b.push_back({Again, {60, 196, 200, 36}});
+        b.push_back({Again, {8, 196, 148, 36}});
+        b.push_back({CopyIt, {164, 196, 148, 36}});
     }
     return b;
 }
@@ -186,6 +189,7 @@ void GeneratorScene::update(App& app, const Input& in, float)
         if (in.tappedIn(b.second.x, b.second.y, b.second.w, b.second.h)) tapped = b.first;
     }
     if (in.pressed(KEY_X)) tapped = Again;
+    if (in.pressed(KEY_Y)) tapped = CopyIt;
     if (in.pressed(KEY_L)) tapped = Minus;
     if (in.pressed(KEY_R)) tapped = Plus;
     if (tapped < 0) {
@@ -212,6 +216,12 @@ void GeneratorScene::update(App& app, const Input& in, float)
     case Caps: s.phraseCaps = !s.phraseCaps; break;
     case Extra: s.phraseExtra = !s.phraseExtra; break;
     case Again: changed = false; break;
+    case CopyIt:
+        if (value_.empty()) { sound::play(Sfx::Error); return; }
+        clipboard::set(value_, true);   // a secret: cleared after 60 seconds
+        sound::play(Sfx::Success);
+        app.toast("Password copied. It's cleared in 60 seconds.");
+        return;
     case UseIt:
         if (!value_.empty() && onUse_) {
             const SecureString v = value_;
@@ -288,13 +298,14 @@ void GeneratorScene::drawBottom(Gfx& g)
         }
         case Caps: drawChip(g, r.x, r.y, r.w, r.h, "Capitals", s.phraseCaps, pressed, kAccentGen); break;
         case Extra: drawChip(g, r.x, r.y, r.w, r.h, "Add 1 digit/symbol", s.phraseExtra, pressed, kAccentGen); break;
-        case Again: drawButton(g, r.x, r.y, r.w, r.h, "Generate again", pressed, kAccentGen); break;
+        case Again: drawButton(g, r.x, r.y, r.w, r.h, onUse_ ? "Again" : "Generate again", pressed, kAccentGen); break;
+        case CopyIt: drawButton(g, r.x, r.y, r.w, r.h, "Copy", pressed, kAccentGen); break;
         case UseIt: drawButton(g, r.x, r.y, r.w, r.h, "Use this", pressed, kGood); break;
         default: break;
         }
         if (b.first != Seg0 && b.first != Seg1) focus::add(r.x, r.y, r.w, r.h);
     }
     if (phrase) g.text("Between", 16, 90, 0.46f, kInkSoft);
-    g.text(onUse_ ? " Again   L/R Fewer/more" : " Again   L/R Fewer/more   Not saved anywhere",
+    g.text(onUse_ ? " Again    Copy   L/R Fewer/more" : " Again    Copy   L/R Fewer/more   Not saved anywhere",
            160, 166, 0.4f, kInkSoft, Align::Center);
 }

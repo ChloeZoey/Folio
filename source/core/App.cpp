@@ -8,6 +8,7 @@
 #include "apps/Services.hpp"
 #include "core/AppVault.hpp"
 #include "core/Backlight.hpp"
+#include "core/Clipboard.hpp"
 #include "core/Clock.hpp"
 #include "core/Crypto.hpp"
 #include "core/DebugOpen.hpp"
@@ -108,6 +109,7 @@ bool App::init()
 void App::fini()
 {
     storage::trace("closing");
+    clipboard::clear();   // never kept: not even a copied note outlives Folio
     aptUnhook(&aptHook_);
     busy::setRunner(nullptr, nullptr);
     tr_.leaving.reset();
@@ -264,6 +266,7 @@ void App::update(float dt)
         awayStartMs_ = 0;
         if (away >= (u64)settings().lockAfterMinutes * 60000ULL) lockNow();
     }
+    clipboard::tick();   // a copied password goes after 60 seconds
     if (secmem::takeScrubRequest()) gfx_.scrubText();   // something secret was on screen
     if (toastTime_ > 0 && (toastTime_ -= dt) <= 0) secmem::wipe(toast_);   // it can name a login or account
     services::tick(*this);

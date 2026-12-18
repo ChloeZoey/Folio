@@ -68,3 +68,18 @@ Tick what works; note anything odd (and the console: Old 3DS or New 3DS).
 - [ ] Nothing feels slower than before (opening apps, saving, scrolling a long journal).
 - [ ] Settings → About → Open-source credits: every entry opens; license text scrolls.
 - [ ] Dark mode: look over the new screens (Beam, QR, Transfer, Passwords, 2FA, Credits).
+
+## 9. Editing text: select, copy and paste, shake to undo
+- [ ] In a note: Edit → Select word, then drag on the panel: the highlight on the top screen
+      follows smoothly (not too fast or slow); L + D-Pad grows it by words. Copy, then paste it
+      somewhere else (another note, a to-do). Cut and Delete work; Undo brings it back.
+- [ ] L + D-Pad while typing starts selecting; L alone still works as Shift.
+- [ ] Passwords → a login → Copy (or X): the toast says 60 seconds. Paste it into the Passwords
+      unlock screen (lock and reopen the app) and into Settings → Password lock → password:
+      Paste appears and fills the field. After about a minute, Paste is gone.
+- [ ] Generator → Copy (Y): same. Close Folio and reopen: nothing to paste.
+- [ ] Shake to undo: type a sentence, shake the console firmly 2–3 times back and forth: "Undo
+      typing?" appears once; Undo takes back the sentence. Note how hard you had to shake.
+- [ ] No false alarms: type while walking around, tilt the console, put it down on a table,
+      tap hard on the screen: no "Undo typing?". Settings → Shake to undo off: shaking does nothing.
+- [ ] The Level still works after using the editor (the accelerometer is shared).
