@@ -497,7 +497,7 @@ void TransferSite::handle(const web::Request& req, const std::string& peer, tran
 {
     // Only requests addressed to this console by its IP address (DNS rebinding guard).
     const std::string h = req.header("host");
-    if (h != host && h != host + ":" + std::to_string(port)) {
+    if (!web::hostMatches(h, host, port)) {
         html(res, 403, "Wrong address", "<p>Open Folio by the address shown on the 3DS.</p>", false);
         return;
     }
@@ -510,7 +510,7 @@ void TransferSite::handle(const web::Request& req, const std::string& peer, tran
     }
     // Forms must come from these pages (the session cookie is SameSite=Strict too).
     if (post) {
-        if (!web::formFromSelf(req.header("origin"), req.header("sec-fetch-site"), h)) {
+        if (!web::formFromSelf(req.header("origin"), req.header("sec-fetch-site"), web::httpsOrigin(host, port))) {
             html(res, 403, "Refused", "<p>That form came from another site.</p>", false);
             return;
         }
@@ -539,7 +539,7 @@ void TransferSite::handle(const web::Request& req, const std::string& peer, tran
         note("Connected: " + peer);
         lastPeer_ = peer;
         lastPeerMs_ = rtc::nowMs();
-        res.headers.emplace_back("Set-Cookie", std::string(kCookie) + "=" + token + "; Path=/; HttpOnly; SameSite=Strict");
+        res.headers.emplace_back("Set-Cookie", std::string(kCookie) + "=" + token + "; Path=/; Secure; HttpOnly; SameSite=Strict");
         redirect(res, "/");
         return;
     }
@@ -560,7 +560,7 @@ void TransferSite::handle(const web::Request& req, const std::string& peer, tran
                                      [&](const std::string& t) { return web::sameSecret(t, token); }), tokens_.end());
         note("Signed out: " + peer);
         if (tokens_.empty()) lastPeerMs_ = 0;   // nobody connected any more
-        res.headers.emplace_back("Set-Cookie", std::string(kCookie) + "=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict");
+        res.headers.emplace_back("Set-Cookie", std::string(kCookie) + "=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict");
         redirect(res, "/");
         return;
     }

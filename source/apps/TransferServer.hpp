@@ -1,17 +1,34 @@
 #pragma once
-// A tiny HTTP/1.1 server for Wi-Fi transfer. It runs on the main thread:
-// poll() is called once a frame from the Transfer screen, uses non-blocking
-// sockets only and stops after a few milliseconds, so the UI never waits on
-// the network. Because requests are handled right there, handlers may read
-// and change the data stores directly (they aren't thread-safe).
+// A tiny HTTPS/1.1 server for Wi-Fi transfer.
+//
+// Two threads share the work:
+//  - A network worker (lower priority than the UI, same core, so it only
+//    runs while the UI waits for the next frame) owns every socket and all
+//    TLS: it accepts, runs the handshakes (their key-exchange and signature
+//    math takes a good part of a second on an Old 3DS, which would freeze
+//    the screen on the main thread), decrypts what browsers send and
+//    encrypts what goes back. It also answers the plain-HTTP port, with
+//    only a redirect to the https:// address.
+//  - The main thread: poll() is called once a frame from the Transfer
+//    screen. It takes the decrypted bytes of each connection, and once a
+//    whole request is there, calls the handler and hands the response back.
+//    Handlers run on the main thread, so they may read and change the data
+//    stores directly (they aren't thread-safe). Large bodies are produced a
+//    piece at a time, a few milliseconds a frame.
+// The two only meet in each connection's plaintext buffers, under a lock.
 //
 // The network is only up between start() and stop(): socInit on start,
 // socExit on stop. The server also stops itself when the console goes to
 // the HOME menu, to sleep, or the app exits (an APT hook), and says so
 // through stoppedByApt().
 //
-// Every response closes its connection (no keep-alive); requests are capped
-// at kMaxRequest bytes and at most kMaxConnections are served at once.
+// HTTPS needs the console's certificate (transfer::Identity) for its current
+// address: when it isn't ready, the state is NeedsIdentity and the screen
+// makes it (behind a "please wait" popup), then calls identityReady().
+//
+// Every response closes its connection (no keep-alive; TLS session tickets
+// make the next handshake cheap); requests are capped at kMaxRequest bytes
+// and at most kMaxConnections are served at once.
 
 #include <3ds.h>
 #include <functional>
@@ -22,6 +39,9 @@
 #include "apps/TransferMath.hpp"
 
 namespace transfer {
+
+class Identity;
+class TlsConfig;
 
 constexpr size_t kMaxRequest = 64 * 1024;
 constexpr int kMaxConnections = 4;
@@ -48,10 +68,11 @@ using Handler = std::function<void(const web::Request& req, const std::string& p
 class Server {
 public:
     enum class State {
-        Off,         // not started, or stopped
-        NoNetwork,   // started, but the console has no IP address (Wi-Fi off / not connected)
+        Off,            // not started, or stopped
+        NoNetwork,      // started, but the console has no IP address (Wi-Fi off / not connected)
+        NeedsIdentity,  // on the network; the certificate for pendingIp() isn't ready yet
         Listening,
-        Failed,      // couldn't start (see error())
+        Failed,         // couldn't start (see error())
     };
 
     Server();
@@ -59,52 +80,77 @@ public:
     Server(const Server&) = delete;
     Server& operator=(const Server&) = delete;
 
+    // The certificate to serve with; must outlive the server.
+    void setIdentity(Identity* identity) { identity_ = identity; }
     void start();
     void stop();
     void poll(const Handler& handler);
+    // After NeedsIdentity: the identity was prepared for pendingIp() (or it
+    // failed, which stops the server with `error`).
+    void identityReady(bool ok, const char* error);
 
     State state() const { return state_; }
     const std::string& ip() const { return ip_; }    // "192.168.1.20"
-    int port() const { return port_; }
-    std::string url() const;                          // "http://192.168.1.20/"
+    const std::string& pendingIp() const { return pendingIp_; }
+    int port() const { return port_; }                // the HTTPS port (443, or 8443)
+    int httpPort() const { return httpPort_; }        // the redirecting one (80, 8080; 0 if none)
+    std::string url() const;                          // "https://192.168.1.20/"
     const char* error() const { return error_; }
-    int connections() const { return (int)conns_.size(); }
+    int connections() const;
     bool busy() const;                                // a response is being sent
     // True once after the server was stopped by HOME, sleep or exit.
     bool takeStoppedByApt();
 
-private:
-    struct Conn {
-        int fd = -1;
-        std::string peer;
-        std::string in;
-        bool writing = false;
-        bool closing = false;   // response sent, waiting for the browser to close
-        std::string out;
-        size_t outPos = 0;
-        std::unique_ptr<Body> stream;
-        u64 lastActive = 0;
+    // Handshakes done, how many resumed a session, and the last full one's
+    // time (ms, from the first byte to the end).
+    struct Stats {
+        int full = 0, resumed = 0, failed = 0;
+        int lastFullMs = 0, lastResumedMs = 0, maxFullMs = 0;
+        int lastError = 0, lastErrorPhase = 0;   // mbedtls error that closed a connection, and when
     };
+    Stats stats() const;
+
+private:
+    struct Conn;
+    struct Plain;
 
     static void aptHookFn(APT_HookType hook, void* param);
-    bool openListener();
-    void closeListener();
-    void closeConn(Conn& c);
-    void respond(Conn& c, Response& res);
-    void readConn(Conn& c, const Handler& handler);
-    bool writeConn(Conn& c, u64 deadline);   // false when the response is all sent (or failed)
-    void drainConn(Conn& c);
+    static void workerMain(void* self);
+    bool startWorker(const std::string& ip);
+    void stopWorker();
+    void serve(const Handler& handler);
+
+    // Worker side.
+    void workerLoop();
+    bool acceptTls(u64 now);
+    bool acceptPlain(u64 now);
+    bool stepTls(Conn& c, u64 now, bool& progress);
+    bool stepPlain(Plain& p, u64 now, bool& progress);
+    void finishTls(Conn* c);
+    bool fail(Conn& c, int error);
 
     State state_ = State::Off;
     u32* socBuf_ = nullptr;
-    int listenFd_ = -1;
-    std::string ip_;
-    int port_ = 0;
+    Identity* identity_ = nullptr;
+    std::unique_ptr<TlsConfig> tls_;
+    int listenFd_ = -1, httpFd_ = -1;
+    std::string ip_, pendingIp_;
+    int port_ = 0, httpPort_ = 0;
     const char* error_ = "";
     u64 nextCheck_ = 0;
-    std::vector<std::unique_ptr<Conn>> conns_;
     aptHookCookie hook_;
     volatile bool stoppedByApt_ = false;
+
+    // Shared with the worker.
+    mutable LightLock lock_;
+    std::vector<Conn*> conns_;   // the worker adds, the main thread deletes (once closed)
+    Stats stats_;
+    Thread thread_ = nullptr;
+    volatile bool quit_ = false;
+
+    // Worker only.
+    std::vector<Conn*> live_;
+    std::vector<std::unique_ptr<Plain>> plain_;
 };
 
 } // namespace transfer

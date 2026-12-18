@@ -811,6 +811,11 @@ bool rekey(void (*switchKeys)(void* ctx, const Progress& progress), void* ctx, c
         if (r == secure::Read::Ok) blobs.emplace_back("expenses.json", std::move(data));
         else if (r != secure::Read::Missing) return false;
     }
+    {   // Transfer's HTTPS key and certificate (see apps/TransferTls): if it
+        // can't be read it's simply made again, so it never blocks the change.
+        std::string data;
+        if (secure::read("transfer-tls.pem", data) == secure::Read::Ok) blobs.emplace_back("transfer-tls.pem", std::move(data));
+    }
     // Voice memo audio is too big to hold: check it now, convert it file by
     // file (with the old key) once the new key is in place.
     if (!memos::checkBeforeRekey()) return false;
