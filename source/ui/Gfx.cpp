@@ -55,9 +55,13 @@ void Gfx::init()
     if (raw > 0 && real > 0) widthScale_ = real / raw;
 
     // Bundled font, smallest size first.
-    static const char* const kFiles[kFaces] = {"romfs:/font/ui-7.bcfnt", "romfs:/font/ui-10.bcfnt", "romfs:/font/ui-18.bcfnt"};
-    for (const char* file : kFiles) {
+    // ui-27 and ui-40 hold ASCII and a few symbols only, for big text.
+    static const char* const kFiles[kFaces] = {"romfs:/font/ui-7.bcfnt", "romfs:/font/ui-10.bcfnt", "romfs:/font/ui-18.bcfnt",
+                                               "romfs:/font/ui-27.bcfnt", "romfs:/font/ui-40.bcfnt"};
+    for (int k = 0; k < kFaces; k++) {
+        const char* file = kFiles[k];
         Face f;
+        f.limited = k >= 3;
         f.font = C2D_FontLoad(file);
         if (!f.font) continue;
         f.cellH = (float)C2D_FontGetInfo(f.font)->tglp->cellHeight;
@@ -71,8 +75,21 @@ void Gfx::init()
         float freal = 0;
         C2D_TextGetDimensions(&t, 1.0f, 1.0f, &freal, &h);
         if (fraw > 0 && freal > 0) f.widthScale = freal / fraw;
+        f.probeW = freal;
         faces_[faceCount_++] = f;
     }
+    // mkbcfnt sizes each sheet's cell from the characters in it, so letters
+    // fill ui-27/ui-40's cells more than ui-18's. citro2d draws every face in
+    // a 30 px cell at scale 1, so scale the big faces to make the same text
+    // as wide as from the largest full face.
+    const Face* ref = nullptr;
+    for (int i = 0; i < faceCount_; i++)
+        if (!faces_[i].limited) ref = &faces_[i];
+    if (ref && ref->probeW > 0)
+        for (int i = 0; i < faceCount_; i++)
+            if (faces_[i].limited && faces_[i].probeW > 0)
+                faces_[i].sizeFix = ref->probeW / faces_[i].probeW;   // citro2d draws every face in a 30 px cell
+
     C2D_TextBufClear(buf_);
 }
 
@@ -83,8 +100,36 @@ const Gfx::Face* Gfx::faceFor(float scale) const
     if (faceCount_ == 0) return nullptr;
     const float px = 30.0f * scale * kSizeAdjust;   // on-screen cell height
     for (int i = 0; i < faceCount_; i++)
-        if (faces_[i].cellH >= px * 0.97f) return &faces_[i];
+        if (faces_[i].cellH >= px * faces_[i].sizeFix * 0.97f) return &faces_[i];
     return &faces_[faceCount_ - 1];
+}
+
+const Gfx::Face* Gfx::faceFor(float scale, const char* s, size_t len) const
+{
+    const Face* f = faceFor(scale);
+    if (!f || !f->limited) return f;
+    // ASCII is always in the big faces; check the rest.
+    const std::string str(s, len);
+    for (size_t i = 0; i < len;) {
+        if ((unsigned char)s[i] < 0x80) { i++; continue; }
+        size_t n = 1;
+        const u32 cp = utf8::decode(str, i, &n);
+        i += n;
+        if (!hasGlyph(*f, cp)) {
+            const Face* full = fullFaceWith(f, cp);
+            if (full != f) return full;
+        }
+    }
+    return f;
+}
+
+const Gfx::Face* Gfx::fullFaceWith(const Face* f, u32 cp) const
+{
+    // The largest full face, if it has cp; otherwise cp is a system-font
+    // symbol, which f hands over just the same.
+    for (int k = faceCount_ - 1; k >= 0; k--)
+        if (!faces_[k].limited) return hasGlyph(faces_[k], cp) ? &faces_[k] : f;
+    return f;
 }
 
 bool Gfx::hasGlyph(const Face& f, u32 cp) const
@@ -126,6 +171,7 @@ float Gfx::charWidth(u32 cp, float scale) const
 {
     if (cp == '\n') return 0;
     const Face* f = faceFor(scale);
+    if (f && f->limited && cp >= 0x80 && !hasGlyph(*f, cp)) f = fullFaceWith(f, cp);
     if (f && hasGlyph(*f, cp))
         return C2D_FontGetCharWidthInfo(f->font, C2D_FontGlyphIndexFromCodePoint(f->font, cp))->charWidth * f->widthScale *
                faceScale(*f, scale);
@@ -389,7 +435,7 @@ float Gfx::text(const char* s, float x, float y, float scale, u32 color, Align a
 {
     std::string shortened;
     s = capped(s, kMaxLineBytes, shortened);
-    const Face* face = faceFor(scale);
+    const Face* face = faceFor(scale, s, strlen(s));
     // Common case: all in one font. Parse once, let citro2d align.
     bool single = true, first = true, mine0 = true;
     forRuns(s, face, [&](const char*, size_t, bool mine) {
@@ -429,7 +475,7 @@ void Gfx::textWrapped(const char* s, float x, float y, float scale, u32 color, f
     std::string shortened;
     s = capped(s, kMaxWrappedBytes, shortened);
     // citro2d wraps one font at a time: use ours unless a character needs the system font.
-    const Face* face = faceFor(scale);
+    const Face* face = faceFor(scale, s, strlen(s));
     bool all = face != nullptr;
     if (all) forRuns(s, face, [&](const char*, size_t, bool mine) { all = all && mine; });
     if (all) {
@@ -476,7 +522,7 @@ void Gfx::textWrapped(const char* s, float x, float y, float scale, u32 color, f
 
 float Gfx::textWidth(const char* s, float scale)
 {
-    const Face* face = faceFor(scale);
+    const Face* face = faceFor(scale, s, strlen(s));
     float w = 0;
     forRuns(s, face, [&](const char* run, size_t len, bool mine) { w += runWidth(run, len, mine ? face : nullptr, scale); });
     return w;

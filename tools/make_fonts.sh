@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds romfs/font/ui-{7,10,18}.bcfnt from Noto Sans (SIL Open Font License)
+# Builds romfs/font/ui-{7,10,18,27,40}.bcfnt from Noto Sans (SIL Open Font License)
 # with the devkitARM container's mkbcfnt. Needs google-noto-sans-fonts (Fedora)
 # or fonts-noto-core (Debian). Three sizes so text is always drawn from a
 # glyph sheet close to its on-screen size (sharp, not blurry or jagged).
@@ -22,6 +22,38 @@ mkdir -p romfs/font
 for pt in 7 10 18; do
   podman run --rm -v "$work":/w:z docker.io/devkitpro/devkitarm \
     /opt/devkitpro/tools/bin/mkbcfnt -s $pt -w /w/wl.txt -o /w/ui-$pt.bcfnt /w/main.ttf /w/math.ttf
+  cp "$work/ui-$pt.bcfnt" romfs/font/
+done
+# Two large sizes for big numbers and headings (streaks, countdowns, the
+# tuner's note...), so they aren't magnified from the 18 pt sheet. Only ASCII
+# and a few symbols: anything else in big text falls back to ui-18 (see
+# Gfx::faceFor). mkbcfnt makes every glyph cell as wide as the font's
+# overall bounding box, which Noto's widest glyphs make about 3 em; for these
+# characters 1.1 em is enough, so the copy used here says so. That keeps each
+# size to a single 1024x1024 sheet (512 KB). Their cells are a little shorter
+# for the letter size than ui-18's, so Gfx scales them to match (Face::sizeFix).
+python3 -I - "$work/big.txt" <<'PY'
+import sys
+r = list(range(0x20, 0x7F)) + [0xB0, 0xB7, 0xD7, 0x2013, 0x2014, 0x2022, 0x2026, 0x2212]
+open(sys.argv[1], "w").write(" ".join(map(str, r)))
+PY
+python3 -I - "$work/main.ttf" "$work/narrow.ttf" <<'PY'
+import struct, sys
+d = bytearray(open(sys.argv[1], "rb").read())
+tables = {}
+for i in range(struct.unpack(">H", d[4:6])[0]):
+    tag, _, off, _ = struct.unpack(">4sIII", d[12 + 16 * i:28 + 16 * i])
+    tables[tag] = off
+head, hhea = tables[b"head"], tables[b"hhea"]
+upem = struct.unpack(">H", d[head + 18:head + 20])[0]
+struct.pack_into(">h", d, head + 36, -int(0.1 * upem))   # xMin
+struct.pack_into(">h", d, head + 40, int(1.1 * upem))    # xMax
+struct.pack_into(">H", d, hhea + 10, int(1.1 * upem))    # advanceWidthMax
+open(sys.argv[2], "wb").write(d)
+PY
+for pt in 27 40; do
+  podman run --rm -v "$work":/w:z docker.io/devkitpro/devkitarm \
+    /opt/devkitpro/tools/bin/mkbcfnt -s $pt -w /w/big.txt -o /w/ui-$pt.bcfnt /w/narrow.ttf
   cp "$work/ui-$pt.bcfnt" romfs/font/
 done
 # License: the fonts' own copyright notices plus the SIL OFL 1.1 text (taken

@@ -87,15 +87,22 @@ private:
         u16 missing = 0;        // glyph index used for characters it lacks...
         u32 missingCp = 0;      // ...which is itself the glyph of this character (usually '?')
         float baseline = 0;     // baseline within the cell, as a fraction of its height
+        bool limited = false;   // a big size with only ASCII and a few symbols (see faceFor)
+        float probeW = 0;       // width of the calibration text at scale 1
+        float sizeFix = 1;      // so text is the same size from every face (see Gfx())
     };
-    static constexpr int kFaces = 3;
+    static constexpr int kFaces = 5;
     Face faces_[kFaces];
     int faceCount_ = 0;
     u16 sysMissing_ = 0;
     float sysBaseline_ = 0.8f;   // system font baseline, fraction of its cell
 
     const Face* faceFor(float scale) const;
-    float faceScale(const Face&, float scale) const { return scale * kSizeAdjust; }
+    // The face for drawing s: a limited (big) face only if it has every
+    // character of s that the full faces have; otherwise the largest full face.
+    const Face* faceFor(float scale, const char* s, size_t len) const;
+    const Face* fullFaceWith(const Face* f, u32 cp) const;
+    float faceScale(const Face& f, float scale) const { return scale * kSizeAdjust * f.sizeFix; }
     bool hasGlyph(const Face& f, u32 cp) const;
     // Splits s into runs drawn with the face (true) or the system font (false).
     template <typename F> void forRuns(const char* s, const Face* face, F&& fn) const;

@@ -364,8 +364,8 @@ memos as `.wav`). Writes are atomic, so a crash or dead battery can't leave a ha
 
 ## Text
 
-Folio draws text with its own copy of Noto Sans (in `romfs/font/`, three sizes so text
-stays sharp at any size; SIL Open Font License, see `romfs/font/LICENSE.txt`). The 3DS
+Folio draws text with its own copy of Noto Sans (in `romfs/font/`, five sizes so text
+stays sharp at any size, the two largest only for big numbers and headings; SIL Open Font License, see `romfs/font/LICENSE.txt`). The 3DS
 system font is only used for the button icons, so text looks the same on a console and in
 emulators that lack the system font. `tools/make_fonts.sh` rebuilds the fonts.
 
