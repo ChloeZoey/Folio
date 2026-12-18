@@ -111,6 +111,8 @@ SettingsScene::SettingsScene()
     countBackups();
 }
 
+void SettingsScene::selectAbout() { list_.setSelected(About); }
+
 void SettingsScene::countBackups()
 {
     // Listing reads the SD card (and waits for pending saves): not every frame.
@@ -315,9 +317,11 @@ void SettingsScene::drawTop(Gfx& g)
     }
     g.text("Data folder", 40, 162, 0.42f, kInkSoft);
     g.text("sdmc:/3ds/Folio/", 40, 177, 0.5f, kInk);
+    g.text("License", 256, 162, 0.42f, kInkSoft);
+    g.text("MIT (free software)", 256, 177, 0.5f, kInk);
     g.text(settings().encryptData ? "Personal data is encrypted" : "Data is stored as plain files", 40, 195, 0.42f, kInkSoft);
     // Folio is built on open-source software: credits and full licenses one tap away.
-    drawPrompt(g, 40, 211, "\uE000", "Open-source credits and licenses", kAccentDeep, 0.42f);
+    drawPrompt(g, 40, 211, "\uE000", "Folio's license and open-source credits", kAccentDeep, 0.42f);
 }
 
 void SettingsScene::drawBottom(Gfx& g)

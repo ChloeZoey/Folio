@@ -378,6 +378,12 @@ void debugAutoOpen(App& app)
         app.push(std::make_unique<NightstandScene>());
         return;
     }
+    if (strcmp(base, "about") == 0) {   // Settings with About Folio selected
+        auto s = std::make_unique<SettingsScene>();
+        s->selectAbout();
+        app.push(std::move(s));
+        return;
+    }
     if (strcmp(base, "advanced") == 0) { app.push(std::make_unique<AdvancedScene>()); return; }
     if (strcmp(base, "credits") == 0) {
         auto c = std::make_unique<CreditsScene>();

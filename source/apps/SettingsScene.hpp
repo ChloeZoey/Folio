@@ -13,6 +13,7 @@ void backUpNow(App& app);
 class SettingsScene : public Scene {
 public:
     SettingsScene();
+    void selectAbout();      // debug: select the About Folio row
     void update(App& app, const Input& in, float dt) override;
     void drawTop(Gfx& g) override;
     void drawBottom(Gfx& g) override;

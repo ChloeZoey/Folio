@@ -80,7 +80,8 @@ void CreditsScene::drawTop(Gfx& g)
     y = scroll_.text(g, c.usedFor, 28, y, 340, 0.44f, kInkSoft) + 6;
     y = scroll_.text(g, std::string("License: ") + c.license, 28, y, 340, 0.46f, kAccentDeep);
     y = scroll_.text(g, c.copyright, 28, y, 340, 0.42f, kInkSoft);
-    y = scroll_.text(g, c.url, 28, y, 340, 0.42f, kInkSoft) + 8;
+    if (*c.url) y = scroll_.text(g, c.url, 28, y, 340, 0.42f, kInkSoft);
+    y += 8;
     if (scroll_.visible(y, 1)) g.rect(28, y, 340, 1, inkA(0x20));
     y = scroll_.text(g, text_, 28, y + 8, 340, 0.4f, kInk);
     scroll_.end(g, y + 6);
