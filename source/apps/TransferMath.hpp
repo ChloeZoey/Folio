@@ -66,9 +66,35 @@ bool isPairCode(const std::string& s);
 
 // Whether a form post came from Folio's own pages. The browser's
 // Sec-Fetch-Site says so directly when it sends one; otherwise the Origin
-// must be this address. Some browsers send "Origin: null" for their own
-// pages, so "null" is only trusted together with Sec-Fetch-Site.
-bool formFromSelf(const std::string& origin, const std::string& secFetchSite, const std::string& host);
+// must be `self` (see httpsOrigin). Some browsers send "Origin: null" for
+// their own pages, so "null" is only trusted together with Sec-Fetch-Site.
+bool formFromSelf(const std::string& origin, const std::string& secFetchSite, const std::string& self);
+
+// ----------------------------------------------------------------- HTTPS
+// The site's origin as a browser names it: "https://192.168.1.20" on 443
+// (the default port is left out), "https://192.168.1.20:8443" otherwise.
+std::string httpsOrigin(const std::string& ip, int port);
+// The address shown on the 3DS: the origin and "/".
+inline std::string httpsUrl(const std::string& ip, int port) { return httpsOrigin(ip, port) + "/"; }
+// Whether a Host header names this server: the IP, or the IP with its port
+// (":443" too, which browsers leave out but other clients may send).
+bool hostMatches(const std::string& hostHeader, const std::string& ip, int port);
+
+// The whole reply of the plain-HTTP port: a redirect to the same path on
+// the HTTPS address. `head` is what the browser sent so far; "" while the
+// request line isn't complete yet (after 4 KB it answers anyway, with "/").
+// Odd paths are replaced by "/" (only printable ASCII is passed on).
+std::string httpsRedirect(const std::string& head, const std::string& ip, int httpsPort);
+
+// A certificate's subjectAltName extension value (DER) naming one IPv4
+// address: SEQUENCE { [7] OCTET STRING (4 bytes) }. Empty if `ip` isn't one.
+std::vector<uint8_t> subjectAltNameIp(const std::string& ip);
+// The first `bytes` bytes of a fingerprint in uppercase hex, in pairs
+// separated by spaces and groups of four by two spaces: "AB 12 CD 34  EF ..."
+// Chrome shows SHA-256 fingerprints with spaces, Firefox with colons.
+std::string fingerprintText(const uint8_t* hash, size_t bytes);
+// A certificate validity time, "YYYYMMDDhhmmss" (UTC), as mbedtls takes it.
+std::string x509Time(int64_t unixSeconds);
 
 // --------------------------------------------------------- pairing throttle
 // Wrong pairing codes: the first four are free, then each miss blocks

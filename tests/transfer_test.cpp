@@ -64,14 +64,19 @@ void testForms()
     expectTrue("form count", f.size() == 5);
     expectTrue("form empty string", parseForm("").empty());
     // Where a form post came from (a phone browser sent "Origin: null" from Folio's own page).
-    expectTrue("self: null origin, same-origin fetch", formFromSelf("null", "same-origin", "192.168.1.20"));
-    expectTrue("self: matching origin", formFromSelf("http://192.168.1.20", "", "192.168.1.20"));
-    expectTrue("self: no headers (old browser)", formFromSelf("", "", "192.168.1.20"));
-    expectTrue("self: typed or bookmarked", formFromSelf("", "none", "192.168.1.20"));
-    expectTrue("other: cross-site fetch", !formFromSelf("null", "cross-site", "192.168.1.20"));
-    expectTrue("other: same-site but other port", !formFromSelf("http://192.168.1.20:8000", "same-site", "192.168.1.20"));
-    expectTrue("other: foreign origin", !formFromSelf("http://evil.example", "", "192.168.1.20"));
-    expectTrue("other: null origin alone", !formFromSelf("null", "", "192.168.1.20"));
+    const std::string self = httpsOrigin("192.168.1.20", 443);
+    expectTrue("self: null origin, same-origin fetch", formFromSelf("null", "same-origin", self));
+    expectTrue("self: matching origin", formFromSelf("https://192.168.1.20", "", self));
+    expectTrue("self: matching origin, other port",
+               formFromSelf("https://192.168.1.20:8443", "", httpsOrigin("192.168.1.20", 8443)));
+    expectTrue("self: no headers (old browser)", formFromSelf("", "", self));
+    expectTrue("self: typed or bookmarked", formFromSelf("", "none", self));
+    expectTrue("other: cross-site fetch", !formFromSelf("null", "cross-site", self));
+    expectTrue("other: same-site but other port", !formFromSelf("https://192.168.1.20:8000", "same-site", self));
+    expectTrue("other: plain http origin", !formFromSelf("http://192.168.1.20", "", self));
+    expectTrue("other: port left on 8443", !formFromSelf("https://192.168.1.20", "", httpsOrigin("192.168.1.20", 8443)));
+    expectTrue("other: foreign origin", !formFromSelf("https://evil.example", "", self));
+    expectTrue("other: null origin alone", !formFromSelf("null", "", self));
 }
 
 void testText()
@@ -165,8 +170,49 @@ void testTar()
     expectTrue("tar size total", tarSize({1234, 0}) == 1024 + 512 + 1536 + 512);
 }
 
+void testHttps()
+{
+    expect("origin 443", httpsOrigin("10.0.0.2", 443), "https://10.0.0.2");
+    expect("origin 8443", httpsOrigin("10.0.0.2", 8443), "https://10.0.0.2:8443");
+    expect("url", httpsUrl("10.0.0.2", 443), "https://10.0.0.2/");
+    expectTrue("host plain", hostMatches("10.0.0.2", "10.0.0.2", 443));
+    expectTrue("host :443", hostMatches("10.0.0.2:443", "10.0.0.2", 443));
+    expectTrue("host :8443", hostMatches("10.0.0.2:8443", "10.0.0.2", 8443));
+    expectTrue("host other port", !hostMatches("10.0.0.2:80", "10.0.0.2", 443));
+    expectTrue("host other name", !hostMatches("evil.example", "10.0.0.2", 443));
+    expectTrue("host prefix", !hostMatches("10.0.0.21", "10.0.0.2", 443));
+
+    expect("redirect waits", httpsRedirect("GET /notes HTTP/1.1", "10.0.0.2", 443), "");
+    const std::string r = httpsRedirect("GET /notes?id=3 HTTP/1.1\r\nHost: 10.0.0.2\r\n", "10.0.0.2", 443);
+    expectTrue("redirect status", r.compare(0, 20, "HTTP/1.1 302 Found\r\n") == 0);
+    expectTrue("redirect location", r.find("\r\nLocation: https://10.0.0.2/notes?id=3\r\n") != std::string::npos);
+    expectTrue("redirect ends head", r.find("\r\n\r\n") != std::string::npos);
+    const std::string r2 = httpsRedirect("GET / HTTP/1.1\r\n", "10.0.0.2", 8443);
+    expectTrue("redirect 8443", r2.find("Location: https://10.0.0.2:8443/\r\n") != std::string::npos);
+    const std::string r3 = httpsRedirect("GET //evil.example/x HTTP/1.1\r\n", "10.0.0.2", 443);
+    expectTrue("redirect no other host", r3.find("Location: https://10.0.0.2/\r\n") != std::string::npos);
+    const std::string r4 = httpsRedirect("GET /a\"<b HTTP/1.1\r\n", "10.0.0.2", 443);
+    expectTrue("redirect odd path", r4.find("Location: https://10.0.0.2/\r\n") != std::string::npos);
+    const std::string r5 = httpsRedirect(std::string(5000, 'x'), "10.0.0.2", 443);
+    expectTrue("redirect garbage", r5.find("Location: https://10.0.0.2/\r\n") != std::string::npos);
+    const std::string r6 = httpsRedirect("GET /\x01x HTTP/1.1\r\n", "10.0.0.2", 443);
+    expectTrue("redirect control char", r6.find("Location: https://10.0.0.2/\r\n") != std::string::npos);
+
+    const std::vector<uint8_t> san = subjectAltNameIp("192.168.1.20");
+    expectTrue("san ip", san == std::vector<uint8_t>({0x30, 0x06, 0x87, 0x04, 192, 168, 1, 20}));
+    expectTrue("san bad", subjectAltNameIp("192.168.1").empty() && subjectAltNameIp("1.2.3.256").empty() &&
+                              subjectAltNameIp("1.2.3.4x").empty() && subjectAltNameIp("").empty());
+    const uint8_t h[10] = {0xAB, 0x01, 0xCD, 0x23, 0xEF, 0x45, 0x67, 0x89, 0x10, 0xff};
+    expect("fingerprint", fingerprintText(h, 8), "AB 01 CD 23  EF 45 67 89");
+    expect("x509 epoch", x509Time(0), "19700101000000");
+    expect("x509 time", x509Time(1797379199), "20261215235959");
+    expect("x509 leap", x509Time(951782400), "20000229000000");
+    expect("fingerprint 2", fingerprintText(h, 2), "AB 01");
+}
+
 int main()
 {
+    testHttps();
     testParse();
     testForms();
     testText();

@@ -251,10 +251,92 @@ bool sameSecret(const std::string& a, const std::string& b)
     return diff == 0;
 }
 
-bool formFromSelf(const std::string& origin, const std::string& secFetchSite, const std::string& host)
+bool formFromSelf(const std::string& origin, const std::string& secFetchSite, const std::string& self)
 {
     if (!secFetchSite.empty()) return secFetchSite == "same-origin" || secFetchSite == "none";
-    return origin.empty() || origin == "http://" + host;
+    return origin.empty() || origin == self;
+}
+
+std::string httpsOrigin(const std::string& ip, int port)
+{
+    return "https://" + ip + (port == 443 ? std::string() : ":" + std::to_string(port));
+}
+
+bool hostMatches(const std::string& h, const std::string& ip, int port)
+{
+    return h == ip || h == ip + ":" + std::to_string(port);
+}
+
+std::string httpsRedirect(const std::string& head, const std::string& ip, int httpsPort)
+{
+    const size_t eol = head.find("\r\n");
+    if (eol == std::string::npos && head.size() < 4096) return "";
+    // "GET /path HTTP/1.1": keep the path if it's plain.
+    std::string target = "/";
+    const std::string line = head.substr(0, eol == std::string::npos ? 0 : eol);
+    const size_t a = line.find(' ');
+    const size_t b = a == std::string::npos ? std::string::npos : line.find(' ', a + 1);
+    if (b != std::string::npos && b > a + 1 && line[a + 1] == '/' && b - a - 1 <= 1024) {
+        std::string t = line.substr(a + 1, b - a - 1);
+        bool plain = t.compare(0, 2, "//") != 0;   // "//host" would leave this address
+        for (char c : t) plain = plain && c > ' ' && c < 127 && c != '"' && c != '<' && c != '>' && c != '\\';
+        if (plain) target = t;
+    }
+    const std::string to = httpsOrigin(ip, httpsPort) + target;
+    const std::string body = "Folio is at " + to + "\n";
+    return "HTTP/1.1 302 Found\r\n"
+           "Location: " + to + "\r\n"
+           "Content-Type: text/plain; charset=utf-8\r\n"
+           "Content-Length: " + std::to_string(body.size()) + "\r\n"
+           "Connection: close\r\n"
+           "Cache-Control: no-store\r\n"
+           "\r\n" + body;
+}
+
+std::string x509Time(int64_t t)
+{
+    // Days to a civil date (Howard Hinnant's algorithm): no gmtime, so the
+    // host tests and the 3DS agree.
+    int64_t days = t / 86400, secs = t % 86400;
+    if (secs < 0) { secs += 86400; days--; }
+    days += 719468;
+    const int64_t era = (days >= 0 ? days : days - 146096) / 146097;
+    const int64_t doe = days - era * 146097;
+    const int64_t yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    const int64_t doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    const int64_t mp = (5 * doy + 2) / 153;
+    const int d = (int)(doy - (153 * mp + 2) / 5 + 1);
+    const int m = (int)(mp < 10 ? mp + 3 : mp - 9);
+    const int y = (int)(yoe + era * 400 + (m <= 2));
+    char buf[24];
+    snprintf(buf, sizeof buf, "%04d%02d%02d%02d%02d%02d", y, m, d, (int)(secs / 3600), (int)(secs / 60 % 60),
+             (int)(secs % 60));
+    return buf;
+}
+
+std::vector<uint8_t> subjectAltNameIp(const std::string& ip)
+{
+    unsigned v[4];
+    char tail;
+    if (sscanf(ip.c_str(), "%3u.%3u.%3u.%3u%c", &v[0], &v[1], &v[2], &v[3], &tail) != 4) return {};
+    std::vector<uint8_t> der = {0x30, 0x06, 0x87, 0x04};
+    for (unsigned x : v) {
+        if (x > 255) return {};
+        der.push_back((uint8_t)x);
+    }
+    return der;
+}
+
+std::string fingerprintText(const uint8_t* hash, size_t bytes)
+{
+    static const char* const kDigits = "0123456789ABCDEF";
+    std::string s;
+    for (size_t i = 0; i < bytes; i++) {
+        if (i) s += i % 4 == 0 ? "  " : " ";
+        s += kDigits[hash[i] >> 4];
+        s += kDigits[hash[i] & 15];
+    }
+    return s;
 }
 
 bool isPairCode(const std::string& s)
