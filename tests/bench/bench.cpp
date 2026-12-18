@@ -13,6 +13,7 @@
 #include <cstring>
 #include <functional>
 #include <jansson.h>
+#include <malloc.h>
 #include <new>
 #include <string>
 #include <sys/stat.h>
@@ -33,10 +34,25 @@
 #include "core/PrivateStore.hpp"
 #include "core/Crypto.hpp"
 #include "core/Date.hpp"
+#include "core/Json.hpp"
+#include "core/SecureMem.hpp"
 #include "core/Settings.hpp"
 #include "core/Storage.hpp"
 
 // ------------------------------------------------------------ heap tracking
+// These replace core/SecureMem.cpp's operator new/delete (which the bench
+// doesn't link), and zero freed blocks the same way, so the times include it.
+namespace secmem {
+void freeZeroed(void* p)
+{
+    if (!p) return;
+    zero(p, malloc_usable_size(p));
+    free(p);
+}
+void requestScrub() {}
+bool takeScrubRequest() { return false; }
+} // namespace secmem
+
 namespace {
 size_t g_live = 0, g_peak = 0;
 void* track(size_t n)
@@ -53,7 +69,7 @@ void untrack(void* q)
     if (!q) return;
     size_t* p = (size_t*)((char*)q - 16);
     g_live -= p[0];
-    free(p);
+    secmem::freeZeroed(p);
 }
 } // namespace
 void* operator new(size_t n) { if (void* p = track(n)) return p; throw std::bad_alloc(); }
@@ -335,6 +351,7 @@ int main()
 {
     const char* root = getenv("BENCH_ROOT");
     if (!root) { fprintf(stderr, "set BENCH_ROOT\n"); return 1; }
+    json::useZeroingAllocator();   // as the app does (core/SecureMem.hpp)
     storage::init();
     std::vector<uint8_t> key(32, 7);
 

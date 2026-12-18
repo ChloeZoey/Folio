@@ -6,11 +6,14 @@
 #include <cstdio>
 
 #include "apps/Services.hpp"
+#include "core/AppVault.hpp"
 #include "core/Backlight.hpp"
 #include "core/Clock.hpp"
 #include "core/Crypto.hpp"
 #include "core/DebugOpen.hpp"
+#include "core/Json.hpp"
 #include "core/Lock.hpp"
+#include "core/SecureMem.hpp"
 #include "core/Settings.hpp"
 #include "core/Sound.hpp"
 #include "core/Storage.hpp"
@@ -65,6 +68,9 @@ void setRunner(Runner runner, void* ctx)
 
 bool App::init()
 {
+    // Before any thread uses jansson (the storage writer, Transfer): every
+    // block it frees is zeroed first (core/SecureMem.hpp).
+    json::useZeroingAllocator();
     gfxInitDefault();
     gfxSet3D(true);
     C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
@@ -232,6 +238,14 @@ void App::lockNow()
 void App::update(float dt)
 {
     time_ += dt;
+    // Apps with their own password lock themselves after sleep, HOME or
+    // 2 minutes idle whatever is on top (their data is wiped right then, see
+    // AppVault::setOnLock). Dialogs, sheets and editors over the app may show
+    // its data: they close too, before anything else this frame (the lock
+    // screen pushed below comes after them).
+    if (AppVault::tickAll(input_.down || input_.touching || input_.held) && ops_.empty()) {
+        for (size_t i = stack_.size(); i > 1 && stack_[i - 1]->isOverlay(); i--) pop();
+    }
     // Lowest brightness while nightstand is on top (an alarm over it, or
     // leaving it, brings the user's brightness back).
     backlight::setDim(!stack_.empty() && stack_.back()->dimsScreens());
@@ -249,7 +263,8 @@ void App::update(float dt)
         awayStartMs_ = 0;
         if (away >= (u64)settings().lockAfterMinutes * 60000ULL) lockNow();
     }
-    if (toastTime_ > 0) toastTime_ -= dt;
+    if (secmem::takeScrubRequest()) gfx_.scrubText();   // something secret was on screen
+    if (toastTime_ > 0 && (toastTime_ -= dt) <= 0) secmem::wipe(toast_);   // it can name a login or account
     services::tick(*this);
 
     // C-stick quick menu: on the launcher and wherever START could leave the

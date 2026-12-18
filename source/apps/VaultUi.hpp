@@ -19,6 +19,7 @@
 
 #include "core/AppVault.hpp"
 #include "core/Scene.hpp"
+#include "core/SecureMem.hpp"
 #include "ui/Icons.hpp"
 
 class InputMethod;
@@ -62,7 +63,7 @@ private:
     Callback onDone_;
     std::vector<VaultExtra> extras_;
     std::unique_ptr<InputMethod> keyboard_;
-    std::string entry_, first_;
+    SecureString entry_, first_;   // wiped on every clear and when the screen closes
     std::string message_;
     bool reveal_ = false;
     int held_ = -1;        // bar button held: 0 Show, 1 More, 2 OK
@@ -120,7 +121,7 @@ struct GateSpec {
     std::vector<WarnSection> warning;      // the first-use warning (empty: none)
     std::string emptyText;                 // contents of a new, empty file
     std::string plainFile;                 // optional apps: their unprotected file ("journal.json")
-    std::function<std::string()> dump;     // optional apps: everything as text, for protecting
+    std::function<SecureString()> dump;    // optional apps: everything as text, for protecting
     std::function<bool(const std::string&)> writePlain;   // optional apps: back to the plain file
     std::vector<VaultExtra> extras;        // more for the "..." menu (Passwords: the generator)
     std::function<void()> onOpen;          // unlocked: load the data from the vault

@@ -40,10 +40,10 @@ std::unique_ptr<TextEditScene> privateEditor(const std::string& title, const std
     return ed;
 }
 
-std::string label(const otp::Account& a)
+SecureString label(const otp::Account& a)
 {
     if (!a.issuer.empty()) return a.issuer;
-    return a.name.empty() ? "Account" : a.name;
+    return a.name.empty() ? SecureString("Account") : a.name;
 }
 
 std::string zoneText()
@@ -101,7 +101,7 @@ std::vector<WarnSection> helpText()
                        "Folio's screen lock and data encryption on, Folio's layer is added on top."},
         {"Locks itself", "Asked every time you open it, after the console sleeps or goes to the HOME Menu, and "
                          "after 2 minutes without a tap or button press. The codes and secrets are wiped from memory "
-                         "when you leave."},
+                         "when it locks or you leave."},
     };
 }
 } // namespace
@@ -128,7 +128,7 @@ CodesScene::CodesScene()
               if (codesVault().demo()) codes::seedDemo();
               else codes::load();
           };
-          s.onClose = [] { codes::wipe(); };
+          s.onClose = [] { codes::wipe(); };   // also run the moment it locks (AppVault::setOnLock)
           return s;
       }())
 {

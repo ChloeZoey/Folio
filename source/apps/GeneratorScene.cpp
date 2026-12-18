@@ -6,7 +6,6 @@
 #include <cmath>
 #include <cstdio>
 #include <vector>
-#include <mbedtls/platform_util.h>
 
 #include "apps/VaultMath.hpp"
 #include "core/App.hpp"
@@ -81,11 +80,6 @@ pwgen::PhraseOptions phraseOptions()
     return o;
 }
 
-void zero(std::string& s)
-{
-    if (!s.empty()) mbedtls_platform_zeroize(&s[0], s.size());
-    s.clear();
-}
 } // namespace
 
 const std::vector<std::string>& passphraseWords()
@@ -154,7 +148,7 @@ GeneratorScene::GeneratorScene(Use onUse) : onUse_(std::move(onUse))
     generate();
 }
 
-GeneratorScene::~GeneratorScene() { zero(value_); }
+GeneratorScene::~GeneratorScene() { secmem::requestScrub(); }   // value_ wipes itself; the glyph buffers too
 
 double GeneratorScene::bits() const
 {
@@ -164,7 +158,7 @@ double GeneratorScene::bits() const
 
 void GeneratorScene::generate()
 {
-    zero(value_);
+    value_.wipe();
     error_.clear();
     const pwgen::ByteSource rnd = [](uint8_t* b, size_t n) { return crypto::secureRandom(b, n); };
     bool ok;
@@ -176,7 +170,7 @@ void GeneratorScene::generate()
         if (pwgen::classes(o).empty()) { error_ = "Pick at least one kind of character"; return; }
         ok = pwgen::generate(o, rnd, value_);
     }
-    if (!ok) { zero(value_); error_ = "No secure random numbers available"; }
+    if (!ok) { value_.wipe(); error_ = "No secure random numbers available"; }
 }
 
 void GeneratorScene::update(App& app, const Input& in, float)
@@ -220,7 +214,7 @@ void GeneratorScene::update(App& app, const Input& in, float)
     case Again: changed = false; break;
     case UseIt:
         if (!value_.empty() && onUse_) {
-            const std::string v = value_;
+            const SecureString v = value_;
             sound::play(Sfx::Success);
             app.pop();
             onUse_(app, v);

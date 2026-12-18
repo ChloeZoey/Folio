@@ -41,11 +41,25 @@ LockScene::LockScene(Mode mode, lock::Type type, std::string purpose, Callback o
 {
     if (mode_ == Unlock) lock::setShowing(true);
     if (type_ == lock::Password) keyboard_ = createPasswordKeyboard();
+    // Room for the longest entry up front: typing never moves it (and
+    // dots_ never moves: a pattern uses each of the 9 dots once at most).
+    entry_.reserve(kMaxPassword > kMaxPin ? kMaxPassword : kMaxPin);
+    dots_.reserve(9);
 }
 
 LockScene::~LockScene()
 {
     if (mode_ == Unlock) lock::setShowing(false);
+    clearEntry();   // entry_ and first_ also wipe themselves
+    secmem::requestScrub();   // a shown password may still be in the frame's glyph buffers
+}
+
+void LockScene::clearEntry()
+{
+    entry_.wipe();
+    entry_.reserve(kMaxPassword > kMaxPin ? kMaxPassword : kMaxPin);
+    secmem::zero(dots_.data(), dots_.size() * sizeof(int));
+    dots_.clear();
 }
 
 const char* LockScene::prompt() const
@@ -74,26 +88,26 @@ void LockScene::fail(const char* message)
 {
     message_ = message;
     shake_ = 0.4f;
-    entry_.clear();
-    dots_.clear();
+    clearEntry();
     sound::play(Sfx::Error);
 }
 
-std::string LockScene::patternString() const
+SecureString LockScene::patternString() const
 {
-    std::string s;
+    SecureString s;
+    s.reserve(32);
     for (size_t i = 0; i < dots_.size(); i++) s += (i ? "-" : "") + std::to_string(dots_[i]);
     return s;
 }
 
-std::string LockScene::currentSecret() const
+SecureString LockScene::currentSecret() const
 {
     return type_ == lock::Pattern ? patternString() : entry_;
 }
 
 void LockScene::submit(App&)
 {
-    const std::string secret = currentSecret();
+    const SecureString secret = currentSecret();
     if (type_ == lock::Pin && (int)entry_.size() < kMinPin) { fail("Use at least 4 digits"); return; }
     if (type_ == lock::Password && mode_ == Setup && (int)entry_.size() < kMinPassword) {
         fail("Use at least 4 characters");
@@ -105,12 +119,11 @@ void LockScene::submit(App&)
     if (mode_ == Setup) {
         if (first_.empty()) {
             first_ = secret;
-            entry_.clear();
-            dots_.clear();
+            clearEntry();
             message_.clear();
             sound::play(Sfx::Tap);
         } else if (secret != first_) {
-            first_.clear();
+            first_.wipe();
             fail("Those didn't match. Start over.");
         } else {
             checking_ = 2;   // finish next frames (shows "Saving...")
@@ -155,7 +168,7 @@ void LockScene::updatePin(App& app, const Input& in)
 
 void LockScene::updatePattern(App& app, const Input& in)
 {
-    if (in.touchDown) { dots_.clear(); tracing_ = true; message_.clear(); }
+    if (in.touchDown) { clearEntry(); tracing_ = true; message_.clear(); }
     if (tracing_ && in.touching) {
         fingerX_ = in.x;
         fingerY_ = in.y;
@@ -175,7 +188,7 @@ void LockScene::update(App& app, const Input& in, float dt)
     if (shake_ > 0) shake_ -= dt;
 
     if (checking_ > 0 && --checking_ == 0) {
-        const std::string secret = currentSecret();
+        const SecureString secret = currentSecret();
         if (mode_ == Setup) { finish(app, true, secret); return; }
         bool right = false;
         app.runBusy(mode_ == Unlock ? "Unlocking" : "Checking",

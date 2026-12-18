@@ -12,6 +12,7 @@
 
 #include "core/Lock.hpp"
 #include "core/Scene.hpp"
+#include "core/SecureMem.hpp"
 
 class InputMethod;
 
@@ -38,9 +39,10 @@ private:
     void updatePattern(App& app, const Input& in);
     void updatePassword(App& app, const Input& in, float dt);
     void drawPassword(Gfx& g, float sx);
-    std::string currentSecret() const;
+    SecureString currentSecret() const;
     void addDot(int d);
-    std::string patternString() const;
+    SecureString patternString() const;
+    void clearEntry();
     const char* prompt() const;
 
     Mode mode_;
@@ -48,12 +50,12 @@ private:
     std::string purpose_;
     Callback onDone_;
 
-    std::string entry_;             // PIN digits or password
+    SecureString entry_;            // PIN digits or password (wipes itself)
     std::unique_ptr<InputMethod> keyboard_;   // password
     bool reveal_ = false;           // password shown as text
     int heldBar_ = -1;              // password bar button held (0 Show, 1 OK)
-    std::vector<int> dots_;         // pattern
-    std::string first_;             // Setup: first entry, awaiting confirmation
+    std::vector<int> dots_;         // pattern (zeroed when cleared)
+    SecureString first_;            // Setup: first entry, awaiting confirmation
     std::string message_;
     float shake_ = 0;
     int checking_ = 0;              // frames until the (slow) check runs

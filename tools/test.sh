@@ -39,9 +39,28 @@ $CXX -Itests/stubs -Isource tests/transfer_test.cpp source/apps/TransferMath.cpp
 $CXX -O2 -Isource tests/vault_test.cpp source/apps/VaultMath.cpp -o "$out/vault_test"
 "$out/vault_test"
 # The vault file format needs OpenSSL's libcrypto as a stand-in for mbedtls.
+has_crypto=false
 if echo 'int main(){}' | g++ -x c++ - -lcrypto -o "$out/has_crypto" 2>/dev/null; then
+  has_crypto=true
   $CXX -Isource tests/vaultfile_test.cpp source/apps/VaultFile.cpp -lcrypto -o "$out/vaultfile_test"
   "$out/vaultfile_test"
 else
   echo "vaultfile_test: skipped (needs OpenSSL's libcrypto, e.g. openssl-devel / libssl-dev)"
+fi
+# Wiping secrets (a vault unlocked, edited, saved and locked leaves nothing in
+# freed or live heap memory): needs libcrypto and jansson. If jansson's headers
+# aren't installed (jansson-devel / libjansson-dev), JANSSON_INCLUDE=<dir with
+# jansson.h> works with just the library (libjansson.so.4).
+jinc=${JANSSON_INCLUDE:+-I$JANSSON_INCLUDE}
+jlib=""
+for l in -ljansson -l:libjansson.so.4; do
+  if echo 'int main(){}' | g++ -x c++ - $l -o "$out/has_jansson" 2>/dev/null; then jlib=$l; break; fi
+done
+if $has_crypto && [ -n "$jlib" ] && echo '#include <jansson.h>' | g++ -x c++ $jinc -fsyntax-only - 2>/dev/null; then
+  # --wrap: the test sees every malloc and free Folio's code makes.
+  $CXX -O2 -Isource $jinc tests/wipe_test.cpp source/core/SecureMem.cpp source/apps/VaultFile.cpp \
+    source/apps/VaultJson.cpp source/apps/VaultMath.cpp -lcrypto $jlib -Wl,--wrap=malloc,--wrap=free -o "$out/wipe_test"
+  "$out/wipe_test"
+else
+  echo "wipe_test: skipped (needs jansson and OpenSSL's libcrypto; see tools/test.sh)"
 fi

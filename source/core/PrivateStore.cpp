@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "core/Crypto.hpp"
+#include "core/SecureMem.hpp"
 #include "core/Settings.hpp"
 #include "core/Storage.hpp"
 
@@ -22,7 +23,7 @@ bool isEncryptedFile(const std::string& name)
 
 Read read(const std::string& name, std::string& out, const std::vector<uint8_t>& key)
 {
-    out.clear();
+    secmem::wipe(out);
     std::vector<unsigned char> bytes;
     if (!storage::exists(storage::path(name))) return Read::Missing;
     if (!storage::readBytes(storage::path(name), bytes)) return Read::Corrupt;
@@ -59,16 +60,19 @@ bool writeLater(const std::string& name, std::function<bool(std::string& text)> 
     if (encrypt) key = crypto::dataKey();
     return storage::writeLater(storage::path(name), [make = std::move(make), key = std::move(key), encrypt](
                                                         std::vector<unsigned char>& out) mutable {
-        std::string text;
+        // The text is wiped as soon as it is written or sealed (for a vault
+        // it is already sealed with the app's key; for other files it may be
+        // plain personal data).
+        SecureString text;
         if (!make(text)) return false;
         if (!encrypt) {
             out.assign(text.begin(), text.end());
             return true;
         }
         std::vector<uint8_t> sealed = crypto::seal(key, text);
-        std::fill(key.begin(), key.end(), 0);
+        secmem::wipe(key);
+        text.wipe();
         if (sealed.empty()) return false;
-        std::string().swap(text);
         out.reserve(4 + sealed.size());
         out.assign(kMagic, kMagic + 4);
         out.insert(out.end(), sealed.begin(), sealed.end());

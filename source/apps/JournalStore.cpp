@@ -8,8 +8,8 @@
 #include "core/AppVault.hpp"
 #include "core/Json.hpp"
 #include "core/Storage.hpp"
-#include <mbedtls/platform_util.h>
 #include "core/PrivateStore.hpp"
+#include "core/SecureMem.hpp"
 
 namespace journal {
 
@@ -23,13 +23,7 @@ bool g_locked = false;    // protected and not unlocked: nothing loaded, nothing
 
 AppVault& vault() { return AppVault::get(AppVault::Journal); }
 
-void zero(std::string& s)
-{
-    if (!s.empty()) mbedtls_platform_zeroize(&s[0], s.size());
-    s.clear();
-}
-
-std::string serialize(const std::vector<JournalEntry>& entries)
+SecureString serialize(const std::vector<JournalEntry>& entries)
 {
     json::Ref root(json_array());
     for (const JournalEntry& e : entries) {
@@ -42,9 +36,8 @@ std::string serialize(const std::vector<JournalEntry>& entries)
     }
     char* dumped = json_dumps(root.get(), JSON_INDENT(1) | JSON_PRESERVE_ORDER);
     if (!dumped) return "";
-    std::string text = dumped;
-    mbedtls_platform_zeroize(dumped, strlen(dumped));
-    free(dumped);
+    SecureString text(dumped);
+    json::freeText(dumped);   // zeroed, then freed
     return text;
 }
 
@@ -58,7 +51,7 @@ void load()
 {
     g_loaded = true;
     g_blocked = g_locked = g_protected = false;
-    std::string text;
+    SecureString text;
     if (vault().onCard()) {
         // Protected: the plain file is never read (or written).
         g_protected = true;
@@ -75,7 +68,8 @@ void load()
     }
     json_error_t err;
     json::Ref root(json_loadb(text.data(), text.size(), 0, &err));
-    zero(text);
+    text.wipe();
+    secmem::zero(&err, sizeof err);   // an error message can quote the text
     if (!root || !json_is_array(root.get())) {
         g_blocked = true;
         return;
@@ -87,7 +81,8 @@ void load()
         JournalEntry e;
         e.date = (int)json::integer(v, "date");
         e.mood = std::clamp((int)json::integer(v, "mood"), 0, kMoods);
-        e.text = json::str(v, "text");
+        json_t* t = json_object_get(v, "text");
+        if (json_is_string(t)) e.text.assign(json_string_value(t), json_string_length(t));
         e.modified = json::integer(v, "modified");
         if (e.date <= 0) continue;
         if (!seen.insert(e.date).second) continue;   // one per day
@@ -108,9 +103,8 @@ void save()
     all();
     if (g_blocked || g_locked) return;
     if (g_protected) {   // sealed with the Journal password on the storage worker
-        std::string text = serialize(g_entries);
+        const SecureString text = serialize(g_entries);
         if (!text.empty()) vault().write(text);
-        zero(text);
         return;
     }
     // Copied now, written out on the storage worker (see secure::writeLater).
@@ -170,21 +164,19 @@ bool locked()
 
 void unload()
 {
-    for (JournalEntry& e : g_entries) zero(e.text);
-    std::vector<JournalEntry>().swap(g_entries);
+    for (JournalEntry& e : g_entries) e.text.wipe();
+    std::vector<JournalEntry>().swap(g_entries);   // freed: zeroed by operator delete
     g_loaded = false;
 }
 
-std::string toText() { return serialize(all()); }
+SecureString toText() { return serialize(all()); }
 
 bool writePlainFile(const std::string& text)
 {
     if (!secure::write(kFile, text)) return false;
     storage::flush();
-    std::string back;
-    const bool ok = secure::read(kFile, back) == secure::Read::Ok && back == text;
-    zero(back);
-    return ok;
+    SecureString back;
+    return secure::read(kFile, back) == secure::Read::Ok && back == text;
 }
 
 } // namespace journal

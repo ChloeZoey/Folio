@@ -5,6 +5,7 @@
 #include <cstring>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "apps/AppRegistry.hpp"
 #include "apps/CodesScene.hpp"
@@ -14,6 +15,7 @@
 #include "apps/VaultMath.hpp"
 #include "apps/VaultStore.hpp"
 #include "core/AppVault.hpp"
+#include "core/Json.hpp"
 #include "apps/StressData.hpp"
 #include "apps/DataStores.hpp"
 #include "apps/ExpenseStore.hpp"
@@ -282,6 +284,33 @@ std::string cryptoSelfTest()
               "vault-tamper");
     }
 
+    // Freed memory is zeroed (core/SecureMem.hpp): operator delete and jansson,
+    // on newlib's allocator. (Peeking at freed blocks: newlib keeps its list
+    // links at the start and a size word at the end, so only the middle is checked.)
+    {
+        auto middleClean = [](const volatile char* p, int from, int to) {
+            for (int i = from; i < to; i++) if (p[i]) return false;
+            return true;
+        };
+        char* p = new char[64];
+        for (int i = 0; i < 64; i++) ((volatile char*)p)[i] = 'S';   // (not a dead store to drop)
+        delete[] p;
+        check(middleClean(p, 8, 56), "wipe-delete");
+        json_t* j = json_string("SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS");
+        const char* v = json_string_value(j);
+        json_decref(j);
+        check(middleClean(v, 8, 56), "wipe-json");
+    }
+    // What zeroing costs: 4 MB freed in 64 KB blocks.
+    u64 wipeUs = 0;
+    {
+        std::vector<char*> blocks;
+        for (int i = 0; i < 64; i++) { blocks.push_back(new char[65536]); memset(blocks.back(), 1, 65536); }
+        const u64 w0 = svcGetSystemTick();
+        for (char* b : blocks) delete[] b;
+        wipeUs = (svcGetSystemTick() - w0) / (SYSCLOCK_ARM11 / 1000000);
+    }
+
     const u64 t0 = osGetTime();
     crypto::pbkdf2("123456", crypto::randomBytes(16), settings().lockIterations, 32);
     const u64 ms = osGetTime() - t0;
@@ -289,10 +318,11 @@ std::string cryptoSelfTest()
     crypto::pbkdf2("selftest password", crypto::randomBytes(16), (int)vaultfile::kIterations, 32);
     const u64 msVault = osGetTime() - t1;
 
-    char buf[200];
-    snprintf(buf, sizeof buf, "%d/%d passed%s%s\nPBKDF2 x%d: %llu ms\nApp vault x%d: %llu ms", pass, total,
-             failed.empty() ? "" : "\nFailed:", failed.c_str(), settings().lockIterations, (unsigned long long)ms,
-             (int)vaultfile::kIterations, (unsigned long long)msVault);
+    char buf[240];
+    snprintf(buf, sizeof buf, "%d/%d passed%s%s\nPBKDF2 x%d: %llu ms\nApp vault x%d: %llu ms\nFreeing 4 MB (zeroed): %llu ms",
+             pass, total, failed.empty() ? "" : "\nFailed:", failed.c_str(), settings().lockIterations,
+             (unsigned long long)ms, (int)vaultfile::kIterations, (unsigned long long)msVault,
+             (unsigned long long)(wipeUs / 1000));
     return buf;
 }
 } // namespace

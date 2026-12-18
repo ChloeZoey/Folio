@@ -2,11 +2,11 @@
 
 #include <3ds.h>
 #include <algorithm>
-#include <mbedtls/platform_util.h>
 
 #include "core/Clock.hpp"
 #include "core/Crypto.hpp"
 #include "core/PrivateStore.hpp"
+#include "core/SecureMem.hpp"
 #include "core/Settings.hpp"
 #include "core/Storage.hpp"
 
@@ -27,12 +27,6 @@ void hookOnce()
     if (g_hooked) return;
     aptHook(&g_hook, aptCallback, nullptr);
     g_hooked = true;
-}
-
-void zero(std::string& s)
-{
-    if (!s.empty()) mbedtls_platform_zeroize(&s[0], s.size());
-    s.clear();
 }
 } // namespace
 
@@ -106,30 +100,39 @@ void AppVault::noteSuccess()
     if (!demo_) s.save();
 }
 
+void AppVault::wipeKey() { secmem::wipe(key_); }
+
+void AppVault::opened(vaultfile::Key& key, const vaultfile::Header& h)
+{
+    wipeKey();
+    key_.swap(key);
+    header_ = h;
+    open_ = true;
+    lockedItself_ = false;
+    lastInputMs_ = rtc::nowMs();
+    awayEpoch_ = g_awayEpoch;
+}
+
 AppVault::Result AppVault::unlock(const std::string& password, const Progress& progress)
 {
     close();
     if (secondsBlocked() > 0) return Result::Throttled;
-    std::string inner;
+    std::string inner;   // still sealed with the app's key
     Result why = Result::Ok;
     if (!readInner(inner, why)) return why;
     vaultfile::Header h;
     size_t len = 0;
     if (!vaultfile::parseHeader(inner, h, len)) return Result::Damaged;
     vaultfile::Key key = crypto::pbkdf2(password, h.salt, (int)h.iterations, 32, progress);
-    std::string plain;
+    SecureString plain;
     if (vaultfile::open(crypto(), key, inner, plain) != vaultfile::Open::Ok) {
-        mbedtls_platform_zeroize(key.data(), key.size());
+        secmem::wipe(key);
         noteFailure();
         return Result::Wrong;
     }
-    zero(plain);
+    plain.wipe();
     noteSuccess();
-    key_.swap(key);
-    header_ = h;
-    open_ = true;
-    lastInputMs_ = rtc::nowMs();
-    awayEpoch_ = g_awayEpoch;
+    opened(key, h);
     return Result::Ok;
 }
 
@@ -144,10 +147,10 @@ bool AppVault::verify(const std::string& password, const Progress& progress)
     size_t len = 0;
     if (!vaultfile::parseHeader(inner, h, len)) return false;
     vaultfile::Key key = crypto::pbkdf2(password, h.salt, (int)h.iterations, 32, progress);
-    std::string plain;
+    SecureString plain;
     const bool ok = vaultfile::open(crypto(), key, inner, plain) == vaultfile::Open::Ok;
-    mbedtls_platform_zeroize(key.data(), key.size());
-    zero(plain);
+    secmem::wipe(key);
+    plain.wipe();
     if (ok) noteSuccess();
     else noteFailure();
     return ok;
@@ -155,7 +158,7 @@ bool AppVault::verify(const std::string& password, const Progress& progress)
 
 bool AppVault::read(std::string& plain) const
 {
-    plain.clear();
+    secmem::wipe(plain);
     if (!open_ || demo_) return false;
     std::string inner;
     Result why;
@@ -167,11 +170,14 @@ bool AppVault::write(const std::string& plain)
 {
     if (demo_) return true;   // screenshots: nothing reaches the card
     if (!open_ || key_.size() != 32) return false;
-    // Sealed on the storage worker from copies; PrivateStore adds the outer layer.
-    return secure::writeLater(file_, [key = key_, header = header_, plain = std::string(plain)](std::string& text) mutable {
+    // Sealed on the storage worker from copies, wiped there as soon as the
+    // ciphertext is made; PrivateStore adds the outer layer. (A save replaced
+    // by a later one before it ran is dropped: its copies are wiped as they
+    // are freed, the text by SecureString, the key by operator delete.)
+    return secure::writeLater(file_, [key = key_, header = header_, plain = SecureString(plain)](std::string& text) mutable {
         text = vaultfile::seal(crypto(), key, header, plain);
-        mbedtls_platform_zeroize(key.data(), key.size());
-        zero(plain);
+        secmem::wipe(key);
+        plain.wipe();
         return !text.empty();
     });
 }
@@ -189,22 +195,17 @@ bool AppVault::create(const std::string& password, const std::string& plain, con
     storage::flush();
     // Read it back before anyone relies on it (and before an old copy is removed).
     if (ok) {
-        std::string back, check;
+        std::string back;
+        SecureString check;
         Result why;
         ok = readInner(back, why) && vaultfile::open(crypto(), key, back, check) == vaultfile::Open::Ok && check == plain;
-        zero(check);
     }
-    zero(inner);
     if (!ok) {
-        mbedtls_platform_zeroize(key.data(), key.size());
+        secmem::wipe(key);
         return false;
     }
-    close();
-    key_.swap(key);
-    header_ = h;
-    open_ = true;
-    lastInputMs_ = rtc::nowMs();
-    awayEpoch_ = g_awayEpoch;
+    // Not close(): the app stays open (a changed password), its data loaded.
+    opened(key, h);
     noteSuccess();
     return true;
 }
@@ -212,13 +213,11 @@ bool AppVault::create(const std::string& password, const std::string& plain, con
 bool AppVault::changePassword(const std::string& newPassword, const Progress& progress)
 {
     if (demo_) return true;
-    std::string plain;
+    SecureString plain;
     if (!read(plain)) return false;
     // create() writes the new file over the old one atomically, and only
     // switches to the new key after reading it back.
-    const bool ok = create(newPassword, plain, progress);
-    zero(plain);
-    return ok;
+    return create(newPassword, plain, progress);
 }
 
 bool AppVault::removeFile()
@@ -233,10 +232,13 @@ bool AppVault::removeFile()
 
 void AppVault::close()
 {
-    if (!key_.empty()) mbedtls_platform_zeroize(key_.data(), key_.size());
-    key_.clear();
+    const bool was = open_;
+    wipeKey();
     open_ = false;
     demo_ = false;
+    if (!was) return;
+    secmem::requestScrub();      // its text may still be in the frame's glyph buffers
+    if (onLock_) onLock_();      // the decrypted data, now (not when the app is next on top)
 }
 
 bool AppVault::keepAlive(bool hadInput)
@@ -245,6 +247,7 @@ bool AppVault::keepAlive(bool hadInput)
     const uint64_t now = rtc::nowMs();
     if (demo_) { lastInputMs_ = now; return true; }   // screenshots never time out
     if (awayEpoch_ != g_awayEpoch || now - lastInputMs_ > (uint64_t)kIdleSeconds * 1000ULL) {
+        lockedItself_ = true;
         close();
         return false;
     }
@@ -252,9 +255,20 @@ bool AppVault::keepAlive(bool hadInput)
     return true;
 }
 
+bool AppVault::tickAll(bool hadInput)
+{
+    bool closed = false;
+    for (int id = Passwords; id <= Expenses; id++) {
+        AppVault& v = get((Id)id);
+        if (v.open_ && !v.keepAlive(hadInput)) closed = true;
+    }
+    return closed;
+}
+
 void AppVault::openDemo()
 {
     close();
+    lockedItself_ = false;
     demo_ = true;
     open_ = true;
     lastInputMs_ = rtc::nowMs();

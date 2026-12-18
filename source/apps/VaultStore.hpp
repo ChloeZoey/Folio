@@ -12,14 +12,15 @@
 #include <vector>
 
 #include "apps/VaultMath.hpp"
+#include "core/SecureMem.hpp"
 
-struct Login {
+struct Login {                // the strings wipe themselves (core/SecureMem.hpp)
     int id = 0;
-    std::string title;      // "Library card"
-    std::string username;
-    std::string password;
-    std::string website;
-    std::string notes;
+    SecureString title;       // "Library card"
+    SecureString username;
+    SecureString password;
+    SecureString website;
+    SecureString notes;
     long long modified = 0;   // console-clock ms
 };
 
@@ -51,8 +52,8 @@ void seedDemo();
 }
 
 namespace vault {
-// Overwrite a string's characters before freeing it (best effort).
-void wipe(std::string& s);
+// Zero everything a string holds (its whole buffer) and empty it.
+inline void wipe(std::string& s) { secmem::wipe(s); }
 // mbedtls HMAC for otp::hotp/totp.
 bool hmac(otp::Algo algo, const uint8_t* key, size_t keyLen, const uint8_t* msg, size_t msgLen, uint8_t* out,
           size_t* outLen);

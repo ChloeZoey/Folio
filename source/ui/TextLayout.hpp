@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+#include "core/SecureMem.hpp"
+
 class Gfx;
 
 class TextLayout {
@@ -24,6 +26,6 @@ public:
 
 private:
     std::vector<Line> lines_;
-    std::string text_;
+    SecureString text_;   // a copy of what was laid out (it may be a password): wipes itself
     float width_ = -1, scale_ = -1;
 };
