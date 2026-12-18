@@ -63,7 +63,6 @@ struct Loader::Impl {
     std::atomic<bool> quit{false}, failed{false};
     std::atomic<int> readyBlocks{0};
     size_t blocks = 0;
-    std::vector<int16_t> buf;
 
     bool decodeBlock(size_t i)
     {
@@ -93,7 +92,7 @@ struct Loader::Impl {
                 if (!self->quit.load()) self->failed.store(true);
                 break;
             }
-            svcSleepThread(0);   // a chance for equal-priority threads (the SD writer)
+            svcSleepThread(0);   // a chance for threads at the same priority (the handwriting preload)
         }
         self->r.close();
     }
@@ -137,8 +136,12 @@ float Loader::progress() const
 
 // ============================================================== compressor
 namespace {
-LightLock g_lock;                   // everything below; and the "commit" step
-bool g_lockInit = false;
+// Everything below, and the step that swaps the files. Set up before main()
+// (a download's thread and the main loop may both be first to use it).
+LightLock g_lock;
+struct LockInit {
+    LockInit() { LightLock_Init(&g_lock); }
+} g_lockInit;
 std::deque<int> g_queue;
 Thread g_thread = nullptr;
 bool g_running = false;             // the thread hasn't finished its loop
@@ -151,14 +154,7 @@ int g_doneTotal = 0;
 int g_reportDone = 0, g_reportFailed = 0;
 long long g_reportSaved = 0;
 
-LightLock& lock()
-{
-    if (!g_lockInit) {
-        LightLock_Init(&g_lock);
-        g_lockInit = true;
-    }
-    return g_lock;
-}
+LightLock& lock() { return g_lock; }
 
 bool cancelled(int id) { return g_stop.load() || g_cancelId.load() == id; }
 
@@ -385,11 +381,7 @@ void takeCompressReport(int& done, long long& saved, int& failed)
     g_reportSaved = 0;
 }
 
-CompressHold::CompressHold()
-{
-    lock();
-    g_holds.fetch_add(1);
-}
+CompressHold::CompressHold() { g_holds.fetch_add(1); }
 
 CompressHold::~CompressHold() { g_holds.fetch_sub(1); }
 
