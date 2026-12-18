@@ -41,6 +41,16 @@ constexpr Rect kRects[kBtnCount] = {
 
 const char* const kStringNames[6] = {"E2", "A2", "D3", "G3", "B3", "E4"};
 
+// A - or + button with a bold sign (the font's are tiny at button size).
+void stepButton(Gfx& g, const Rect& r, bool plus, bool held, u32 accent)
+{
+    drawButton(g, r.x, r.y, r.w, r.h, "", held, accent);
+    const float cx = r.x + r.w * 0.5f, cy = r.y + r.h * 0.5f + (held ? 2 : 0);
+    const float len = std::min(18.0f, r.h * 0.5f), t = len > 14 ? 3.5f : 3;
+    g.rect(cx - len * 0.5f, cy - t * 0.5f, len, t, kWhite);
+    if (plus) g.rect(cx - t * 0.5f, cy - len * 0.5f, t, len, kWhite);
+}
+
 u32 needleColor(float cents)
 {
     const float a = std::fabs(cents);
@@ -247,7 +257,7 @@ void TunerScene::drawTunerTop(Gfx& g)
     g.setDepth(depth::kContent);
 
     // The meter: an arc of ticks from -50 to +50 cents.
-    const float cx = 200, cy = 236, r = 132;
+    const float cx = 200, cy = 238, r = 118;
     auto angle = [](float c) { return 1.5f * kPi + std::clamp(c, -50.0f, 50.0f) / 50.0f * (kPi / 3); };
     g.pie(cx, cy, r, angle(-kInTune), angle(kInTune), fade(kGood, has && std::fabs(note.cents) <= kInTune ? 0.35f : 0.15f), 8);
     for (int c = -50; c <= 50; c += 5) {
@@ -278,10 +288,10 @@ void TunerScene::drawTunerTop(Gfx& g)
         char buf[32];
         if (std::fabs(note.cents) <= kInTune) snprintf(buf, sizeof buf, "In tune");
         else snprintf(buf, sizeof buf, "%+.0f cents", note.cents);
-        g.text(buf, cx, 108, 0.6f, col, Align::Center);
+        g.text(buf, cx, 94, 0.55f, col, Align::Center);
     } else {
         g.text("-", cx, 34, 1.9f, inkA(0x40), Align::Center);
-        g.text(micOk_ ? "Play a note" : "No microphone", cx, 108, 0.55f, kInkSoft, Align::Center);
+        g.text(micOk_ ? "Play a note" : "No microphone", cx, 94, 0.55f, kInkSoft, Align::Center);
     }
     g.setDepth(depth::kContent);
     char buf[32];
@@ -331,10 +341,8 @@ void TunerScene::drawTunerBottom(Gfx& g)
     snprintf(buf, sizeof buf, "A4 = %d Hz", a4_);
     g.text(buf, 160, 64, 0.8f, a4_ == 440 ? kInk : kAccentTuner, Align::Center);
     g.text(a4_ == 440 ? "Standard" : "SELECT: back to 440", 160, 92, 0.38f, kInkSoft, Align::Center);
-    drawButton(g, kRects[A4Minus].x, kRects[A4Minus].y, kRects[A4Minus].w, kRects[A4Minus].h, "-", held_ == A4Minus,
-               kAccentTuner);
-    drawButton(g, kRects[A4Plus].x, kRects[A4Plus].y, kRects[A4Plus].w, kRects[A4Plus].h, "+", held_ == A4Plus,
-               kAccentTuner);
+    stepButton(g, kRects[A4Minus], false, held_ == A4Minus, kAccentTuner);
+    stepButton(g, kRects[A4Plus], true, held_ == A4Plus, kAccentTuner);
 
     // Guitar strings in standard tuning; the nearest lights up.
     g.text("Guitar strings", 14, 120, 0.42f, kInkSoft);
@@ -365,18 +373,14 @@ void TunerScene::drawMetronomeBottom(Gfx& g)
     snprintf(buf, sizeof buf, "%d", bpm_);
     g.text(buf, 160, 50, 1.2f, kInk, Align::Center);
     g.text("BPM (hold - / + to go faster)", 160, 98, 0.38f, kInkSoft, Align::Center);
-    drawButton(g, kRects[BpmMinus].x, kRects[BpmMinus].y, kRects[BpmMinus].w, kRects[BpmMinus].h, "-", held_ == BpmMinus,
-               kAccentTuner);
-    drawButton(g, kRects[BpmPlus].x, kRects[BpmPlus].y, kRects[BpmPlus].w, kRects[BpmPlus].h, "+", held_ == BpmPlus,
-               kAccentTuner);
+    stepButton(g, kRects[BpmMinus], false, held_ == BpmMinus, kAccentTuner);
+    stepButton(g, kRects[BpmPlus], true, held_ == BpmPlus, kAccentTuner);
 
     g.text("Beats per bar", 16, 140, 0.5f, kInk);
     snprintf(buf, sizeof buf, "%d", beats_);
     g.text(buf, 256, 138, 0.62f, kInk, Align::Center);
-    drawButton(g, kRects[BeatsMinus].x, kRects[BeatsMinus].y, kRects[BeatsMinus].w, kRects[BeatsMinus].h, "-",
-               held_ == BeatsMinus, kAccentTuner);
-    drawButton(g, kRects[BeatsPlus].x, kRects[BeatsPlus].y, kRects[BeatsPlus].w, kRects[BeatsPlus].h, "+",
-               held_ == BeatsPlus, kAccentTuner);
+    stepButton(g, kRects[BeatsMinus], false, held_ == BeatsMinus, kAccentTuner);
+    stepButton(g, kRects[BeatsPlus], true, held_ == BeatsPlus, kAccentTuner);
 
     drawButton(g, kRects[TapBtn].x, kRects[TapBtn].y, kRects[TapBtn].w, kRects[TapBtn].h, "Tap (X)", held_ == TapBtn,
                kInkSoft);
