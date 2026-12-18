@@ -25,6 +25,8 @@ CreditsScene::CreditsScene()
     list_.setDpadOnly(true);   // the Circle Pad scrolls the license on top
 }
 
+void CreditsScene::selectLast() { list_.setSelected((int)credits::all().size() - 1); }
+
 // Only the selected entry's text is kept (Newlib's notices are ~80 KB).
 void CreditsScene::loadLicense()
 {

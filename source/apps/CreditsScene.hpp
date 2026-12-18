@@ -17,6 +17,7 @@ public:
     void drawTop(Gfx& g) override;
     void drawBottom(Gfx& g) override;
     const char* title() const override { return "Credits"; }
+    void selectLast();       // debug: show the last entry
 
 private:
     void loadLicense();
