@@ -16,7 +16,7 @@ namespace backup {
 std::string create(int* fileCount = nullptr, const char* suffix = "", const Progress& progress = Progress());
 std::vector<std::string> list();             // newest first
 // The data files a backup copies, relative to the data folder
-// ("todos.json", "scribbles/3.bin", "memos/2.wav").
+// ("todos.json", "scribbles/3.bin", "memos/2.wav", "memos/3.opus").
 std::vector<std::string> files();
 // Replaces the current data with a backup (after making a safety backup).
 // The app should restart afterwards so everything reloads.

@@ -7,7 +7,13 @@
 // A or the big button: record / stop.  X: play / pause.  B: stop playback,
 // then back.  D-pad Left/Right or L/R: skip 5 s.  Recordings stop at
 // 10 minutes, on HOME / sleep, and when leaving the app (they are saved).
+//
+// Recordings are saved as PCM .wav files and compressed to Opus in the
+// background (memos::compressPending); compressed memos are decoded while
+// they play (memos::Loader). "Compress old memos" in the Options sheet does
+// the same for memos recorded before compression existed.
 
+#include <map>
 #include <memory>
 #include <vector>
 
@@ -30,6 +36,10 @@ public:
     // While recording, START stops and saves before going home.
     bool handlesStart() const override { return recording_; }
     void recordNow(App& app) { startRecording(app); }   // launcher quick action
+    // Debug screenshots (core/DebugOpen).
+    void debugCompressDialog(App& app) { refreshInfo(); compressOld(app); }
+    void debugOptions(App& app) { options(app, selectedId()); }
+    void debugPlay(App& app);
 
 private:
     void refresh();
@@ -38,6 +48,11 @@ private:
     void finishRecording(App& app);    // after the recorder stopped
     bool saveRecording(App* app);      // app null: save without the busy popup
     bool ensureLoaded(App& app, int id);
+    void unload();                     // stops playback and frees the loaded memo
+    void refreshInfo();                // file formats and sizes
+    void pollCompression(App& app);
+    void compressOld(App& app);
+    int oldCount() const;              // memos still stored as PCM and not queued
     void togglePlay(App& app, int id);
     void skip(App& app, float seconds);
     void options(App& app, int id);
@@ -47,7 +62,11 @@ private:
     std::unique_ptr<MemoAudio> audio_;
     MemoClip rec_;                     // the recording in progress / being saved
     MemoClip clip_;                    // the memo loaded for playback
+    std::unique_ptr<memos::Loader> loader_;   // decoding clip_ (a compressed memo); before clip_ goes
     int loadedId_ = -1;
+    std::map<int, memos::AudioInfo> info_;
+    int compressDone_ = -1;            // memos::compressState().done when info_ was read
+    bool reportCompress_ = false;      // "Compress old memos" running: say how it went
 
     bool recording_ = false;           // a recording was started and isn't saved yet
     long long recStart_ = 0;

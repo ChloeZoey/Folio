@@ -2,14 +2,18 @@
 // Voice memo file layout and waveform helpers (no 3DS dependencies, so the
 // host unit tests can check them).
 //
-// A memo is mono 16-bit PCM recorded at the microphone's 10.9 kHz rate,
-// stored as sdmc:/3ds/Folio/memos/<id>.wav:
-//  - Plain: a standard 44-byte-header WAV file (plays on a PC as is).
-//  - Encrypted (data encryption on): "PKV1", the sample rate (u32 LE), then
-//    blocks of [u32 LE length][AES-256-GCM sealed bytes]. Each sealed block
-//    holds an 8-byte header (u32 block index, u32 flags: bit 0 = last block)
-//    followed by up to kChunkSamples samples, so blocks can't be reordered,
-//    dropped or cut off unnoticed.
+// A memo is recorded as mono 16-bit PCM at the microphone's 10.9 kHz rate
+// and saved as sdmc:/3ds/Folio/memos/<id>.wav; in the background it is then
+// compressed to <id>.opus (see MemoCodec.hpp and MemoStore.hpp), and the
+// .wav removed once the .opus is written and checked:
+//  - Plain .wav: a standard 44-byte-header WAV file (plays on a PC as is).
+//  - Plain .opus: a standard Ogg Opus file (12 kHz speech, ~16 kbps).
+//  - Encrypted (data encryption on): "PKV1", a u32 LE (the sample rate for
+//    PCM, kOggKind for Ogg Opus), then blocks of [u32 LE length][AES-256-GCM
+//    sealed bytes]. Each sealed block holds an 8-byte header (u32 block
+//    index, u32 flags: bit 0 = last block) followed by up to kChunkSamples
+//    samples (or up to 8 KB of the Ogg file), so blocks can't be reordered,
+//    dropped or cut off unnoticed. Compressing happens before encrypting.
 
 #include <cstddef>
 #include <cstdint>
@@ -28,6 +32,7 @@ constexpr size_t kOverviewBars = 180;            // bars kept in the index per m
 constexpr size_t kWavHeader = 44;
 constexpr size_t kBlockHeader = 8;
 const char kEncMagic[4] = {'P', 'K', 'V', '1'};
+constexpr uint32_t kOggKind = 0x5367674F;        // "OggS" (LE) after the magic: an encrypted .opus
 
 // 44-byte RIFF/WAVE header for `samples` mono 16-bit samples.
 std::string wavHeader(uint32_t samples, uint32_t rate = kRate);

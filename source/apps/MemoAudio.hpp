@@ -9,6 +9,9 @@
 // sleeping or exiting stops a recording (see stopReason()) and pauses
 // playback.
 //
+// Playback plays a MemoClip at its own rate (the mic's 10.9 kHz, or 12 kHz
+// for a compressed memo, decoded by memos::Loader while it plays).
+//
 // Playback uses ndsp channel kChannel; core/Sound uses channels 0-8 for its
 // effects and the alarm. ndspInit/ndspExit are reference counted, so this
 // shares the DSP that Sound set up.
@@ -53,6 +56,8 @@ public:
     void seek(uint32_t sample);          // keeps playing or paused (no-op when stopped)
     State state() const;
     uint32_t position() const;
+    // Playing, but the part of a compressed memo it's at isn't decoded yet.
+    bool waiting() const;
 
 private:
     static void threadMain(void* self);
@@ -61,6 +66,7 @@ private:
     void stopMicLocked(Stop reason);
     void startLocked(uint32_t from, bool paused);
     void refillLocked();
+    void queueLocked();
     void clearChannelLocked();
     uint32_t positionLocked() const;
 
@@ -94,5 +100,6 @@ private:
     uint32_t readPos_ = 0;         // next sample to queue
     uint32_t cue_ = 0;             // position while paused
     float gain_ = 1.0f;
+    float rate_ = 0;               // the channel's sample rate (the clip's)
     State state_ = State::Stopped;
 };

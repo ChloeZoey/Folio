@@ -11,7 +11,8 @@
 // (see TransferServer.hpp). Nothing is served from disk as-is except the
 // backup download, which is a tar of exactly the files Backup copies
 // (encrypted files stay encrypted), and voice memos, streamed as WAV files
-// (decrypted a block at a time).
+// (decrypted, and decoded when compressed, a block at a time) or as their
+// compressed .opus files (decrypted a block at a time).
 //
 // Imports: a .vcf/.ics file (POST /import, up to web::kMaxUpload) is read
 // (TransferImport), shown, and kept here until the same browser posts which

@@ -35,7 +35,8 @@ MemoAudio::MemoAudio()
         } else {
             ndspChnReset(kChannel);
             ndspChnSetInterp(kChannel, NDSP_INTERP_POLYPHASE);
-            ndspChnSetRate(kChannel, kRateHz);
+            rate_ = kRateHz;
+            ndspChnSetRate(kChannel, rate_);
             ndspChnSetFormat(kChannel, NDSP_FORMAT_MONO_PCM16);
             float mix[12] = {0};
             mix[0] = mix[1] = 1.0f;
@@ -226,16 +227,31 @@ void MemoAudio::startLocked(uint32_t from, bool paused)
     if (from >= clip_->samples()) from = 0;
     readPos_ = from;
     cue_ = from;
+    clip_->want(from);   // a compressed memo decodes from here first
     if (paused) {
         state_ = State::Paused;
         return;
     }
+    if (clip_->rate() != rate_) {
+        rate_ = clip_->rate();
+        ndspChnSetRate(kChannel, rate_);
+    }
     ndspChnSetPaused(kChannel, false);
     state_ = State::Playing;
-    // Fill every buffer now; refillLocked keeps them coming.
-    for (int i = 0; i < kBufs && readPos_ < clip_->samples(); i++) {
+    head_ = 0;
+    queueLocked();
+}
+
+// Fills free buffers with what's ready to play. A compressed memo may not be
+// decoded this far yet: then it waits (the channel runs dry) and carries on
+// once the loader catches up.
+void MemoAudio::queueLocked()
+{
+    while (queued_ < kBufs && readPos_ < clip_->samples()) {
+        const uint32_t n = clip_->readyFrom(readPos_, std::min(kBufSamples, clip_->samples() - readPos_));
+        if (n == 0) return;
+        const int i = (head_ + queued_) % kBufs;
         int16_t* dst = pcm_ + i * kBufSamples;
-        const uint32_t n = std::min(kBufSamples, clip_->samples() - readPos_);
         clip_->copyOut(readPos_, dst, n);
         if (gain_ != 1.0f)
             for (uint32_t k = 0; k < n; k++) dst[k] = (int16_t)std::max(-32768.0f, std::min(32767.0f, dst[k] * gain_));
@@ -248,35 +264,27 @@ void MemoAudio::startLocked(uint32_t from, bool paused)
         ndspChnWaveBufAdd(kChannel, &wave_[i]);
         queued_++;
     }
-    head_ = 0;
 }
 
 void MemoAudio::refillLocked()
 {
     if (!clip_) return;
     while (queued_ > 0 && wave_[head_].status == NDSP_WBUF_DONE) {
-        const int i = head_;
         head_ = (head_ + 1) % kBufs;
         queued_--;
-        if (readPos_ >= clip_->samples()) continue;
-        int16_t* dst = pcm_ + i * kBufSamples;
-        const uint32_t n = std::min(kBufSamples, clip_->samples() - readPos_);
-        clip_->copyOut(readPos_, dst, n);
-        if (gain_ != 1.0f)
-            for (uint32_t k = 0; k < n; k++) dst[k] = (int16_t)std::max(-32768.0f, std::min(32767.0f, dst[k] * gain_));
-        DSP_FlushDataCache(dst, n * sizeof(int16_t));
-        wave_[i].nsamples = n;
-        wave_[i].status = NDSP_WBUF_FREE;
-        bufStart_[i] = readPos_;
-        readPos_ += n;
-        ndspChnWaveBufAdd(kChannel, &wave_[i]);
-        queued_++;
     }
-    if (queued_ == 0) {   // played to the end
+    queueLocked();
+    if (queued_ == 0 && readPos_ >= clip_->samples()) {   // played to the end
         clearChannelLocked();
         state_ = State::Stopped;
         cue_ = 0;
     }
+}
+
+bool MemoAudio::waiting() const
+{
+    Guard g(lock_);
+    return state_ == State::Playing && clip_ && queued_ == 0 && readPos_ < clip_->samples();
 }
 
 uint32_t MemoAudio::positionLocked() const

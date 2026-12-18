@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "apps/MemoStore.hpp"
 #include "core/Clock.hpp"
 #include "core/Date.hpp"
 #include "core/Settings.hpp"
@@ -27,7 +28,7 @@ std::vector<std::string> dataFiles(const std::string& base)
     for (const std::string& n : storage::listDir(base + "/scribbles"))
         if (endsWith(n, ".bin")) out.push_back("scribbles/" + n);
     for (const std::string& n : storage::listDir(base + "/memos"))
-        if (endsWith(n, ".wav")) out.push_back("memos/" + n);
+        if (endsWith(n, ".wav") || endsWith(n, ".opus")) out.push_back("memos/" + n);   // not .part/.tmp
     return out;
 }
 
@@ -59,7 +60,7 @@ bool copyLarge(const std::string& from, const std::string& to)
 // Waits for the write, so progress is real and only one file is held in memory.
 bool copy(const std::string& from, const std::string& to)
 {
-    if (endsWith(from, ".wav")) return copyLarge(from, to);
+    if (endsWith(from, ".wav") || endsWith(from, ".opus")) return copyLarge(from, to);
     std::vector<unsigned char> bytes;
     if (!storage::readBytes(from, bytes) || !storage::writeBytesAtomic(to, bytes.data(), bytes.size())) return false;
     storage::flush();
@@ -80,6 +81,7 @@ std::string create(int* fileCount, const char* suffix, const Progress& progress)
     storage::makeDir(dir + "/memos");
 
     int n = 0;
+    memos::CompressHold hold;   // no memo swaps its .wav for a .opus mid-copy
     const std::vector<std::string> files = dataFiles(storage::path("").substr(0, storage::path("").size() - 1));
     for (const std::string& f : files) {
         if (!copy(storage::path(f), dir + "/" + f)) return "";
@@ -108,6 +110,7 @@ bool restore(const std::string& name, int* fileCount, const Progress& progress)
     const std::string src = storage::path("backups/" + name);
     const std::vector<std::string> files = dataFiles(src);
     if (files.empty()) return false;
+    memos::stopCompressing();   // the memos are about to be replaced
     // Progress: the safety backup is the first half, restoring the second.
     if (create(nullptr, "-before-restore", progress.part(0.0f, 0.5f)).empty()) return false;
     const Progress restoring = progress.part(0.5f, 1.0f);

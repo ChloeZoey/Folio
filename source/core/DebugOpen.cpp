@@ -55,6 +55,7 @@
 #include "apps/ListStore.hpp"
 #include "apps/MemoFormat.hpp"
 #include "apps/MemoStore.hpp"
+#include "apps/MemosScene.hpp"
 #include "ui/Gfx.hpp"
 #include "ui/Theme.hpp"
 
@@ -337,6 +338,52 @@ std::string cryptoSelfTest()
              (unsigned long long)(wipeUs / 1000));
     return buf;
 }
+// Voice: three memos with real (speech-like) audio, written to the card; the
+// list stays in memory. Two are new recordings (compressed in the background
+// within seconds of opening Voice), one is "old" (not compressed).
+void seedVoiceDemo()
+{
+    struct Spec { const char* name; float seconds; bool pack; int hoursAgo; };
+    const Spec specs[] = {{"Grocery list", 25, true, 1}, {"Meeting notes", 70, false, 26}, {"Idea for the garden", 12, true, 75}};
+    memos::all().clear();
+    for (const Spec& sp : specs) {
+        MemoClip clip;
+        const uint32_t n = (uint32_t)(sp.seconds * memofmt::kRateHz);
+        clip.reserve(n);
+        std::vector<int16_t> block(memofmt::kChunkSamples);
+        std::vector<uint8_t> bars;
+        int bucket = 0, peak = 0;
+        double ph = 0, y1 = 0, y2 = 0;
+        for (uint32_t at = 0; at < n;) {
+            const uint32_t k = std::min<uint32_t>(n - at, memofmt::kChunkSamples);
+            for (uint32_t i = 0; i < k; i++) {
+                const double t = (at + i) / (double)memofmt::kRateHz;
+                ph += (130 + 40 * sin(t * 2.3)) / memofmt::kRateHz;
+                const double src = ph >= 1 ? 1.0 : 0.0;
+                if (ph >= 1) ph -= 1;
+                const double r = 0.97, f = 700 + 300 * sin(t * 3.1);
+                const double y = src + 2 * r * cos(2 * M_PI * f / memofmt::kRateHz) * y1 - r * r * y2;
+                y2 = y1;
+                y1 = y;
+                const double env = (0.5 + 0.5 * sin(t * 2 * M_PI * 3.5)) * (fmod(t, 4.0) < 3.2 ? 1 : 0);
+                const int v = (int)std::max(-32000.0, std::min(32000.0, y * 900 * env));
+                block[i] = (int16_t)v;
+                peak = std::max(peak, abs(v));
+                if (++bucket == (int)memofmt::kPeakBucket) { bars.push_back(memofmt::peakByte(peak)); clip.notePeak(peak); peak = bucket = 0; }
+            }
+            clip.append(block.data(), k);
+            at += k;
+        }
+        Memo m;
+        m.id = memos::newId();
+        m.name = sp.name;
+        m.created = (long long)rtc::nowMs() - sp.hoursAgo * 3600000LL;
+        m.samples = clip.samples();
+        m.wave = memofmt::resample(bars, memofmt::kOverviewBars);
+        m.pack = sp.pack;
+        if (memos::writeAudio(m.id, clip)) memos::all().push_back(m);
+    }
+}
 } // namespace
 
 void debugAutoOpen(App& app)
@@ -598,6 +645,18 @@ void debugAutoOpen(App& app)
         ContactsScene* raw = c.get();
         app.push(std::move(c));
         raw->menu(app);
+        return;
+    }
+    // Voice/memos: sample memos (see seedVoiceDemo); "/ask" Compress old
+    // memos, "/menu" the Options sheet, "/play" plays the newest from the middle.
+    if (strcmp(base, "Voice") == 0 && debugFlag("/memos")) {
+        seedVoiceDemo();
+        auto v = std::make_unique<MemosScene>();
+        MemosScene* raw = v.get();
+        app.push(std::move(v));
+        if (debugFlag("/ask")) raw->debugCompressDialog(app);
+        else if (debugFlag("/menu")) raw->debugOptions(app);
+        else if (debugFlag("/play")) raw->debugPlay(app);
         return;
     }
     int i = apps::find(base);
