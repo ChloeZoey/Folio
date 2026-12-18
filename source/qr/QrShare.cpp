@@ -70,15 +70,15 @@ bool CodeImage::set(const std::string& text, int maxVersion)
         t_->ok = true;
         C3D_TexSetFilter(&t_->tex, GPU_NEAREST, GPU_NEAREST);
     }
-    // One texel a module, white quiet zone; tiled (8x8 Morton) with the
-    // code's top row at the texture's top (v = 1).
+    // One texel a module, white quiet zone; tiled (8x8 Morton). The first
+    // rows in memory are the texture's top (v = 1), where the code starts.
     uint16_t* d = (uint16_t*)t_->tex.data;
     const int n = fit.size + 8;
     for (int y = 0; y < kTex; y++)
         for (int x = 0; x < kTex; x++) {
             const int mx = x - 4, my = y - 4;
             const bool dark = mx >= 0 && my >= 0 && mx < fit.size && my < fit.size && fit.dark(mx, my);
-            const int ty = kTex - 1 - y;
+            const int ty = y;
             const u32 i = (u32)(((ty >> 3) * (kTex / 8) + (x >> 3)) * 64 + ((x & 1) | ((ty & 1) << 1) | ((x & 2) << 1) |
                                                                              ((ty & 2) << 2) | ((x & 4) << 2) | ((ty & 4) << 3)));
             d[i] = dark ? 0x0000 : 0xFFFF;

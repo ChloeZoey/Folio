@@ -449,7 +449,7 @@ void QrScannerScene::drawTop(Gfx& g)
     g.setDepth(depth::kPanel);
     drawPanel(g, 12, 26, 376, 208);
     g.setDepth(depth::kContent);
-    g.text(qr::kindName(kind_), 28, 32, 0.45f, kAccentQr);
+    g.text(qr::kindName(kind_), 28, 32, 0.45f, g_dark ? hex(0x38B6D6) : kAccentQr);
     float y = scroll_.begin(g, 28, 54, 350, 172);
     const float w = 340;
     auto line = [&](const char* label, const std::string& v) {

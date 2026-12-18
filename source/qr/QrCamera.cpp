@@ -19,7 +19,7 @@ struct Guard {
 
 // Where a pixel of the 400x240 frame goes in the tiled 512x256 texture: 8x8
 // tiles in rows, Morton order inside a tile, the image's top row at the
-// texture's top (v = 1, the last rows in memory).
+// texture's top (v = 1, the first rows in memory).
 struct Swizzle {
     u32 row[QrCamera::kH];
     u32 col[QrCamera::kW];
@@ -28,7 +28,7 @@ struct Swizzle {
         for (int x = 0; x < QrCamera::kW; x++)
             col[x] = (u32)((x >> 3) * 64 + ((x & 1) | ((x & 2) << 1) | ((x & 4) << 2)));
         for (int y = 0; y < QrCamera::kH; y++) {
-            const int ty = kTexH - 1 - y;
+            const int ty = y;
             row[y] = (u32)((ty >> 3) * (kTexW / 8) * 64 + (((ty & 1) << 1) | ((ty & 2) << 2) | ((ty & 4) << 3)));
         }
     }
@@ -230,7 +230,7 @@ void QrCamera::fakeFrame(int n)
 {
     // A code held a little unsteadily under a desk lamp.
     qrimg::Scene s;
-    s.module = std::max(2.0f, std::min(4.0f, 200.0f / (fakeSize_ + 8)));
+    s.module = std::max(2.0f, std::min(4.0f, 180.0f / (fakeSize_ + 8)));   // inside the guide
     s.cx = 200 + (float)((n * 7) % 5) - 2;
     s.cy = 120 + (float)((n * 3) % 3) - 1;
     s.angle = 0.06f;
