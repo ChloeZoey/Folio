@@ -202,6 +202,7 @@ void App::toast(const char* message)
     if (toastLines_.size() > 3) toastLines_.resize(3);
     secmem::wipe(line);
     toastTime_ = kToastSeconds + 1.4f * (toastLines_.empty() ? 0 : (float)toastLines_.size() - 1);
+    if (debugFlag("/holdtoast")) toastTime_ = 1e6f;   // screenshots
 }
 
 void App::runBusy(const char* title, const busy::Work& work)

@@ -39,6 +39,7 @@
 #include "core/PrivateStore.hpp"
 #include "core/Settings.hpp"
 #include "core/Storage.hpp"
+#include "core/Volume.hpp"
 #include "core/Clock.hpp"
 #include "core/Date.hpp"
 #include "core/App.hpp"
@@ -340,6 +341,16 @@ void debugAutoOpen(App& app)
     }
     if (debugDemo()) seedDemoData();
     if (debugFlag("/dark")) settings().theme = 1;
+    if (debugFlag("/dayfirst")) settings().dayFirst = true;   // not saved
+    // The volume warnings ("/mute" reads the slider as zero, see core/Volume):
+    // an alarm that's on, and with "/volumetoast" the toast, held up.
+    if (debugFlag("/mute") && services::alarms().empty()) {
+        Alarm a;
+        a.id = services::newAlarmId();
+        a.hour = 6; a.minute = 45; a.days = 0x3E; a.label = "Wake up";
+        services::alarms().push_back(a);
+    }
+    if (debugFlag("/volumetoast")) volume::warnIfSilent(app, volume::What::Alarm);
     const char* name = FOLIO_AUTOOPEN;
     // "app/extra" opens the app; scenes may read the extra via debugExtra().
     char base[32];
