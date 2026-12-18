@@ -1,4 +1,4 @@
-#include "apps/QrContent.hpp"
+#include "qr/QrContent.hpp"
 
 #include <algorithm>
 #include <cctype>

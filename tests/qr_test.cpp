@@ -1,12 +1,12 @@
 // Host-side tests for QR codes: Project Nayuki's encoder against quirc for
 // every version and level, the camera pipeline (qr/QrImage) on synthetic
 // frames (small, rotated, tilted, noisy, low-contrast, unevenly lit), the
-// content parsers (apps/QrContent) and the formats Folio writes
+// content parsers (qr/QrContent) and the formats Folio writes
 // (qr/QrFormats). Run: tools/test.sh
 //
 //   qr_test --decode file.pgm   decodes a greyscale PGM (e.g. a screenshot)
 //   qr_test --bench             prints the pipeline's success rate and speed
-#include "apps/QrContent.hpp"
+#include "qr/QrContent.hpp"
 #include "qr/QrFormats.hpp"
 #include "qr/QrImage.hpp"
 #include "third_party/qrcodegen/qrcodegen.h"

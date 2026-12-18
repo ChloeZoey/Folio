@@ -47,7 +47,7 @@ for f in quirc decode identify version_db; do
 done
 gcc -O2 -std=c11 -c source/third_party/qrcodegen/qrcodegen.c -o "$out/qrcodegen.o"
 $CXX -O2 -Itests/stubs -Isource tests/qr_test.cpp source/qr/QrImage.cpp source/qr/QrFormats.cpp \
-  source/apps/QrContent.cpp source/apps/VaultMath.cpp source/apps/TransferMath.cpp source/core/Date.cpp \
+  source/qr/QrContent.cpp source/apps/VaultMath.cpp source/apps/TransferMath.cpp source/core/Date.cpp \
   "$out"/quirc_*.o "$out/qrcodegen.o" -lm -o "$out/qr_test"
 "$out/qr_test"
 # The vault file format needs OpenSSL's libcrypto as a stand-in for mbedtls.

@@ -24,7 +24,7 @@
 #include <utility>
 #include <vector>
 
-#include "apps/QrContent.hpp"
+#include "qr/QrContent.hpp"
 #include "apps/VaultMath.hpp"
 
 namespace qrfmt {
