@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "beam/NotePad.hpp"
 #include "core/Date.hpp"
 
 namespace beam {
@@ -304,7 +305,22 @@ bool toObject(const Item& it, obex::Object& o)
         o.creator = obex::fourCC("date");
         break;
     case Kind::Note:
-        if (it.note.scribble) return false;
+        if (it.note.scribble) {   // to the Palm's Note Pad, as a picture
+            notepad::Image img;
+            if (!notepad::imageFromInk(it.ink, img)) return false;
+            img.title = it.note.body.substr(0, it.note.body.find('\n'));
+            notepad::Stamp when;
+            const long long ms = it.note.modified > 0 ? it.note.modified : 0;
+            const date::Ymd d = date::unpack(date::fromDays((long)(ms / 86400000)));
+            const long long sec = ms / 1000 % 86400;
+            when = {d.y, d.m, d.d, (int)(sec / 3600), (int)(sec / 60 % 60), (int)(sec % 60)};
+            if (when.year < 1990) when = {2026, 1, 1, 12, 0, 0};
+            o.body = notepad::build(img, when);
+            o.name = fileName(img.title, "npad", "Note");
+            o.type = "";
+            o.creator = obex::fourCC("npad");
+            break;
+        }
         o.body = memoText(it.note.body);
         o.name = memoName(it.note.body);
         o.type = "text/plain";
@@ -772,8 +788,25 @@ std::vector<Item> fromText(const std::string& text, int offset)
     return out;
 }
 
-std::vector<Item> fromObject(const obex::Object& o, int offset)
+std::vector<Item> fromObject(const obex::Object& o, int offset, uint32_t inkColor)
 {
+    // A Note Pad drawing: binary, so it's checked before anything is read as
+    // text (it once arrived as a note full of junk). Recognized by its
+    // layout, whatever the Palm called it.
+    notepad::Image img;
+    if (notepad::parse(o.body, img)) {
+        std::vector<Item> out;
+        Item it;
+        it.kind = Kind::Note;
+        it.ink = notepad::inkFromImage(img, inkColor);
+        if (it.ink.empty() || it.ink.size() > kMaxInkBytes) return out;
+        it.note.scribble = true;
+        it.note.body = img.title;
+        if (sanitize(it)) out.push_back(std::move(it));
+        return out;
+    }
+    // Anything else binary isn't something Folio reads.
+    if (o.body.find('\0') != std::string::npos) return {};
     // The content says what it is; the name and type only matter for text
     // that isn't a vCard or vCalendar (a memo, whatever it's called).
     return fromText(o.body, offset);

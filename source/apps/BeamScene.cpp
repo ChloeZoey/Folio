@@ -14,6 +14,7 @@
 #include "core/Date.hpp"
 #include "core/DebugOpen.hpp"
 #include "core/Input.hpp"
+#include "core/PrivateStore.hpp"
 #include "core/Settings.hpp"
 #include "core/Sound.hpp"
 #include "scenes/ActionSheetScene.hpp"
@@ -72,12 +73,27 @@ beam::Item demoList()
 // ================================================================ helpers
 namespace beamui {
 
-void sendSheet(App& app, const beam::Item& item)
+void sendSheet(App& app, const beam::Item& original)
 {
-    if (item.kind == Kind::Note && item.note.scribble) {
-        sound::play(Sfx::Error);
-        app.toast("Scribbles can't be beamed");
-        return;
+    beam::Item item = original;
+    if (item.kind == Kind::Note && item.note.scribble && item.ink.empty()) {   // the ink goes along
+        std::string ink;
+        if (secure::read(datastores::scribbleFile(item.note.id), ink) != secure::Read::Ok) {
+            sound::play(Sfx::Error);
+            app.toast("Couldn't read the scribble");
+            return;
+        }
+        if (ink.size() > beam::kMaxInkBytes) {
+            sound::play(Sfx::Error);
+            app.toast("This scribble is too detailed to beam");
+            return;
+        }
+        if (ink.size() < 8) {
+            sound::play(Sfx::Error);
+            app.toast("This scribble is empty");
+            return;
+        }
+        item.ink = std::move(ink);
     }
     sound::play(Sfx::Open);
     app.push(std::make_unique<ActionSheetScene>("Beam " + quoted(beam::title(item)),
@@ -107,7 +123,8 @@ const char* store(const beam::Item& item)
         n.id = notes::newId();
         n.modified = (long long)rtc::nowMs();
         n.pinned = false;
-        n.scribble = false;
+        n.scribble = n.scribble && !item.ink.empty();
+        if (n.scribble && !secure::write(datastores::scribbleFile(n.id), item.ink)) return nullptr;
         notes::all().push_back(n);
         notes::save();
         return "Notes";
@@ -406,12 +423,15 @@ void BeamSessionScene::decide(App& app, bool accept)
 {
     if (accept) {
         const char* where = "";
-        for (const beam::Item& it : pending_.items) where = beamui::store(it);
-        added_ += (int)pending_.items.size();
+        int stored = 0;
+        for (const beam::Item& it : pending_.items)
+            if (const char* w = beamui::store(it)) { where = w; stored++; }
+        added_ += stored;
         char msg[96];
-        if (pending_.items.size() == 1) snprintf(msg, sizeof msg, "Added to %s", where);
-        else snprintf(msg, sizeof msg, "Added %d items", (int)pending_.items.size());
-        sound::play(Sfx::Success);
+        if (stored < (int)pending_.items.size()) snprintf(msg, sizeof msg, "Couldn't save %d of them", (int)pending_.items.size() - stored);
+        else if (stored == 1) snprintf(msg, sizeof msg, "Added to %s", where);
+        else snprintf(msg, sizeof msg, "Added %d items", stored);
+        sound::play(stored == (int)pending_.items.size() ? Sfx::Success : Sfx::Error);
         app.toast(msg);
     } else {
         sound::play(Sfx::Close);

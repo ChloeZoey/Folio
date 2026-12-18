@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 
 #include "apps/TransferMath.hpp"
 #include "beam/MiniJson.hpp"
@@ -13,6 +14,49 @@ namespace {
 // Single-line fields lose line breaks; multi-line ones keep them.
 std::string line(const std::string& s, size_t max) { return web::cleanText(s, max, false); }
 std::string block(const std::string& s, size_t max) { return web::cleanText(s, max, true); }
+
+const char kB64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+std::string b64(const std::string& in)
+{
+    std::string o;
+    for (size_t i = 0; i < in.size(); i += 3) {
+        uint32_t v = (uint8_t)in[i] << 16;
+        if (i + 1 < in.size()) v |= (uint8_t)in[i + 1] << 8;
+        if (i + 2 < in.size()) v |= (uint8_t)in[i + 2];
+        o += kB64[v >> 18 & 63];
+        o += kB64[v >> 12 & 63];
+        o += i + 1 < in.size() ? kB64[v >> 6 & 63] : '=';
+        o += i + 2 < in.size() ? kB64[v & 63] : '=';
+    }
+    return o;
+}
+
+bool unb64(const std::string& in, std::string& out)
+{
+    out.clear();
+    uint32_t v = 0;
+    int bits = 0;
+    for (char c : in) {
+        if (c == '=') break;
+        const char* p = c ? strchr(kB64, c) : nullptr;
+        if (!p) return false;
+        v = v << 6 | (uint32_t)(p - kB64);
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            out += (char)(v >> bits & 0xFF);
+        }
+        if (out.size() > kMaxInkBytes) return false;
+    }
+    return true;
+}
+
+// Ink worth keeping: Folio's scribble format, within the size limit.
+bool inkOk(const std::string& ink)
+{
+    return ink.size() >= 6 && ink.size() <= kMaxInkBytes && (ink.compare(0, 4, "SCB2") == 0 || ink.compare(0, 4, "SCB1") == 0);
+}
 int clampi(long long v, int lo, int hi) { return (int)std::max<long long>(lo, std::min<long long>(hi, v)); }
 
 std::string firstLine(const std::string& s)
@@ -61,8 +105,10 @@ std::string toJson(const Item& it)
     switch (it.kind) {
     case Kind::Note: {
         const Note& n = it.note;
+        const bool ink = n.scribble && inkOk(it.ink);
         o.add("id", n.id).add("body", n.body).add("category", n.category).add("pinned", n.pinned)
-         .add("modified", n.modified).add("scribble", false);
+         .add("modified", n.modified).add("scribble", ink);
+        if (ink) o.add("ink", b64(it.ink));
         break;
     }
     case Kind::Contact: {
@@ -128,7 +174,7 @@ bool fromJson(const std::string& json, Item& out, std::string* why)
         out.note.body = v->str("body");
         out.note.category = (int)v->num("category");
         out.note.scribble = v->boolean("scribble");
-        if (out.note.scribble) return fail("scribble");
+        if (out.note.scribble && (!unb64(v->str("ink"), out.ink) || !inkOk(out.ink))) return fail("scribble ink");
         break;
     case Kind::Contact: {
         Contact& c = out.contact;
@@ -187,8 +233,13 @@ bool sanitize(Item& it)
         n.body = block(n.body, kMaxNoteBytes);
         n.category = clampi(n.category, 0, 3);
         n.pinned = false;
-        n.scribble = false;
         n.modified = 0;
+        n.scribble = n.scribble && inkOk(it.ink);
+        if (n.scribble) {
+            n.body = block(firstLine(n.body), 120);   // a scribble's body is only its title
+            return true;
+        }
+        it.ink.clear();
         return !n.body.empty();
     }
     case Kind::Contact: {
@@ -257,7 +308,7 @@ std::string title(const Item& it)
     switch (it.kind) {
     case Kind::Note: {
         const std::string t = firstLine(it.note.body);
-        return t.empty() ? "Untitled" : line(t, 120);
+        return t.empty() ? (it.note.scribble ? "Scribble" : "Untitled") : line(t, 120);
     }
     case Kind::Contact: {
         const Contact& c = it.contact;
@@ -277,6 +328,7 @@ std::string summary(const Item& it)
 {
     switch (it.kind) {
     case Kind::Note: {
+        if (it.note.scribble) return "a scribble (handwritten note)";
         int words = 0;
         bool in = false;
         for (char c : it.note.body) {

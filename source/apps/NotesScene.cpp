@@ -139,9 +139,8 @@ void NotesScene::options(App& app, int noteId)
     const auto& cats = notes::categories();
     for (size_t c = 0; c < cats.size(); c++)
         if ((int)c != n->category) opts.push_back("Move to " + cats[c]);
-    const bool beamable = !n->scribble;   // ink isn't beamed
-    if (beamable) opts.push_back("Beam\u2026");
-    if (beamable) opts.push_back("Show as QR code");   // a scribble has no text to show
+    opts.push_back("Beam\u2026");   // a scribble's ink goes along
+    if (!n->scribble) opts.push_back("Show as QR code");   // a scribble has no text to show
     opts.push_back("!Delete note");
 
     const int current = n->category;

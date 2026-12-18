@@ -8,6 +8,7 @@
 #include "beam/Ias.hpp"
 #include "beam/Irlap.hpp"
 #include "beam/Irlmp.hpp"
+#include "beam/NotePad.hpp"
 #include "beam/Obex.hpp"
 #include "beam/PalmBeam.hpp"
 #include "beam/PalmFormats.hpp"
@@ -642,6 +643,142 @@ static void testHostileImport()
     expectTrue("palm receiver survives junk", !r.finished());
 }
 
+// ------------------------------------------------------------ Note Pad
+// A record laid out by hand as a Palm's Note Pad writes it (not with build()).
+static std::string handRecord(const std::string& name, uint32_t type, bool alarm = false)
+{
+    std::string r;
+    auto p16 = [&](int v) { r += (char)(v >> 8 & 0xFF); r += (char)(v & 0xFF); };
+    auto p32 = [&](uint32_t v) { p16((int)(v >> 16)); p16((int)(v & 0xFFFF)); };
+    const int date[7] = {5, 30, 10, 17, 12, 2026, 0};
+    for (int k = 0; k < 2; k++) for (int v : date) p16(v);
+    p16(0x01 | (name.empty() ? 0 : 0x02) | (alarm ? 0x04 : 0));
+    if (alarm) for (int v : date) p16(v);
+    if (!name.empty()) { r += name; r += '\0'; if ((name.size() + 1) & 1) r += '\0'; }
+    // 152 x 4: row 0 starts with 4 black pixels, row 3 has 8 at x = 8..15.
+    const uint8_t pairs[] = {1, 0xF0, 19, 0, 20, 0, 20, 0, 1, 0, 1, 0xFF, 18, 0};
+    std::string data(reinterpret_cast<const char*>(pairs), sizeof pairs);
+    if (type == 0) { data.assign(80, '\0'); data[0] = (char)0xF0; data[61] = (char)0xFF; }
+    p32(20 + (uint32_t)data.size()); p32(152); p32(4); p32(1); p32(type); p32((uint32_t)data.size());
+    return r + data;
+}
+
+static int inkStrokes(const std::string& ink)
+{
+    if (ink.size() < 7 || ink.compare(0, 4, "SCB2") != 0) return -1;
+    return (uint8_t)ink[5] | (uint8_t)ink[6] << 8;
+}
+
+static void testNotePad()
+{
+    notepad::Image img;
+    std::string why;
+    expectTrue("notepad parses", notepad::parse(handRecord("Map", 1), img, &why));
+    expect("notepad title", img.title, "Map");
+    expectInt("notepad width", img.width, 152);
+    expectInt("notepad row bytes", img.rowBytes, 20);
+    expectInt("notepad height", img.height, 4);
+    expectTrue("notepad pixels", img.black(0, 0) && img.black(3, 0) && !img.black(4, 0) && img.black(8, 3) &&
+                                     img.black(15, 3) && !img.black(16, 3) && !img.black(0, 1));
+    expectTrue("notepad odd title padding", notepad::parse(handRecord("Ab", 1), img) && img.title == "Ab" && img.black(0, 0));
+    expectTrue("notepad untitled", notepad::parse(handRecord("", 1), img) && img.title.empty());
+    expectTrue("notepad with alarm", notepad::parse(handRecord("A", 1, true), img) && img.black(9, 3));
+    expectTrue("notepad uncompressed", notepad::parse(handRecord("Map", 0), img) && img.black(0, 0) && img.black(8, 3));
+    expectTrue("notepad png refused", !notepad::parse(handRecord("Map", 2), img, &why) && why.find("PNG") != std::string::npos);
+    std::string cut = handRecord("Map", 1);
+    cut.resize(cut.size() - 3);
+    expectTrue("notepad cut short", !notepad::parse(cut, img));
+
+    // From the Palm: a scribble note, never a note of junk.
+    obex::Object o;
+    o.name = "Map";
+    o.body = handRecord("Map", 1);
+    std::vector<Item> v = palm::fromObject(o, 0);
+    expectInt("notepad object -> one item", (long long)v.size(), 1);
+    if (v.size() == 1) {
+        expectTrue("notepad item is a scribble", v[0].kind == Kind::Note && v[0].note.scribble && v[0].note.body == "Map");
+        expectInt("notepad ink strokes (one per run)", inkStrokes(v[0].ink), 2);
+        expect("notepad summary", summary(v[0]), "a scribble (handwritten note)");
+        // And across to another 3DS, ink and all.
+        Item back;
+        expectTrue("scribble json round trip", fromJson(toJson(v[0]), back) && back.note.scribble && back.ink == v[0].ink &&
+                                                   back.note.body == "Map");
+    }
+    o.body = std::string("\x01\x02\0junk binary\xFF", 16);
+    expectTrue("other binary refused", palm::fromObject(o, 0).empty());
+
+    // To the Palm: ink drawn into a Note Pad picture, read back the same.
+    Item sc;
+    sc.kind = Kind::Note;
+    sc.note.scribble = true;
+    sc.note.body = "Route";
+    sc.note.modified = 1797503400000LL;   // 2026-12-17
+    sc.ink = v.empty() ? "" : v[0].ink;
+    obex::Object out;
+    expectTrue("scribble to Palm", palm::toObject(sc, out));
+    expectTrue("scribble goes to Note Pad", out.creator == obex::fourCC("npad") && out.name == "Route.npad");
+    notepad::Image again;
+    expectTrue("our record parses", notepad::parse(out.body, again, &why));
+    expect("our record title", again.title, "Route");
+    expectInt("our record width", again.width, notepad::kPalmW);
+    expectInt("our record date", again.created.year * 10000 + again.created.month * 100 + again.created.day, 20261217);
+    notepad::Image direct;
+    notepad::imageFromInk(sc.ink, direct);
+    expectTrue("our record keeps the picture", again.bits == direct.bits);
+    int blacks = 0;
+    for (int y = 0; y < again.height; y++) for (int x = 0; x < again.width; x++) blacks += again.black(x, y);
+    // Palm -> scribble -> Palm gives back the very same pixels.
+    notepad::Image orig;
+    notepad::parse(handRecord("Map", 1), orig);
+    bool same = blacks == 12;
+    for (int y = 0; y < orig.height; y++)
+        for (int x = 0; x < orig.width; x++) same = same && orig.black(x, y) == again.black(x, y);
+    expectTrue("palm -> scribble -> palm is exact", same);
+    Item bad = sc;
+    bad.ink = "SCB2";
+    expectTrue("broken ink isn't sent", !palm::toObject(bad, out));
+    // A plain JSON scribble without ink is refused.
+    Item noInk;
+    expectTrue("scribble without ink refused",
+               !fromJson("{\"folio\":\"beam\",\"v\":1,\"type\":\"note\",\"item\":{\"body\":\"x\",\"scribble\":true}}", noInk));
+
+    // A full-height Note Pad page (taller than half a scribble page) also
+    // comes back the same size: lines, a dot and a filled block.
+    notepad::Image tall;
+    tall.width = 152; tall.height = 130; tall.rowBytes = 20;
+    tall.bits.assign(20 * 130, 0);
+    auto set = [&](int x, int y) { tall.bits[(size_t)y * 20 + x / 8] |= (uint8_t)(0x80 >> (x & 7)); };
+    for (int x = 10; x < 140; x++) set(x, 20);
+    for (int y = 30; y < 120; y++) set(75, y);
+    for (int k = 0; k < 90; k++) set(20 + k, 35 + k);
+    set(5, 5);
+    for (int y = 100; y < 110; y++) for (int x = 120; x < 140; x++) set(x, y);
+    notepad::Image tallIn, tallBack;
+    expectTrue("tall page parses", notepad::parse(notepad::build(tall, {2026, 12, 17, 9, 0, 0}), tallIn) && tallIn.height == 130);
+    expectTrue("tall page to ink and back", notepad::imageFromInk(notepad::inkFromImage(tallIn, 0xFF000000u), tallBack) &&
+                                                tallBack.width == 152 && tallBack.height == 130);
+    int both = 0, either = 0;
+    for (int y = 0; y < 130; y++)
+        for (int x = 0; x < 152; x++) {
+            both += tall.black(x, y) && tallBack.black(x, y);
+            either += tall.black(x, y) || tallBack.black(x, y);
+        }
+    printf("palm: tall page round trip, %d of %d pixels agree\n", both, either);
+    expectTrue("tall page keeps its shape (90%+ of pixels)", either > 0 && both * 10 >= either * 9);
+
+    // Hostile records never crash.
+    std::mt19937 rng(7);
+    for (int i = 0; i < 3000; i++) {
+        std::string r = handRecord("Map", 1);
+        for (int k = 0; k < 6; k++) r[rng() % r.size()] = (char)rng();
+        if (rng() % 3 == 0) r.resize(rng() % r.size());
+        notepad::parse(r, img);
+        o.body = r;
+        palm::fromObject(o, 0);
+    }
+    expectTrue("notepad fuzz survived", true);
+}
+
 int main()
 {
     testIrlapFrames();
@@ -654,6 +791,7 @@ int main()
     testExport();
     testImport();
     testHostileImport();
+    testNotePad();
     if (fails) {
         printf("palm: %d failure(s)\n", fails);
         return 1;

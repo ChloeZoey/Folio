@@ -41,7 +41,8 @@ constexpr int kMaxItemsPerObject = 100;
 bool toObject(const Item& item, obex::Object& out);
 
 // `utcOffsetMinutes`: the console's offset, for vCalendar times in UTC (Z).
-std::vector<Item> fromObject(const obex::Object& o, int utcOffsetMinutes);
+// inkColor: the pen color for a Note Pad drawing turned into a scribble.
+std::vector<Item> fromObject(const obex::Object& o, int utcOffsetMinutes, uint32_t inkColor = 0xFF362A1E);
 std::vector<Item> fromText(const std::string& text, int utcOffsetMinutes);   // sniffs vCard, vCalendar, MIME, memo
 
 std::string vcard(const Contact& c);

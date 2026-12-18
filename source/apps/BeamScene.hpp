@@ -27,7 +27,7 @@ namespace beamui {
 void sendSheet(App& app, const beam::Item& item);
 void receiveSheet(App& app);
 // Adds an accepted item to its store as a new item; returns the app's name.
-const char* store(const beam::Item& item);
+const char* store(const beam::Item& item);   // the app it went to; nullptr if it couldn't be saved
 // Debug builds: "beam/..." scenes with pretend peers for screenshots.
 void debugOpen(App& app);
 } // namespace beamui

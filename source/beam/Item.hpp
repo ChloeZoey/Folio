@@ -6,8 +6,9 @@
 // no control characters, length caps per field, numbers clamped to what the
 // apps can show, dates checked. Pure; host-tested in tests/beam_test.cpp.
 //
-// Never beamable: scribble notes (ink), voice memos, and anything private
-// (Journal, Expenses, Passwords, 2FA): this type simply has no room for them.
+// A scribble note carries its ink (the scribble file's "SCB2" bytes) in
+// `ink`, base64 in the JSON. Never beamable: voice memos, and anything
+// private (Journal, Expenses, Passwords, 2FA): this type has no room for them.
 
 #include <string>
 
@@ -25,12 +26,14 @@ struct Item {
     Event event;
     Task task;
     CheckList list;
+    std::string ink;   // a scribble note's ink ("SCB1"/"SCB2"); empty otherwise
 };
 
 constexpr size_t kMaxItemBytes = 64 * 1024;   // an item's JSON, and anything a Palm sends
 constexpr int kMaxItemsPerSession = 20;
 constexpr int kMaxListItems = 500;
 constexpr size_t kMaxNoteBytes = 32 * 1024;
+constexpr size_t kMaxInkBytes = 44 * 1024;   // base64 of it still fits kMaxItemBytes
 
 const char* kindName(Kind k);        // "note", "contact" ... (also the JSON "type")
 Kind kindFromName(const std::string& s);
