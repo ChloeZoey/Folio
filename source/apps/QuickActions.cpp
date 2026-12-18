@@ -4,6 +4,7 @@
 #include <cstdio>
 
 #include "apps/AppRegistry.hpp"
+#include "apps/BeamScene.hpp"
 #include "apps/CalculatorScene.hpp"
 #include "apps/CalendarScene.hpp"
 #include "apps/ClockScene.hpp"
@@ -161,6 +162,7 @@ std::vector<Action> actionsFor(int appIndex)
         a.push_back({Id::ExpensesThisMonth, "This month", false});
         break;
     case IconId::Transfer: a.push_back({Id::StartSharing, "Start sharing", false}); break;
+    case IconId::Beam: a.push_back({Id::BeamReceive, "Receive", false}); break;
     default: break;
     }
     return a;
@@ -228,6 +230,10 @@ void run(App& app, Id id)
     case Id::NewExpense: openApp<ExpensesScene>(app)->startNew(app); break;
     case Id::ExpensesThisMonth: openApp<ExpensesScene>(app)->showThisMonth(); break;
     case Id::StartSharing: openApp<TransferScene>(app)->startSharing(); break;
+    case Id::BeamReceive:
+        openApp<BeamScene>(app);
+        beamui::receiveSheet(app);
+        break;
     }
 }
 

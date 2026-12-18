@@ -2,6 +2,7 @@
 
 #include <strings.h>
 
+#include "apps/BeamScene.hpp"
 #include "apps/CalculatorScene.hpp"
 #include "apps/DataStores.hpp"
 #include "apps/ExpenseStore.hpp"
@@ -84,6 +85,9 @@ const AppInfo kApps[] = {
     {"Transfer", "Read, download and add to your Folio from a browser on the same Wi-Fi.",
      IconId::Transfer, hex(0xD58BF0), hex(0x9A43C9), 7,
      {"Pairing code each time", "Notes, journal, lists and more", ".vcf, .ics, .csv and backups", "Type notes on a keyboard"}},
+    {"Beam", "Send a note, contact, event, to-do or list to a nearby 3DS or a Palm, or receive one.",
+     IconId::Beam, hex(0xFF9478), hex(0xE2553A), 7,
+     {"Nearby 3DS, with a code", "Infrared, 3DS to 3DS", "Palm beaming (experimental)", "See it before it's added"}},
 };
 
 } // namespace
@@ -147,6 +151,7 @@ std::unique_ptr<Scene> create(int index)
     case IconId::Lists: return std::make_unique<ListsScene>();
     case IconId::Expenses: return std::make_unique<ExpensesScene>();
     case IconId::Transfer: return std::make_unique<TransferScene>();
+    case IconId::Beam: return std::make_unique<BeamScene>();
     default:
         return std::make_unique<PlaceholderScene>(info);
     }

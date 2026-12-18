@@ -28,6 +28,7 @@ enum class Id {
     NewList, RecentList,                           // Lists
     NewExpense, ExpensesThisMonth,                 // Expenses
     StartSharing,                                  // Transfer
+    BeamReceive,                                   // Beam
 };
 
 struct Action {

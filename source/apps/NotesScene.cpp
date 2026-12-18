@@ -14,6 +14,7 @@
 #include "core/Date.hpp"
 #include "core/Settings.hpp"
 #include "core/Sound.hpp"
+#include "apps/BeamScene.hpp"
 #include "scenes/ActionSheetScene.hpp"
 #include "scenes/DialogScene.hpp"
 #include "scenes/TextEditScene.hpp"
@@ -137,6 +138,8 @@ void NotesScene::options(App& app, int noteId)
     const auto& cats = notes::categories();
     for (size_t c = 0; c < cats.size(); c++)
         if ((int)c != n->category) opts.push_back("Move to " + cats[c]);
+    const bool beamable = !n->scribble;   // ink isn't beamed
+    if (beamable) opts.push_back("Beam\u2026");
     opts.push_back("!Delete note");
 
     const int current = n->category;
@@ -146,6 +149,12 @@ void NotesScene::options(App& app, int noteId)
         if (!x || choice < 0) return;
         if (choice == 0) {
             x->pinned = !x->pinned;
+        } else if (opts[choice] == "Beam\u2026") {
+            beam::Item it;
+            it.kind = beam::Kind::Note;
+            it.note = *x;
+            beamui::sendSheet(a, it);
+            return;
         } else if (choice == (int)opts.size() - 1) {
             a.push(std::make_unique<DialogScene>("Delete note?", "\"" + x->title() + "\" will be removed.",
                 "Delete", "Cancel", [this, noteId](App&, bool ok) {

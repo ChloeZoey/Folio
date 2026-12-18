@@ -7,6 +7,7 @@
 #include <string>
 
 #include "apps/AppRegistry.hpp"
+#include "apps/BeamScene.hpp"
 #include "apps/StressData.hpp"
 #include "apps/DataStores.hpp"
 #include "apps/ExpenseStore.hpp"
@@ -370,6 +371,10 @@ void debugAutoOpen(App& app)
     if (strcmp(base, "dialog") == 0) {
         app.push(std::make_unique<DialogScene>("Delete this note?", "It will be removed from your SD card. This can't be undone.",
                                                "Delete", "Cancel", nullptr, true));
+        return;
+    }
+    if (strcmp(base, "beam") == 0) {   // "/sheet", "/udssend", "/code", "/wait", "/accept", "/ir", "/palm"
+        beamui::debugOpen(app);
         return;
     }
     if (strcmp(base, "transfer") == 0 && debugDemo()) {   // sample lists, journal and expenses for the web pages

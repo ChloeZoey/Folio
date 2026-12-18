@@ -13,6 +13,7 @@
 #include "core/App.hpp"
 #include "core/DebugOpen.hpp"
 #include "core/Sound.hpp"
+#include "apps/BeamScene.hpp"
 #include "scenes/ActionSheetScene.hpp"
 #include "scenes/DialogScene.hpp"
 #include "scenes/TextEditScene.hpp"
@@ -213,7 +214,7 @@ CheckList fromStarter(int s)
 }
 
 // The menu for a whole list (overview: Y on a list; inside: SELECT or Menu).
-enum class ListAct { Open, Edit, Uncheck, Clear, HideDone, Up, Down, Delete };
+enum class ListAct { Open, Edit, Uncheck, Clear, HideDone, Up, Down, Beam, Delete };
 using ListActFn = std::function<void(App&, ListAct)>;
 
 void listMenu(App& app, int id, bool overview, ListActFn after)
@@ -232,6 +233,7 @@ void listMenu(App& app, int id, bool overview, ListActFn after)
     add(l->hideDone ? "Show checked items" : "Hide checked items", ListAct::HideDone);
     if (overview && index > 0) add("Move up", ListAct::Up);
     if (overview && index + 1 < total) add("Move down", ListAct::Down);
+    add("Beam\u2026", ListAct::Beam);
     add("!Delete list", ListAct::Delete);
     sound::play(Sfx::Open);
     app.push(std::make_unique<ActionSheetScene>(l->name.empty() ? "List" : l->name, labels,
@@ -273,6 +275,13 @@ void listMenu(App& app, int id, bool overview, ListActFn after)
                         after(b, ListAct::Clear);
                     }, true));
                 return;
+            case ListAct::Beam: {
+                beam::Item it;
+                it.kind = beam::Kind::List;
+                it.list = *x;
+                beamui::sendSheet(a, it);
+                return;
+            }
             case ListAct::Delete:
                 a.push(std::make_unique<DialogScene>("Delete list?",
                     "\"" + x->name + "\" and its " + std::to_string(x->items.size()) +

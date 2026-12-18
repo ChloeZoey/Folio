@@ -33,7 +33,7 @@ include $(DEVKITARM)/3ds_rules
 #---------------------------------------------------------------------------------
 TARGET		:=	Folio
 BUILD		:=	build
-SOURCES		:=	source source/core source/ui source/scenes source/apps source/hw
+SOURCES		:=	source source/core source/ui source/scenes source/apps source/hw source/beam
 DATA		:=	data
 INCLUDES	:=	source
 GRAPHICS	:=	gfx
