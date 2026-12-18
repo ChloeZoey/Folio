@@ -17,7 +17,7 @@ enum class Id {
     NewTimer, FiveMinutes, Focus, Timers,          // Timer
     StopwatchStartStop, Lap, StopwatchReset,       // Stopwatch
     CalcTip, CalcUnits,                            // Calculator
-    NewContact,                                    // Contacts
+    NewContact, ShareMyCard,                       // Contacts
     NewNote, NewScribble,                          // Notes
     NewEvent, Agenda,                              // Calendar
     NewTask, Upcoming,                             // To-Do

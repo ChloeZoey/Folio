@@ -53,6 +53,7 @@ struct Settings {
     // Not saved: settings.json didn't exist when load() ran (Folio's first
     // start, or the file was deleted), so App picks defaults from the console.
     bool firstRun = false;
+    int myCard = 0;                // Contacts: the id of the user's own card ("This is me"), 0 = none
 
     void load();
     bool save() const;

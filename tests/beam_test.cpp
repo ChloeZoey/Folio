@@ -499,6 +499,103 @@ static void testHostile()
     }
 }
 
+// ------------------------------------------------------------------ bundles
+static void testBundles()
+{
+    std::vector<Item> v;
+    for (int i = 0; i < 120; i++) {
+        Item c;
+        c.kind = Kind::Contact;
+        c.contact.first = "Guest";
+        c.contact.last = std::to_string(i);
+        c.contact.mobile = "555-01" + std::to_string(i % 100);
+        v.push_back(c);
+    }
+    expect("describe contacts", describe(v), "120 contacts");
+    std::vector<Item> back;
+    int bad = -1;
+    std::string b = toBundle(v);
+    expectTrue("bundle round trip", fromBundle(b, back, &bad) && back.size() == 120 && back[77].contact.last == "77" &&
+               back[77].contact.mobile == "555-0177" && bad == 0);
+
+    // Mixed kinds, and a scribble's ink goes along.
+    std::vector<Item> mixed(3);
+    mixed[0].kind = Kind::Note;
+    mixed[0].note.body = "Groceries\nEggs";
+    mixed[1].kind = Kind::Note;
+    mixed[1].note.scribble = true;
+    mixed[1].ink = std::string("SCB2") + std::string(200, '\x05');
+    mixed[2].kind = Kind::List;
+    mixed[2].list.name = "Packing";
+    expect("describe mixed", describe(mixed), "3 items");
+    expect("describe one", describe(std::vector<Item>{mixed[2]}), "Packing");
+    expectTrue("mixed bundle", fromBundle(toBundle(mixed), back) && back.size() == 3 && back[1].note.scribble &&
+               back[1].ink == mixed[1].ink && back[2].list.name == "Packing");
+
+    // An unreadable item is left out and counted; the rest still arrive.
+    std::string one = toJson(v[0]), two = "{\"folio\":\"beam\",\"v\":1,\"type\":\"journal\",\"item\":{}}";
+    auto frame = [](const std::string& j) {
+        std::string o;
+        for (int sh = 24; sh >= 0; sh -= 8) o += (char)(j.size() >> sh & 0xFF);
+        return o + j;
+    };
+    expectTrue("bundle skips unreadable", fromBundle("FBN1" + frame(one) + frame(two), back, &bad) && back.size() == 1 && bad == 1);
+    expectTrue("bundle all unreadable", !fromBundle("FBN1" + frame(two), back, &bad) && back.empty());
+
+    // Malformed bundles are refused whole.
+    expectTrue("bundle magic", !fromBundle("FBN2" + frame(one), back));
+    expectTrue("bundle empty", !fromBundle("FBN1", back));
+    expectTrue("bundle short length", !fromBundle("FBN1" + frame(one) + std::string("\0\0", 2), back) && back.empty());
+    std::string longer = "FBN1" + frame(one);
+    longer[7] = (char)(longer[7] + 5);   // claims 5 bytes more than there are
+    expectTrue("bundle overrun", !fromBundle(longer, back));
+    expectTrue("bundle zero length", !fromBundle("FBN1" + std::string(4, '\0') + frame(one), back));
+    std::vector<Item> lots(kMaxBundleItems + 1, v[0]);
+    expectTrue("bundle too many", !fromBundle(toBundle(lots), back));
+    lots.resize(kMaxBundleItems);
+    expectTrue("bundle at the limit", fromBundle(toBundle(lots), back) && (int)back.size() == kMaxBundleItems);
+    expectTrue("bundle too big", !fromBundle("FBN1" + std::string(kMaxBundleBytes, 'x'), back));
+
+    // Fuzz: mutated bundles never crash, and what comes out is sane.
+    std::mt19937 rng(11);
+    const std::string good = toBundle(std::vector<Item>(v.begin(), v.begin() + 5));
+    for (int i = 0; i < 3000; i++) {
+        std::string m = good;
+        for (int k = 0; k < 3; k++) m[rng() % m.size()] = (char)rng();
+        if (fromBundle(m, back)) expectTrue("bundle fuzz sane", back.size() <= 5 && !back.empty());
+    }
+
+    // Over the link: one offer of kind 6, 30% loss, small chunks, one Accept.
+    {
+        FolioLink::Config sc = cfg(FolioLink::Role::Sender, 21, false), rc = cfg(FolioLink::Role::Receiver, 22, false);
+        sc.chunk = 480;
+        sc.rtoMs = 400;
+        FolioLink s(sc), r(rc);
+        s.queue(kBundleKind, b);
+        s.finish();
+        Wire w;
+        w.loss = 0.3;
+        std::vector<std::string> got;
+        run(s, r, w, true, 800, &got, 2000000, true);
+        expectTrue("bundle link: done", s.phase() == FolioLink::Phase::Done);
+        expectInt("bundle link: one answer", s.accepted(), 1);
+        expectTrue("bundle link: arrived", got.size() == 1 && fromBundle(got[0], back) && back.size() == 120);
+    }
+    {   // A single item may not be bundle-sized; a bundle may not be bigger than its limit.
+        FolioLink s(cfg(FolioLink::Role::Sender, 23, false)), r(cfg(FolioLink::Role::Receiver, 24, false));
+        s.queue(1, bigPayload(100 * 1024));
+        s.queue(kBundleKind, "FBN1" + bigPayload(kMaxBundleBytes));
+        s.queue(7, "x");
+        s.finish();
+        Wire w;
+        std::vector<std::string> got;
+        run(s, r, w, true, 0, &got, 60000);
+        expectInt("oversize: refused", s.refused(), 3);
+        expect("unknown kind: message", s.error(), "The other Folio can't take this kind of item");
+        expectTrue("oversize: nothing arrived", got.empty());
+    }
+}
+
 int main()
 {
     testChecksums();
@@ -507,6 +604,7 @@ int main()
     testLink();
     testItems();
     testHostile();
+    testBundles();
     if (fails) {
         printf("beam: %d failure(s)\n", fails);
         return 1;

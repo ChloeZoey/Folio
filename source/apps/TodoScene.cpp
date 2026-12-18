@@ -10,7 +10,6 @@
 #include "core/Date.hpp"
 #include "core/Sound.hpp"
 #include "apps/BeamScene.hpp"
-#include "qr/QrShare.hpp"
 #include "scenes/ActionSheetScene.hpp"
 #include "scenes/DatePickerScene.hpp"
 #include "scenes/DialogScene.hpp"
@@ -124,7 +123,7 @@ void TodoScene::taskMenu(App& app, int taskIndex)
     const int id = t.id;
     sound::play(Sfx::Open);
     app.push(std::make_unique<ActionSheetScene>(t.title,
-        std::vector<std::string>{t.done ? "Mark not done" : "Mark done", "Edit", "Beam\u2026", "Show as QR code", "!Delete"},
+        std::vector<std::string>{t.done ? "Mark not done" : "Mark done", "Edit", "Share\u2026", "!Delete"},
         [this, id](App& a, int choice) {
             int idx = -1;
             auto& v = todos::all();
@@ -136,9 +135,7 @@ void TodoScene::taskMenu(App& app, int taskIndex)
                 beam::Item it;
                 it.kind = beam::Kind::Task;
                 it.task = v[idx];
-                beamui::sendSheet(a, it);
-            } else if (choice == 3) {
-                qrshare::show(a, qrshare::fromTask(v[idx]));
+                beamui::shareSheet(a, it);
             } else {
                 a.push(std::make_unique<DialogScene>("Delete task?", "\"" + v[idx].title + "\" will be removed.",
                     "Delete", "Cancel", [this, id](App&, bool ok) {

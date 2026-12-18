@@ -779,6 +779,132 @@ static void testNotePad()
     expectTrue("notepad fuzz survived", true);
 }
 
+// ------------------------------------------------- several in one beam
+static size_t count(const std::string& hay, const std::string& needle)
+{
+    size_t n = 0;
+    for (size_t at = hay.find(needle); at != std::string::npos; at = hay.find(needle, at + 1)) n++;
+    return n;
+}
+
+static void testCategory()
+{
+    std::vector<Item> people;
+    const char* const names[][2] = {{"Ada", "Lovelace"}, {"Grace", "Hopper"}, {"J\xC3\xBCrgen", "M\xC3\xBCller"}};
+    for (auto& n : names) {
+        Item c;
+        c.kind = Kind::Contact;
+        c.contact.first = n[0];
+        c.contact.last = n[1];
+        c.contact.mobile = "555-0101";
+        people.push_back(c);
+    }
+    obex::Object o;
+    expectTrue("category contacts", palm::toCategoryObject(people, "All contacts", o));
+    expectTrue("category contacts: multipart", o.body.compare(0, 18, "MIME-Version: 1.0\r") == 0 &&
+               count(o.body, "--simple boundary\r\nContent-type: text/x-vCard\r\n\r\nBEGIN:VCARD") == 3 &&
+               o.body.size() > 21 && o.body.compare(o.body.size() - 21, 21, "--simple boundary--\r\n") == 0);
+    expectTrue("category contacts: to Address", o.creator == obex::fourCC("addr") && o.name == "All contacts.vcf");
+    std::vector<Item> back = palm::fromObject(o, 0);
+    expectTrue("category contacts back", back.size() == 3 && back[0].contact.last == "Lovelace" &&
+               back[2].contact.first == "J\xC3\xBCrgen" && back[1].contact.mobile == "555-0101");
+
+    // Notes and lists go to Memo Pad together.
+    std::vector<Item> memos(3);
+    memos[0].kind = Kind::Note;
+    memos[0].note.body = "Groceries\nEggs";
+    memos[1].kind = Kind::Note;
+    memos[1].note.body = "Second";
+    memos[2].kind = Kind::List;
+    memos[2].list.name = "Packing";
+    listmath::Item socks;
+    socks.text = "Socks";
+    memos[2].list.items.push_back(socks);
+    expectTrue("category memos", palm::toCategoryObject(memos, "Notes in Personal", o) && o.creator == obex::fourCC("memo") &&
+               o.name == "Notes in Personal.txt" && count(o.body, "Content-type: text/plain") == 3);
+    back = palm::fromObject(o, 0);
+    expectTrue("category memos back", back.size() == 3 && back[0].note.body == "Groceries\nEggs" &&
+               back[2].note.body == "Packing\n[ ] Socks");
+
+    // Events: one vCalendar with every VEVENT.
+    std::vector<Item> evs(2);
+    evs[0].kind = evs[1].kind = Kind::Event;
+    evs[0].event.title = "Dentist";
+    evs[0].event.date = 20261218;
+    evs[0].event.start = 600;
+    evs[0].event.end = 660;
+    evs[1].event.title = "Holiday";
+    evs[1].event.date = 20261224;
+    evs[1].event.allDay = true;
+    expectTrue("category events", palm::toCategoryObject(evs, "All events", o) && o.creator == obex::fourCC("date") &&
+               count(o.body, "BEGIN:VCALENDAR") == 1 && count(o.body, "END:VCALENDAR") == 1 && count(o.body, "BEGIN:VEVENT") == 2);
+    back = palm::fromObject(o, 0);
+    expectTrue("category events back", back.size() == 2 && back[0].event.title == "Dentist" && back[0].event.start == 600 &&
+               back[1].event.date == 20261224 && back[1].event.allDay);
+    std::vector<Item> todos(2);
+    todos[0].kind = todos[1].kind = Kind::Task;
+    todos[0].task.title = "File taxes";
+    todos[1].task.title = "Call mum";
+    todos[1].task.due = 20270101;
+    expectTrue("category to-dos", palm::toCategoryObject(todos, "To-dos", o) && count(o.body, "BEGIN:VTODO") == 2 &&
+               count(o.body, "BEGIN:VCALENDAR") == 1);
+    back = palm::fromObject(o, 0);
+    expectTrue("category to-dos back", back.size() == 2 && back[1].task.title == "Call mum" && back[1].task.due == 20270101);
+
+    // What can't go in one beam.
+    std::vector<Item> mixed{people[0], evs[0]};
+    expectTrue("category mixed refused", !palm::toCategoryObject(mixed, "x", o));
+    std::vector<Item> drawing = memos;
+    drawing[1].note.scribble = true;
+    expectTrue("category scribble refused", !palm::toCategoryObject(drawing, "x", o));
+    std::vector<Item> lots(palm::kMaxItemsPerObject + 1, people[0]);
+    expectTrue("category too many", !palm::toCategoryObject(lots, "x", o));
+    std::vector<Item> big(20, memos[0]);
+    for (Item& m : big) m.note.body = std::string(3990, 'q');
+    expectTrue("category too big", !palm::toCategoryObject(big, "x", o));
+    expectTrue("category one is plain", palm::toCategoryObject(std::vector<Item>{people[1]}, "x", o) &&
+               o.body.compare(0, 11, "BEGIN:VCARD") == 0);
+
+    // Over the air to our own Palm receiver, as one object.
+    PalmBeam::Config sc, rc;
+    sc.mode = PalmBeam::Mode::Send;
+    sc.address = 0x0A0B0C0E;
+    sc.link.discoveryRounds = 200;
+    rc.mode = PalmBeam::Mode::Receive;
+    rc.address = 0x01020305;
+    PalmBeam s(sc), r(rc);
+    std::vector<Item> many;
+    for (int i = 0; i < 40; i++) {
+        Item c = people[i % 3];
+        c.contact.notes = "Guest " + std::to_string(i);
+        many.push_back(c);
+    }
+    expectTrue("category 40 contacts", palm::toCategoryObject(many, "All contacts", o));
+    s.setObject(o);
+    s.start(0);
+    r.start(0);
+    SirDeframer toS, toR;
+    std::vector<obex::Object> got;
+    for (uint64_t now = 0; now < 900000; now += 5) {
+        Bytes f;
+        while (s.takeFrame(f)) { Bytes w = sirWrap(f); toS.feed(w.data(), w.size()); toR.feed(w.data(), w.size()); }
+        while (r.takeFrame(f)) { Bytes w = sirWrap(f); toR.feed(w.data(), w.size()); toS.feed(w.data(), w.size()); }
+        while (toS.take(f)) s.onFrame(f, now);
+        while (toR.take(f)) r.onFrame(f, now);
+        s.tick(now);
+        r.tick(now);
+        obex::Object x;
+        while (r.takeObject(x)) got.push_back(x);
+        if (s.finished() && !got.empty()) break;
+    }
+    expectTrue("category beam: sent", s.phase() == PalmBeam::Phase::Done);
+    expectTrue("category beam: one object", got.size() == 1 && got[0].body == o.body);
+    if (!got.empty()) {
+        back = palm::fromObject(got[0], 0);
+        expectTrue("category beam: 40 back", back.size() == 40 && back[39].contact.notes == "Guest 39");
+    }
+}
+
 int main()
 {
     testIrlapFrames();
@@ -792,6 +918,7 @@ int main()
     testImport();
     testHostileImport();
     testNotePad();
+    testCategory();
     if (fails) {
         printf("palm: %d failure(s)\n", fails);
         return 1;

@@ -321,8 +321,8 @@ void QrScannerScene::help(App& app)
         {"Nothing is kept", "There is no scan history: what a code said is wiped when you scan another or leave. "
                             "2FA setup codes only ever go to 2FA Codes."},
         {"Making a code", "Make a QR code shows text, a link, a Wi-Fi network or a contact card for a phone to "
-                          "scan. Items in Contacts, Calendar, Notes, Lists and To-Do have \"Show as QR code\" in "
-                          "their menus too."},
+                          "scan. Items in Contacts, Calendar, Notes, Lists and To-Do can be shown as one too: "
+                          "Share… in their menus, then Show as QR code."},
     }, false, nullptr));
 }
 

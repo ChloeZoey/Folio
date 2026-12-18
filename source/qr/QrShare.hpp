@@ -1,6 +1,6 @@
 #pragma once
 // Showing something as a QR code on the top screen, for a phone's camera:
-// "Show as QR code" in Contacts, Calendar, Notes, Lists and To-Do, "Make a
+// "Share… > Show as QR code" in Contacts, Calendar, Notes, Lists and To-Do, "Make a
 // QR code" in the QR Scanner, and 2FA Codes' "Export to phone (QR)".
 //
 // The code is drawn black on white (in the dark theme too) with a quiet zone

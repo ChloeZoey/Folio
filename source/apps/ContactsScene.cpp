@@ -9,9 +9,9 @@
 #include "apps/DataStores.hpp"
 #include "core/App.hpp"
 #include "core/Date.hpp"
+#include "core/Settings.hpp"
 #include "core/Sound.hpp"
 #include "apps/BeamScene.hpp"
-#include "qr/QrShare.hpp"
 #include "scenes/ActionSheetScene.hpp"
 #include "scenes/DatePickerScene.hpp"
 #include "scenes/DialogScene.hpp"
@@ -76,7 +76,36 @@ const FieldDef kFields[] = {
     {"Birthday", nullptr, false}, {"Notes", &Contact::notes, true},
 };
 constexpr int kFieldCount = sizeof kFields / sizeof kFields[0];
+
+u32 myCardInk() { return g_dark ? hex(0xC2A8F5) : kAccentContacts; }   // readable on both themes
+
+// A deleted contact is no longer "me" (its id could be given out again).
+void forgetMyCard(int id)
+{
+    if (settings().myCard != id || id == 0) return;
+    settings().myCard = 0;
+    settings().save();
+}
 } // namespace
+
+const Contact* myCard()
+{
+    return settings().myCard ? contacts::find(settings().myCard) : nullptr;
+}
+
+void shareMyCard(App& app)
+{
+    const Contact* c = myCard();
+    if (!c) {
+        sound::play(Sfx::Error);
+        app.toast("First, in Contacts, hold your own contact and choose This is me");
+        return;
+    }
+    beam::Item it;
+    it.kind = beam::Kind::Contact;
+    it.contact = *c;
+    beamui::shareSheet(app, it);
+}
 
 void drawAvatar(Gfx& g, const Contact& c, float cx, float cy, float r)
 {
@@ -127,33 +156,46 @@ int ContactsScene::selectedIndex() const
 
 void ContactsScene::menu(App& app)
 {
-    // The selected contact's actions, then sharing.
+    // The selected contact's actions, sharing my card, then import/export.
     const int sel = selectedIndex();
     const int id = sel >= 0 ? contacts::all()[sel].id : -1;
+    const Contact* me = myCard();
     std::vector<std::string> opts;
-    if (id >= 0) { opts.push_back("Edit"); opts.push_back("Beam\u2026"); opts.push_back("Show as QR code"); opts.push_back("!Delete"); }
+    if (id >= 0) {
+        opts.push_back("Edit");
+        opts.push_back("Share\u2026");
+        opts.push_back(me && me->id == id ? "This isn't me" : "This is me");
+        opts.push_back("!Delete");
+    }
+    if (me && me->id != id) opts.push_back("Share my card");
+    const int base = (int)opts.size();
     opts.push_back("Export all to contacts.vcf");
     opts.push_back("Import from contacts.vcf");
-    const int base = id >= 0 ? 4 : 0;
     sound::play(Sfx::Open);
     app.push(std::make_unique<ActionSheetScene>(id >= 0 ? contacts::all()[sel].displayName() : "Contacts", opts,
-        [this, id, base](App& a, int choice) {
+        [this, id, base, opts](App& a, int choice) {
             if (choice < 0) return;
-            if (choice == 0 && base) { a.push(std::make_unique<ContactEditScene>(id, false)); return; }
-            if (choice == 1 && base) {
+            const std::string& o = opts[choice];
+            if (o == "Edit") { a.push(std::make_unique<ContactEditScene>(id, false)); return; }
+            if (o == "Share\u2026") {
                 if (Contact* c = contacts::find(id)) {
                     beam::Item it;
                     it.kind = beam::Kind::Contact;
                     it.contact = *c;
-                    beamui::sendSheet(a, it);
+                    beamui::shareSheet(a, it);
                 }
                 return;
             }
-            if (choice == 2 && base) {
-                if (const Contact* c = contacts::find(id)) qrshare::show(a, qrshare::fromContact(*c));
+            if (o == "Share my card") { shareMyCard(a); return; }
+            if (o == "This is me" || o == "This isn't me") {
+                const bool mine = o == "This is me";
+                settings().myCard = mine ? id : 0;
+                settings().save();
+                sound::play(Sfx::Toggle);
+                a.toast(mine ? "This is your card now" : "No card is yours now");
                 return;
             }
-            if (choice == 3 && base) {
+            if (o == "!Delete") {
                 Contact* c = contacts::find(id);
                 if (!c) return;
                 a.push(std::make_unique<DialogScene>("Delete contact?", c->displayName() + " will be removed.",
@@ -161,6 +203,7 @@ void ContactsScene::menu(App& app)
                         if (!ok) return;
                         auto& v = contacts::all();
                         v.erase(std::remove_if(v.begin(), v.end(), [id](const Contact& x) { return x.id == id; }), v.end());
+                        forgetMyCard(id);
                         contacts::save();
                         refresh();
                     }, true));
@@ -261,6 +304,11 @@ void ContactsScene::drawTop(Gfx& g)
     g.setDepth(depth::kContent);
     g.textFit(c.displayName().c_str(), 108, 46, 266, 0.85f, kInk);
     if (!c.company.empty() && c.company != c.displayName()) g.textFit(c.company.c_str(), 108, 78, 266, 0.5f, kInkSoft);
+    if (c.id == settings().myCard) {   // a small "My card" tag, under the name or the company
+        const float ty = !c.company.empty() && c.company != c.displayName() ? 96 : 80;
+        g.roundRect(108, ty, 62, 16, 8, fade(kAccentContacts, g_dark ? 0.35f : 0.18f));
+        g.text("My card", 139, ty + 1, 0.4f, myCardInk(), Align::Center);
+    }
 
     struct Line { const char* label; std::string value; };
     std::vector<Line> lines;
@@ -305,12 +353,14 @@ void ContactsScene::drawBottom(Gfx& g)
             g.roundRect(x + 2, y + 2, w - 10, h - 4, 10,
                         sel ? ui(hex(0xFFFFFF, 0xF0)) : (i == pressed ? ui(hex(0xFFFFFF, 0xC0)) : ui(hex(0xFFFFFF, 0x80))));
             drawAvatar(g, c, x + 22, y + h * 0.5f, 13);
-            const std::string sub = !c.company.empty() && c.company != c.displayName() ? c.company
+            const bool mine = c.id == settings().myCard;
+            const std::string sub = mine ? "My card"
+                                  : !c.company.empty() && c.company != c.displayName() ? c.company
                                   : !c.mobile.empty() ? c.mobile : c.email;
             // Text stops short of the letter header at the right (or the card's edge).
             const float textW = (header ? w - 32 : w - 14) - 42;
             g.textFit(c.displayName().c_str(), x + 42, sub.empty() ? y + 10 : y + 3, textW, 0.52f, kInk);
-            if (!sub.empty()) g.textFit(sub.c_str(), x + 42, y + 20, textW, 0.4f, kInkSoft);
+            if (!sub.empty()) g.textFit(sub.c_str(), x + 42, y + 20, textW, 0.4f, mine ? myCardInk() : kInkSoft);
             if (header) {
                 char l[2] = {firstLetter(c), 0};
                 g.text(l, x + w - 18, y + 10, 0.5f, fade(kAccentContacts, 0.6f), Align::Right);
@@ -350,6 +400,7 @@ void ContactEditScene::close(App& app)
         auto& v = contacts::all();
         const int id = id_;
         v.erase(std::remove_if(v.begin(), v.end(), [id](const Contact& x) { return x.id == id; }), v.end());
+        forgetMyCard(id);
     }
     contacts::save();
     sound::play(Sfx::Close);
@@ -394,6 +445,7 @@ void ContactEditScene::update(App& app, const Input& in, float dt)
                 if (!ok) return;
                 auto& v = contacts::all();
                 v.erase(std::remove_if(v.begin(), v.end(), [id](const Contact& x) { return x.id == id; }), v.end());
+                forgetMyCard(id);
                 contacts::save();
                 a.pop();
             }, true));
