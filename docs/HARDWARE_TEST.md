@@ -208,3 +208,24 @@ Note the console (Old/New 3DS) for each result. Try with data encryption on and 
       date. Both themes look right (Settings > Appearance).
 - [ ] Settings > Backup: the backup includes games/bricks.json; restoring brings back the
       high scores.
+
+### Word guess
+- [ ] Games > Word guess opens on the Daily word; the board and keyboard draw at 60 fps
+      (no stutter while typing or while a row turns over).
+- [ ] Type with the stylus and with the D-Pad + A; Y deletes, X and START enter. A word
+      not in the list shakes, says so and uses no try; Enter with fewer than five letters
+      asks for five.
+- [ ] Repeated letters: guess a word with a doubled letter (e.g. "geese"): only as many are
+      marked as the answer has.
+- [ ] Keys take the marks of the letters guessed (bar / notch / greyed).
+- [ ] Write: letters written one at a time land in the row; a whole word written at once
+      too. Y / Undo removes a stroke, then letters. Recognition feels quick (no long pause).
+- [ ] Finish the daily word: the stats come up on the top screen with that game's bar
+      highlighted, and the countdown to the next word ticks. L/R or the tabs switch to
+      Practice; New word starts another.
+- [ ] Press HOME mid-row (and close the lid mid-row), then quit from HOME and reopen
+      Folio: the game, the half-typed row and the stats are all there.
+- [ ] Change the console date to the next day: a new daily word; the streak continues if
+      yesterday's was solved. Skip a day: the streak shows 0.
+- [ ] ... > High-contrast colours: tiles turn orange / blue, the setting is kept.
+- [ ] Light and dark theme both look right.

@@ -27,10 +27,10 @@ std::vector<std::string> dataFiles(const std::string& base)
         if (endsWith(n, ".json") || endsWith(n, ".vault")) out.push_back(n);   // .vault: Passwords, 2FA Codes
     for (const std::string& n : storage::listDir(base + "/scribbles"))
         if (endsWith(n, ".bin")) out.push_back("scribbles/" + n);
+    for (const std::string& n : storage::listDir(base + "/games"))   // games' saves and stats
+        if (endsWith(n, ".json")) out.push_back("games/" + n);
     for (const std::string& n : storage::listDir(base + "/memos"))
         if (endsWith(n, ".wav") || endsWith(n, ".opus")) out.push_back("memos/" + n);   // not .part/.tmp
-    for (const std::string& n : storage::listDir(base + "/games"))   // games in progress, high scores
-        if (endsWith(n, ".json")) out.push_back("games/" + n);
     return out;
 }
 

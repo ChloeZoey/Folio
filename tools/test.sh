@@ -55,6 +55,9 @@ $CXX -Itests/stubs -Isource tests/glance_test.cpp source/apps/GlanceMath.cpp sou
 $CXX -Itests/stubs -Isource tests/transfer_test.cpp source/apps/TransferMath.cpp source/core/Date.cpp -o "$out/transfer_test"
 "$out/transfer_test"
 $CXX -O2 -Isource tests/vault_test.cpp source/apps/VaultMath.cpp -o "$out/vault_test"
+# Word guess: marking, word lists (reads the blocklist in tools/gen_words5.py), daily word, stats, save file.
+$CXX -Isource tests/wordguess_test.cpp source/games/WordGuessLogic.cpp source/beam/MiniJson.cpp -o "$out/wordguess_test"
+"$out/wordguess_test"
 "$out/vault_test"
 # QR codes: quirc and Nayuki's encoder are C (built as C, with the console's
 # quirc settings), then the encoder round trip, the camera pipeline, the content

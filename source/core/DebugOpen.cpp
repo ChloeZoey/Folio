@@ -57,6 +57,7 @@
 #include "apps/MemoFormat.hpp"
 #include "apps/MemoStore.hpp"
 #include "apps/MemosScene.hpp"
+#include "games/WordGuessScene.hpp"
 #include "ui/Gfx.hpp"
 #include "ui/Theme.hpp"
 
@@ -670,6 +671,11 @@ void debugAutoOpen(App& app)
         else if (debugFlag("/pause")) b->debugPause();
         else if (debugFlag("/scores")) b->debugScores();
         app.push(std::move(b));
+        return;
+    }
+    // Word guess: "/demo" three guesses in, "/stats", "/write" (handwriting pad with ink).
+    if (strcmp(base, "wordguess") == 0) {
+        app.push(std::make_unique<WordGuessScene>());
         return;
     }
     int i = apps::find(base);
