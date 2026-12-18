@@ -105,6 +105,12 @@ else
   echo "wipe_test: skipped (needs jansson and OpenSSL's libcrypto; see tools/test.sh)"
 fi
 
+# Games: Sudoku (generator, solver, grading, game, saves, written digits) and Mines.
+$CXX -O2 -Isource tests/sudoku_test.cpp source/games/SudokuLogic.cpp source/games/DigitInk.cpp source/hw/Handwriting.cpp -o "$out/sudoku_test"
+"$out/sudoku_test"
+$CXX -O2 -Isource tests/mines_test.cpp source/games/MinesLogic.cpp -o "$out/mines_test"
+"$out/mines_test"
+
 # The About screen's copy of Folio's own license must match LICENSE.
 if cmp -s LICENSE romfs/licenses/folio.txt; then echo "license copy: matches"; else
   echo "license copy: romfs/licenses/folio.txt differs from LICENSE (cp LICENSE romfs/licenses/folio.txt)"; exit 1; fi

@@ -34,6 +34,8 @@
 #include "apps/NightstandScene.hpp"
 #include "apps/ScribbleScene.hpp"
 #include "apps/AlarmEditScene.hpp"
+#include "games/MinesScene.hpp"
+#include "games/SudokuScene.hpp"
 #include "scenes/ActionSheetScene.hpp"
 #include "core/Sound.hpp"
 #include "scenes/LockScene.hpp"
@@ -544,6 +546,10 @@ void debugAutoOpen(App& app)
         app.push(std::make_unique<AdvancedScene>());
         return;
     }
+    // Games: "sudoku" (/demo: a game under way with pencil marks; /write:
+    // Write mode with an unread 7 on the grid), "mines" (/demo: a field with flags).
+    if (strcmp(base, "sudoku") == 0) { app.push(std::make_unique<SudokuScene>()); return; }
+    if (strcmp(base, "mines") == 0) { app.push(std::make_unique<MinesScene>()); return; }
     if (strcmp(base, "tones") == 0) {   // a Settings option list, current one ticked
         std::vector<std::string> names;
         for (int k = 0; k < sound::toneCount(); k++) names.push_back(sound::toneName(k));
