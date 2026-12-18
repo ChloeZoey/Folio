@@ -198,7 +198,7 @@ void RadialMenu::activate(App& app, int slice)
 {
     const Act a = kActs[slice];
     if (!available(a, app)) {
-        if (a == Act::Lock) app.toast("Set a PIN or pattern in Settings first");
+        if (a == Act::Lock) app.toast("Set a lock in Settings first");
         fired_ = -1;
         return;
     }
@@ -239,7 +239,7 @@ void RadialMenu::draw(Gfx& g, App& app) const
             const bool ok = available(act, app);
             tile(g, act, x + 42, cy, 44, a, ok ? 0.0f : 1.0f);
             g.text(label(act), x + 76, y + 18, 0.7f, fade(ok ? kInk : kInkSoft, a));
-            const char* hint = act == Act::Lock && !ok ? "No PIN or pattern set"
+            const char* hint = act == Act::Lock && !ok ? "No lock set"
                              : act == Act::Home && !ok ? "Already home"
                              : "Let go to choose  \xEE\x80\x81 Cancel";
             g.text(hint, x + 76, y + 48, 0.45f, fade(kInkSoft, a));

@@ -38,6 +38,7 @@ const char* lockName()
     switch (lock::type()) {
     case lock::Pin: return "PIN";
     case lock::Pattern: return "Pattern";
+    case lock::Password: return "Password";
     default: return "Off";
     }
 }
@@ -68,7 +69,8 @@ void withVerify(App& app, const char* purpose, std::function<void(App&, const st
 
 void setupNew(App& app, lock::Type type)
 {
-    app.push(std::make_unique<LockScene>(LockScene::Setup, type, type == lock::Pin ? "New PIN" : "New pattern",
+    const char* const kWhat[] = {"", "PIN", "pattern", "password"};
+    app.push(std::make_unique<LockScene>(LockScene::Setup, type, std::string("New ") + kWhat[type],
         [type](App& a, bool ok, const std::string& secret) {
             if (!ok) return;
             // With encryption on, a new lock re-encrypts everything under a new key.
@@ -77,7 +79,7 @@ void setupNew(App& app, lock::Type type)
                       [&](const Progress& p) { saved = lock::set(type, secret, p); });
             if (saved) {
                 sound::play(Sfx::Success);
-                a.toast(type == lock::Pin ? "PIN lock is on" : "Pattern lock is on");
+                a.toast(type == lock::Pin ? "PIN lock is on" : type == lock::Password ? "Password lock is on" : "Pattern lock is on");
             } else {
                 a.toast("Couldn't save the new lock");
             }
@@ -142,23 +144,24 @@ void SettingsScene::lockMenu(App& app)
 {
     if (!lock::enabled()) {
         app.push(std::make_unique<ActionSheetScene>("Password lock",
-            std::vector<std::string>{"Use a PIN", "Use a pattern"}, [](App& a, int c) {
-                if (c >= 0) setupNew(a, c == 0 ? lock::Pin : lock::Pattern);
+            std::vector<std::string>{"Use a PIN", "Use a pattern", "Use a password"}, [](App& a, int c) {
+                if (c >= 0) setupNew(a, (lock::Type)(c + 1));
             }));
         return;
     }
     app.push(std::make_unique<ActionSheetScene>("Password lock",
-        std::vector<std::string>{"Change to a new PIN", "Change to a new pattern", "!Turn off the lock"}, [](App& a, int c) {
+        std::vector<std::string>{"Change to a new PIN", "Change to a new pattern", "Change to a new password",
+                                 "!Turn off the lock"}, [](App& a, int c) {
             if (c < 0) return;
-            if (c == 2 && settings().encryptData) {
+            if (c == 3 && settings().encryptData) {
                 a.toast("Turn off encryption in Advanced first");
                 return;
             }
-            withVerify(a, c == 2 ? "Turn off the lock" : "Change the lock", [c](App& a2, const std::string&) {
-                if (c == 2) {
+            withVerify(a, c == 3 ? "Turn off the lock" : "Change the lock", [c](App& a2, const std::string&) {
+                if (c == 3) {
                     if (lock::clear()) a2.toast("Lock is off");
                 } else {
-                    setupNew(a2, c == 0 ? lock::Pin : lock::Pattern);
+                    setupNew(a2, (lock::Type)(c + 1));
                 }
             });
         }));
@@ -243,7 +246,7 @@ void SettingsScene::drawTop(Gfx& g)
         {"Today on home screen", "Your next alarm, today's events, to-dos due, what's left of your budget and more, "
                                  "under the clock on the home screen. Turn it off for just the big clock."},
         {"Your time zone", "The console clock doesn't know its time zone. Set it so the World clock can show other cities correctly."},
-        {"Password lock", "Ask for a PIN or pattern when Folio starts, when you press Lock (or SELECT on the home screen), and after sleep."},
+        {"Password lock", "Ask for a PIN, pattern or password when Folio starts, when you press Lock (or SELECT on the home screen), and after sleep."},
         {"Lock after sleep", "How long the console can sleep (or sit in the HOME menu) before Folio locks again."},
         {"Backup & restore", "Copies everything (settings, alarms, tasks, contacts, notes, scribbles, events, "
                              "countdowns, habits and voice memos) "
@@ -331,12 +334,12 @@ void AdvancedScene::toggleEncryption(App& app)
 {
     if (!settings().encryptData) {
         if (!lock::enabled()) {
-            app.toast("Set a PIN or pattern lock first");
+            app.toast("Set a lock in Password lock first");
             return;
         }
         app.push(std::make_unique<DialogScene>("Encrypt your data?",
             "Tasks, contacts, notes, events, countdowns, habits and voice memos will be encrypted with your lock. "
-            "Forget your PIN or pattern and they can't be recovered by anyone.",
+            "Forget your PIN, pattern or password and they can't be recovered by anyone.",
             "Encrypt", "Cancel", [](App& a, bool ok) {
                 if (!ok) return;
                 withVerify(a, "Encrypt my data", [](App& a2, const std::string& secret) {
@@ -386,7 +389,7 @@ void AdvancedScene::drawTop(Gfx& g)
     g.textWrapped(
         "Encrypts your tasks, contacts, notes, scribbles, events, countdowns, habits, voice memos and learned "
         "words on the SD card (AES-256), "
-        "using a key made from your PIN or pattern.\n\n"
+        "using a key made from your PIN, pattern or password.\n\n"
         "If you forget it, the data is gone for good. There is no reset.\n\n"
         "It keeps your SD card private from casual snooping. A short PIN can still be guessed "
         "by someone with a computer and time: use a long PIN if that matters to you.",

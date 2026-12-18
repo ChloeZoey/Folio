@@ -13,6 +13,7 @@
 #include "ui/Focus.hpp"
 #include "ui/Gfx.hpp"
 #include "ui/Icons.hpp"
+#include "ui/InputMethod.hpp"
 #include "ui/Theme.hpp"
 #include "ui/Widgets.hpp"
 
@@ -20,6 +21,11 @@ using namespace theme;
 
 namespace {
 constexpr int kMinPin = 4, kMaxPin = 8, kMinDots = 4;
+constexpr int kMinPassword = 4, kMaxPassword = 64;
+// Password bar above the keyboard: the masked field, Show and OK.
+constexpr float kBarY = imbar::kY, kBarH = imbar::kH;
+constexpr float kOkW = 48, kOkX = 320 - 4 - kOkW, kShowW = 48, kShowX = kOkX - 4 - kShowW;
+constexpr float kFieldX = 4, kFieldW = kShowX - 4 - kFieldX;
 // PIN pad
 constexpr float kKeyW = 86, kKeyH = 36, kKeyGap = 6, kPadX = (320 - 3 * kKeyW - 2 * kKeyGap) / 2, kPadY = 62;
 const char* const kKeys[12] = {"7", "8", "9", "4", "5", "6", "1", "2", "3", "Del", "0", "OK"};   // same layout as the Calculator
@@ -34,6 +40,7 @@ LockScene::LockScene(Mode mode, lock::Type type, std::string purpose, Callback o
     : mode_(mode), type_(type == lock::None ? lock::Pin : type), purpose_(std::move(purpose)), onDone_(std::move(onDone))
 {
     if (mode_ == Unlock) lock::setShowing(true);
+    if (type_ == lock::Password) keyboard_ = createPasswordKeyboard();
 }
 
 LockScene::~LockScene()
@@ -44,6 +51,10 @@ LockScene::~LockScene()
 const char* LockScene::prompt() const
 {
     const bool pin = type_ == lock::Pin;
+    if (type_ == lock::Password) {
+        if (mode_ == Setup) return first_.empty() ? "Choose a password" : "Type the password again";
+        return "Type your password";
+    }
     if (mode_ == Setup) {
         if (first_.empty()) return pin ? "Choose a PIN" : "Draw a new pattern";
         return pin ? "Enter the PIN again" : "Draw the pattern again";
@@ -75,10 +86,20 @@ std::string LockScene::patternString() const
     return s;
 }
 
+std::string LockScene::currentSecret() const
+{
+    return type_ == lock::Pattern ? patternString() : entry_;
+}
+
 void LockScene::submit(App&)
 {
-    const std::string secret = type_ == lock::Pin ? entry_ : patternString();
+    const std::string secret = currentSecret();
     if (type_ == lock::Pin && (int)entry_.size() < kMinPin) { fail("Use at least 4 digits"); return; }
+    if (type_ == lock::Password && mode_ == Setup && (int)entry_.size() < kMinPassword) {
+        fail("Use at least 4 characters");
+        return;
+    }
+    if (type_ == lock::Password && entry_.empty()) return;
     if (type_ == lock::Pattern && (int)dots_.size() < kMinDots) { fail("Connect at least 4 dots"); return; }
 
     if (mode_ == Setup) {
@@ -154,7 +175,7 @@ void LockScene::update(App& app, const Input& in, float dt)
     if (shake_ > 0) shake_ -= dt;
 
     if (checking_ > 0 && --checking_ == 0) {
-        const std::string secret = type_ == lock::Pin ? entry_ : patternString();
+        const std::string secret = currentSecret();
         if (mode_ == Setup) { finish(app, true, secret); return; }
         bool right = false;
         app.runBusy(mode_ == Unlock ? "Unlocking" : "Checking",
@@ -165,7 +186,7 @@ void LockScene::update(App& app, const Input& in, float dt)
             finish(app, true, secret);
         } else {
             lock::noteFailure();
-            fail(type_ == lock::Pin ? "Wrong PIN" : "Wrong pattern");
+            fail(type_ == lock::Pin ? "Wrong PIN" : type_ == lock::Password ? "Wrong password" : "Wrong pattern");
         }
         return;
     }
@@ -179,7 +200,38 @@ void LockScene::update(App& app, const Input& in, float dt)
     if (mode_ != Setup && lock::secondsLocked() > 0) return;
 
     if (type_ == lock::Pin) updatePin(app, in);
+    else if (type_ == lock::Password) updatePassword(app, in, dt);
     else updatePattern(app, in);
+}
+
+void LockScene::updatePassword(App& app, const Input& in, float dt)
+{
+    heldBar_ = in.holdingIn(kShowX, kBarY, kShowW, kBarH) ? 0 : in.holdingIn(kOkX, kBarY, kOkW, kBarH) ? 1 : -1;
+    if (in.tappedIn(kShowX, kBarY, kShowW, kBarH)) { reveal_ = !reveal_; sound::play(Sfx::Tap); return; }
+    if (in.tappedIn(kOkX, kBarY, kOkW, kBarH)) { submit(app); return; }
+    if (in.repeated(KEY_B) && !entry_.empty()) {
+        entry_.pop_back();
+        return;
+    }
+    std::vector<TextEvent> events;
+    keyboard_->update(in, dt, events);
+    for (const TextEvent& e : events) {
+        switch (e.type) {
+        case TextEvent::Insert:
+            for (char c : e.text)   // the keyboard types ASCII; keep it printable
+                if ((unsigned char)c >= 0x20 && c != 0x7F && (int)entry_.size() < kMaxPassword) entry_ += c;
+            message_.clear();
+            break;
+        case TextEvent::Backspace:
+            if (!entry_.empty()) entry_.pop_back();
+            break;
+        case TextEvent::Enter:
+        case TextEvent::Done:
+            submit(app);
+            return;
+        default: break;
+        }
+    }
 }
 
 void LockScene::drawTop(Gfx& g)
@@ -226,6 +278,10 @@ void LockScene::drawBottom(Gfx& g)
 {
     const float sx = shake_ > 0 ? sinf(shake_ * 60) * 8 * (shake_ / 0.4f) : 0;
 
+    if (type_ == lock::Password) {
+        drawPassword(g, sx);
+        return;
+    }
     if (type_ == lock::Pin) {
         // Entered digits as dots
         const int n = (int)entry_.size();
@@ -264,4 +320,30 @@ void LockScene::drawBottom(Gfx& g)
         g.circle(cx, cy, 7, on ? kAccentDeep : inkA(0x60));
     }
     g.text(mode_ == Setup && first_.empty() ? "Connect at least 4 dots" : "", 160, 218, 0.42f, kInkSoft, Align::Center);
+}
+
+void LockScene::drawPassword(Gfx& g, float sx)
+{
+    // The field: dots (or the text, with Show), newest at the right edge when it overflows.
+    const float fx = kFieldX + sx;
+    g.roundRect(fx, kBarY + 1.5f, kFieldW, kBarH, 8, kShadow);
+    g.roundRect(fx, kBarY, kFieldW, kBarH, 8, ui(hex(0xFFFFFF, 0xF2)));
+    const float inner = kFieldW - 16, cy = kBarY + kBarH * 0.5f;
+    if (entry_.empty()) {
+        g.text(mode_ == Setup && first_.empty() ? "At least 4 characters" : "Password", fx + 8,
+               cy - g.lineHeight(0.45f) * 0.5f, 0.45f, inkA(0x70));
+    } else if (reveal_) {
+        size_t start = 0;   // drop characters from the front until the rest fits
+        while (start < entry_.size() && g.textWidth(entry_.c_str() + start, 0.5f) > inner) start++;
+        g.text(entry_.c_str() + start, fx + 8, cy - g.lineHeight(0.5f) * 0.5f, 0.5f, kInk);
+    } else {
+        const int fit = (int)(inner / 12), n = (int)entry_.size();
+        const int shown = std::min(n, fit);
+        for (int i = 0; i < shown; i++) g.circle(fx + 8 + 5 + i * 12, cy, 4.5f, kAccentDeep);
+    }
+    drawButton(g, kShowX, kBarY, kShowW, kBarH, reveal_ ? "Hide" : "Show", heldBar_ == 0, kInkSoft);
+    focus::add(kShowX, kBarY, kShowW, kBarH);
+    drawButton(g, kOkX, kBarY, kOkW, kBarH, "OK", heldBar_ == 1, kAccentDeep);
+    focus::add(kOkX, kBarY, kOkW, kBarH);
+    keyboard_->draw(g);
 }

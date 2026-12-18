@@ -1,15 +1,19 @@
 #pragma once
-// Lock screen with a PIN pad or 3x3 pattern grid on the touch screen.
+// Lock screen with a PIN pad, 3x3 pattern grid or full keyboard (password)
+// on the touch screen.
 //   Unlock: can't be dismissed; pops itself when the right secret is entered.
 //   Verify: asks for the current secret before a sensitive change (B cancels).
 //   Setup:  enter a new secret twice; the callback receives it.
 
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "core/Lock.hpp"
 #include "core/Scene.hpp"
+
+class InputMethod;
 
 class LockScene : public Scene {
 public:
@@ -23,7 +27,7 @@ public:
     void drawTop(Gfx& g) override;
     void drawBottom(Gfx& g) override;
     const char* title() const override { return mode_ == Unlock ? "Locked" : "Security"; }
-    bool usesFocus() const override { return type_ == lock::Type::Pin; }
+    bool usesFocus() const override { return type_ != lock::Type::Pattern; }
     bool handlesStart() const override { return true; }
 
 private:
@@ -32,6 +36,9 @@ private:
     void fail(const char* message);
     void updatePin(App& app, const Input& in);
     void updatePattern(App& app, const Input& in);
+    void updatePassword(App& app, const Input& in, float dt);
+    void drawPassword(Gfx& g, float sx);
+    std::string currentSecret() const;
     void addDot(int d);
     std::string patternString() const;
     const char* prompt() const;
@@ -41,7 +48,10 @@ private:
     std::string purpose_;
     Callback onDone_;
 
-    std::string entry_;             // PIN digits
+    std::string entry_;             // PIN digits or password
+    std::unique_ptr<InputMethod> keyboard_;   // password
+    bool reveal_ = false;           // password shown as text
+    int heldBar_ = -1;              // password bar button held (0 Show, 1 OK)
     std::vector<int> dots_;         // pattern
     std::string first_;             // Setup: first entry, awaiting confirmation
     std::string message_;

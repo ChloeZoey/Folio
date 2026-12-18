@@ -53,3 +53,6 @@ public:
 enum class InputMethodId { Keyboard = 0, Handwriting = 1 };
 constexpr int kInputMethodCount = 2;
 std::unique_ptr<InputMethod> createInputMethod(InputMethodId id);
+// The keyboard for secrets (lock passwords): no suggestions, no automatic
+// capitals, and nothing typed is learned into the word list.
+std::unique_ptr<InputMethod> createPasswordKeyboard();

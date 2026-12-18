@@ -59,7 +59,7 @@ const AppInfo kApps[] = {
      {"Today / Upcoming / Someday", "Priorities 1-5", "Due dates on Calendar", nullptr}},
     {"Settings", "Themes, clock format, and the password lock.",
      IconId::Settings, hex(0xB9C4CF), hex(0x7F8C99), 6,
-     {"PIN or pattern lock", "Light / dark themes", "12 / 24-hour clock", nullptr}},
+     {"PIN, pattern or password", "Light / dark themes", "12 / 24-hour clock", nullptr}},
     {"Level", "A bubble level, an edge level and an angle finder.",
      IconId::Level, hex(0xC2E85A), hex(0x6FA819), 7,
      {"Bubble level, lying flat", "Edge level for pictures", "Angle between two surfaces", "Calibrate on a flat surface"}},

@@ -216,7 +216,7 @@ void run(App& app, Id id)
             sound::play(Sfx::Close);
             app.lockNow();
         } else {
-            app.toast("Set a PIN or pattern in Settings first");
+            app.toast("Set a lock in Settings first");
         }
         break;
     case Id::Advanced:

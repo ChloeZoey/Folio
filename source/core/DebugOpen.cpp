@@ -292,8 +292,9 @@ void debugAutoOpen(App& app)
             TextEditScene::MultiLine, 2000, nullptr));
         return;
     }
-    if (strcmp(base, "pin") == 0 || strcmp(base, "pattern") == 0) {
-        app.push(std::make_unique<LockScene>(LockScene::Unlock, base[1] == 'i' ? lock::Pin : lock::Pattern));
+    if (strcmp(base, "pin") == 0 || strcmp(base, "pattern") == 0 || strcmp(base, "password") == 0) {
+        const lock::Type t = base[1] == 'i' ? lock::Pin : strcmp(base, "password") == 0 ? lock::Password : lock::Pattern;
+        app.push(std::make_unique<LockScene>(debugFlag("/setup") ? LockScene::Setup : LockScene::Unlock, t));
         return;
     }
     if (strcmp(base, "selftest") == 0) {

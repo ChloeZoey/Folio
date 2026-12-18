@@ -71,15 +71,15 @@ struct Hit { int row = -1, col = -1; };
 
 class KeyboardIM : public InputMethod {
 public:
-    KeyboardIM()
+    explicit KeyboardIM(bool secret = false) : secret_(secret)
     {
-        if (settings().wordSuggestions) lex_ = &hwstore::recognizer().lexicon();
+        if (settings().wordSuggestions && !secret) lex_ = &hwstore::recognizer().lexicon();
         rowH_ = (240 - top_ - 2) / kRows;
     }
     void update(const Input& in, float dt, std::vector<TextEvent>& out) override;
     void draw(Gfx& g) override;
     const char* name() const override { return "Keyboard"; }
-    void setAutoCapitalize(bool on) override { if (!capsLock_) autoShift_ = on; }
+    void setAutoCapitalize(bool on) override { if (!capsLock_ && !secret_) autoShift_ = on; }
     void setTextBefore(const std::string& text) override;
     void finished(const std::string& text, bool saved) override;
 
@@ -92,6 +92,7 @@ private:
     void layoutSuggestions(Gfx& g);
     void pickSuggestion(int i, std::vector<TextEvent>& out);
 
+    const bool secret_;
     int layer_ = 0;
     bool shift_ = false, capsLock_ = false, autoShift_ = false;
     float lastShiftTap_ = -10;
@@ -405,4 +406,9 @@ void KeyboardIM::draw(Gfx& g)
 std::unique_ptr<InputMethod> createKeyboardIM()
 {
     return std::make_unique<KeyboardIM>();
+}
+
+std::unique_ptr<InputMethod> createPasswordKeyboard()
+{
+    return std::make_unique<KeyboardIM>(true);
 }

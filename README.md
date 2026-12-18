@@ -74,13 +74,14 @@ still score the same way.
 
 ## Privacy and security
 
-- **Password lock** (Settings): a PIN or a 3×3 pattern, stored only as a salted
+- **Password lock** (Settings): a PIN, a 3×3 pattern or a password typed on the full
+  keyboard (never learned into word suggestions), stored only as a salted
   PBKDF2-SHA256 hash. Locks at start, from the launcher (Lock or SELECT), and after
   sleep or the HOME menu (delay is configurable). Wrong guesses are throttled.
 - **Data encryption** is optional and lives in Settings → Advanced. It encrypts tasks,
   contacts, notes, scribbles, events, countdowns, habits, voice memos, journal, lists, expenses and learned handwriting with AES-256-GCM, using a key derived from your
-  lock. **If you forget your PIN or pattern, that data cannot be recovered.** A short PIN
-  can be brute-forced by someone who copies the SD card, so use a long one if it matters.
+  lock. **If you forget your PIN, pattern or password, that data cannot be recovered.** A short PIN
+  can be brute-forced by someone who copies the SD card, so use a long password if it matters.
   Settings, alarms, timers, exported `.vcf` files and Expenses' CSV exports (`exports/`) are never encrypted.
 - **Wi-Fi transfer** only runs while the Transfer screen is open: leaving it, the HOME Menu,
   sleep and closing Folio all stop it. A browser must type the 6-digit code shown on the 3DS
@@ -156,7 +157,7 @@ Uninstalling leaves `sdmc:/3ds/Folio/`, so delete that folder too if you want yo
 
 `tools/shot.sh out.png <scene>[/flags] [seconds]` builds a debug copy that opens a scene
 at startup, screenshots the emulator, closes it and rebuilds the normal app. Scenes are
-app names (`calendar`, `to-do`...) or `editor`, `dialog`, `pin`, `pattern`, `scribble`,
+app names (`calendar`, `to-do`...) or `editor`, `dialog`, `pin`, `pattern`, `password` (`/setup` for the new-lock screen), `scribble`,
 `find`, `advanced`, `selftest` (crypto checks), `backuptest`, `hand` (handwriting pad), `transfer`.
 Flags: `/demo` (sample data, kept in memory), `/stress` (a heavy user's data: thousands of notes, entries, expenses and events, kept in memory with every write to the card switched off), `/dark`, `/week`, `/agenda`, `/ink`
 (pre-written words on the handwriting pad; also writes the recognition time to
