@@ -101,6 +101,10 @@ public:
     const std::vector<Shape>& builtinShapes() const { return shapes_; }
 
     struct CPt { float x, y; int id; };   // a cloud point (public for helpers)
+    // Shape matching, also used by tools/hw_templates.cpp to pick templates:
+    // a resampled, scaled and centered point cloud, and the $P distance of two.
+    static std::vector<CPt> normalize(const std::vector<Stroke>& strokes);
+    static float match(const std::vector<CPt>& a, const std::vector<CPt>& b);
 
 private:
     using CP = CPt;
@@ -113,8 +117,6 @@ private:
         std::vector<Stroke> strokes;   // kept for user samples (saving)
     };
 
-    static std::vector<CP> normalize(const std::vector<Stroke>& strokes);
-    static float match(const std::vector<CP>& a, const std::vector<CP>& b);
     static float quickMatch(const std::vector<CP>& a, const std::vector<CP>& b);
     Template makeTemplate(const std::string& ch, const std::vector<Stroke>& strokes, bool user) const;
     std::vector<Candidate> classifyGroup(const std::vector<Stroke>& all, const Group& g, int topK) const;

@@ -12,18 +12,28 @@ namespace hw {
 
 namespace {
 #include "hw/GlyphData.inc"
+#include "hw/UjiGlyphs.inc"
 
 constexpr int kN = 24;               // points per cloud
+constexpr int kQuickStep = 2;        // the quick shortlist score uses every other point
 constexpr float kInf = 1e9f;
 
 // Tuning (cost units are $P cloud distances; a good match is roughly 0.3-1.0).
 constexpr float kExtentWeight = 1.1f;     // per line unit of top/bottom mismatch
 constexpr float kExtentSlack = 0.18f;     // mismatch that costs nothing
 constexpr float kSpaceGap = 0.85f;        // gap (line units) that means a new word
+constexpr float kWeakSpace = 1.4f;        // a gap below this may still be inside a word...
+constexpr float kJoinBias = 0.1f;         // ...when reading it as one word costs less than this more
 constexpr float kMixPenalty = 0.8f;       // digit next to a letter
 constexpr float kCaseUpPenalty = 0.7f;    // capital right after a lowercase letter
 constexpr float kCaseDownPenalty = 0.35f; // lowercase after two capitals ("HELlo")
 constexpr float kMidPunctPenalty = 0.6f;  // punctuation inside a word
+constexpr float kCapStartPenalty = 0.1f;  // a word starting with a capital (when not at a sentence start)
+constexpr float kCapTwinPenalty = 0.03f;  // the same for letters whose capital is only bigger (o, s, z...)
+constexpr float kLeadPunctPenalty = 0.3f; // a word starting with . , ! ? ; :
+constexpr float kOddWordPenalty = 0.3f;   // unknown word with an apostrophe or mixed case inside
+constexpr float kOverlapJoin = 0.7f;      // strokes overlapping this much (of the narrower) are one character
+constexpr float kOverlapJoin2 = 0.8f;     // ...and atoms overlapping this much
 constexpr float kSmallMark = 0.4f;     // strokes smaller than this are marks (. , ' :)
 constexpr float kWordBonus = 0.25f;      // known word
 constexpr float kWordBonusPerChar = 0.08f;
@@ -31,11 +41,14 @@ constexpr float kDictBonus = 0.12f;       // any dictionary word
 constexpr float kDictBonusPerChar = 0.05f;
 constexpr float kRarePunct = 0.15f;      // prior against less common symbols
 constexpr float kCharCost = 0.12f;
-constexpr float kWidthVariants[] = {0.45f, 0.65f, 1.5f};
+constexpr float kWidthVariants[] = {0.55f};   // (the shapes from real handwriting cover wider ones)
 constexpr float kWidthPenalty = 0.04f;
 constexpr float kScaleWordWeight = 0.3f;  // how much known words count when choosing the writing size
+constexpr size_t kFull = 16;              // templates given the full $P match (best by the quick score)...
+constexpr int kFullPerChar = 3;           // ...at most this many per character
+constexpr float kNoDotPenalty = 0.15f;    // an i or j without a dot
 constexpr int kBeam = 40;
-constexpr int kTopK = 5;
+constexpr int kTopK = 8;
 constexpr size_t kMaxSamplesPerChar = 6;
 
 enum Cls { Lower, Upper, Digit, Punct };
@@ -345,6 +358,16 @@ Recognizer::Recognizer()
         }
         shapes_.push_back(std::move(shape));
     }
+    // Shapes from real people's handwriting (see tools/hw_templates.cpp).
+    for (i = 0; kUjiData[i] != -1;) {
+        const std::string ch = kUjiLabels[kUjiData[i++]];
+        std::vector<Stroke> strokes(kUjiData[i++]);
+        for (Stroke& st : strokes) {
+            const int n = kUjiData[i++];
+            for (int k = 0; k < n; k++, i += 2) st.push_back({kUjiData[i] / 1000.0f, kUjiData[i + 1] / 1000.0f});
+        }
+        templates_.push_back(makeTemplate(ch, strokes, false));
+    }
 }
 
 std::vector<Recognizer::CP> Recognizer::normalize(const std::vector<Stroke>& strokes)
@@ -402,8 +425,9 @@ std::vector<Recognizer::CP> Recognizer::normalize(const std::vector<Stroke>& str
 }
 
 namespace {
-// One greedy $P matching pass from `start`; early points weigh more.
-float cloudDistance(const std::vector<Recognizer::CPt>& p, const std::vector<Recognizer::CPt>& q, int start)
+// One greedy $P matching pass from `start`; early points weigh more. Gives
+// up (returning at least `limit`) once the sum reaches `limit`.
+float cloudDistance(const std::vector<Recognizer::CPt>& p, const std::vector<Recognizer::CPt>& q, int start, float limit)
 {
     bool matched[kN] = {};
     float sum = 0;
@@ -420,6 +444,7 @@ float cloudDistance(const std::vector<Recognizer::CPt>& p, const std::vector<Rec
         matched[idx] = true;
         const float weight = 1.0f - (float)((i - start + kN) % kN) / kN;
         sum += weight * std::sqrt(best);
+        if (sum >= limit) return sum;
         i = (i + 1) % kN;
     } while (i != start);
     return sum;
@@ -431,28 +456,30 @@ float Recognizer::quickMatch(const std::vector<CP>& a, const std::vector<CP>& b)
     // Every other point, each matched to its nearest neighbour in b (no
     // one-to-one constraint): a rough but cheap shortlist score.
     float sum = 0;
-    for (int i = 0; i < kN; i += 2) {
+    for (int i = 0; i < kN; i += kQuickStep) {
         float best = kInf;
-        for (int j = 0; j < kN; j += 2) {
+        for (int j = 0; j < kN; j += kQuickStep) {
             const float dx = a[i].x - b[j].x, dy = a[i].y - b[j].y;
             best = std::min(best, dx * dx + dy * dy);
         }
         float back = kInf;
-        for (int j = 0; j < kN; j += 2) {
+        for (int j = 0; j < kN; j += kQuickStep) {
             const float dx = b[i].x - a[j].x, dy = b[i].y - a[j].y;
             back = std::min(back, dx * dx + dy * dy);
         }
         sum += std::sqrt(best) + std::sqrt(back);
     }
-    return sum / kN * 2.0f;
+    return sum / kN * (float)kQuickStep;
 }
 
 float Recognizer::match(const std::vector<CP>& a, const std::vector<CP>& b)
 {
     const int step = (int)std::floor(std::sqrt((float)kN));
     float best = kInf;
-    for (int i = 0; i < kN; i += step)
-        best = std::min(best, std::min(cloudDistance(a, b, i), cloudDistance(b, a, i)));
+    for (int i = 0; i < kN; i += step) {
+        best = std::min(best, cloudDistance(a, b, i, best));
+        best = std::min(best, cloudDistance(b, a, i, best));
+    }
     return best / kN * 4.0f;   // roughly 0..4; a clean match is under 1
 }
 
@@ -485,13 +512,14 @@ std::vector<Candidate> Recognizer::classifyGroup(const std::vector<Stroke>& all,
 {
     std::vector<Stroke> strokes;
     Box box;
-    bool allSmall = true;
+    bool allSmall = true, hasMark = false;
     for (int i : g.strokes) {
         strokes.push_back(all[i]);
         Box sb;
         sb.add(all[i]);
         box.add(all[i]);
         if (sb.big() >= kSmallMark) allSmall = false;
+        else hasMark = true;
     }
 
     // Small marks: recognized by where they sit on the line, not their shape.
@@ -554,6 +582,7 @@ std::vector<Candidate> Recognizer::classifyGroup(const std::vector<Stroke>& all,
     // template; stage 2: the full $P match for the most promising ones only.
     struct Pre { size_t t; float ext, quick; };
     std::vector<Pre> pre;
+    pre.reserve(templates_.size());
     for (size_t ti = 0; ti < templates_.size(); ti++) {
         const Template& t = templates_[ti];
         const float ext = kExtentWeight * (std::max(0.0f, std::fabs(box.y0 - t.top) - kExtentSlack) +
@@ -561,18 +590,32 @@ std::vector<Candidate> Recognizer::classifyGroup(const std::vector<Stroke>& all,
         if (ext > 2.5f) continue;   // far too tall/short: not worth matching
         pre.push_back({ti, ext + t.penalty, mc.quick[ti] + ext + t.penalty});
     }
-    std::sort(pre.begin(), pre.end(), [](const Pre& a, const Pre& b) { return a.quick < b.quick; });
-    if (pre.size() > 12) pre.resize(12);
+    // The best few of each character only, so the full matches cover more
+    // characters (there are several shapes per character). Sorting all of
+    // them would cost more than the matching: sort the best part first.
+    auto byQuick = [](const Pre& a, const Pre& b) { return a.quick < b.quick; };
+    const size_t head = std::min(pre.size(), kFull * 4);
+    std::nth_element(pre.begin(), pre.begin() + (long)head - (head > 0), pre.end(), byQuick);
+    std::sort(pre.begin(), pre.begin() + (long)head, byQuick);
+    std::vector<Pre> shortlist;
+    std::map<std::string, int> perChar;
+    for (size_t i = 0; i < pre.size() && shortlist.size() < kFull; i++) {
+        if (i == head) std::sort(pre.begin() + (long)head, pre.end(), byQuick);
+        if (perChar[templates_[pre[i].t].ch]++ < kFullPerChar) shortlist.push_back(pre[i]);
+    }
     std::map<std::string, float> best;
-    for (const Pre& p : pre) {
+    for (const Pre& p : shortlist) {
         if (mc.full[p.t] < 0) mc.full[p.t] = match(mc.cloud, templates_[p.t].cloud);
         const float cost = mc.full[p.t] + p.ext;
         auto it = best.find(templates_[p.t].ch);
         if (it == best.end() || cost < it->second) best[templates_[p.t].ch] = cost;
     }
     std::vector<Candidate> out;
-    for (const auto& kv : best)
-        if (!g.dotted || strchr("ij!?", kv.first[0])) out.push_back({kv.first, kv.second});
+    for (const auto& kv : best) {
+        if (g.dotted && !strchr("ij!?", kv.first[0])) continue;
+        // An i or j without its dot is more likely an l, I or 1 (or a ) for j).
+        out.push_back({kv.first, kv.second + (!hasMark && (kv.first == "i" || kv.first == "j") ? kNoDotPenalty : 0.0f)});
+    }
     std::sort(out.begin(), out.end(), [](const Candidate& a, const Candidate& b) { return a.cost < b.cost; });
     if ((int)out.size() > topK) out.resize(topK);
     if (out.empty()) out.push_back({"?", 5.0f});
@@ -618,7 +661,7 @@ std::vector<Group> Recognizer::segment(const std::vector<Stroke>& strokes) const
             const float r = inter / std::max(0.06f, std::min(b.w(), g.x1 - g.x0));
             if (r > bestR) { bestR = r; bestG = (int)k; }
         }
-        if (bestG >= 0 && bestR >= 0.5f) {
+        if (bestG >= 0 && bestR >= kOverlapJoin) {
             addTo(groups[bestG], i, b);
         } else {
             Group g;
@@ -691,7 +734,7 @@ std::vector<Group> Recognizer::segment(const std::vector<Stroke>& strokes) const
                     std::fabs((a.top + a.bottom) - (b.top + b.bottom)) * 0.5f > 0.3f;
         } else {
             const float gap = b.x0 - a.x1;
-            merge = -gap / std::max(0.15f, std::min(a.x1 - a.x0, b.x1 - b.x0)) > 0.6f;
+            merge = -gap / std::max(0.15f, std::min(a.x1 - a.x0, b.x1 - b.x0)) > kOverlapJoin2;
         }
         if (merge) {
             for (int k : b.strokes) a.strokes.push_back(k);
@@ -731,9 +774,25 @@ std::vector<Recognizer::Reading> Recognizer::decodeWord(const std::vector<Stroke
         spanOk[(i - from) * kMaxSpan] = true;
         for (int n = 2; n <= kMaxSpan && i + n <= to; n++) {
             const Group& next = atoms[i + n - 1];
-            if (g.marks || next.marks || next.x0 - g.x1 > 0.12f || std::max(g.x1, next.x1) - g.x0 > 1.8f) break;
+            bool dot = false;
+            if (g.marks || next.marks) {
+                // A mark segment() left alone may still be the dot of an i
+                // or j written with a lead-in or a dot off to the side: let
+                // the word decide.
+                if (g.marks == next.marks || (g.marks && n > 2)) break;
+                const Group& m = g.marks ? g : next;
+                const Group& o = g.marks ? next : g;
+                const float mx = (m.x0 + m.x1) * 0.5f, my = (m.top + m.bottom) * 0.5f;
+                dot = m.strokes.size() == 1 && !o.dotted && o.bottom - o.top > 0.35f && my < o.top + 0.05f &&
+                      my > o.top - 1.1f && mx > o.x0 - 0.3f && mx < o.x1 + 0.3f;
+                if (!dot) break;
+            } else if (next.x0 - g.x1 > 0.12f || std::max(g.x1, next.x1) - g.x0 > 1.8f) {
+                break;
+            }
             for (int k : next.strokes) g.strokes.push_back(k);
-            g.dotted = g.dotted || next.dotted;
+            g.marks = false;
+            g.dotted = g.dotted || next.dotted || dot;
+            g.x0 = std::min(g.x0, next.x0);
             g.x1 = std::max(g.x1, next.x1);
             g.top = std::min(g.top, next.top);
             g.bottom = std::max(g.bottom, next.bottom);
@@ -763,8 +822,14 @@ std::vector<Recognizer::Reading> Recognizer::decodeWord(const std::vector<Stroke
                     if (s.chars.empty()) {
                         if (caseTwin(c.ch)) {   // only a tie-breaker: size on the line usually decides
                             if (capitalizeFirst && k == Lower) p += 0.04f;
-                            if (!capitalizeFirst && k == Upper) p += 0.02f;
+                            if (!capitalizeFirst && k == Upper) p += kCapTwinPenalty;
+                        } else if (!capitalizeFirst && k == Upper && c.ch != "I") {
+                            // Many people's t, h, k, y... look like capitals: in
+                            // the middle of a sentence a word starts lowercase
+                            // unless the shape clearly says otherwise ("I" aside).
+                            p += kCapStartPenalty;
                         }
+                        if (k == Punct && !strchr("(\"'-+@&$", c.ch[0])) p += kLeadPunctPenalty;
                     } else {
                         const std::string& pc = s.chars.back();
                         const Cls q = clsOf(pc);
@@ -772,7 +837,15 @@ std::vector<Recognizer::Reading> Recognizer::decodeWord(const std::vector<Stroke
                         if (k == Upper && q == Lower) p += kCaseUpPenalty;
                         if (k == Lower && q == Upper && s.chars.size() >= 2 && clsOf(s.chars[s.chars.size() - 2]) == Upper)
                             p += kCaseDownPenalty;
-                        if (s.chars.size() >= 2 && strchr(",!?;\")", pc[0]) && isLetter(k)) p += kMidPunctPenalty;
+                        // Punctuation inside a word needs strong evidence: a
+                        // letter after . , ! ? ; " ) (or after a mark that
+                        // follows other punctuation) is rarely right.
+                        if (k != Punct && q == Punct) {
+                            const bool numeric = k == Digit && s.chars.size() >= 2 && clsOf(s.chars[s.chars.size() - 2]) == Digit &&
+                                                 strchr(".:,/-", pc[0]);
+                            if (!numeric && strchr(".,!?;\")", pc[0])) p += kMidPunctPenalty;
+                        }
+                        if (k == Punct && q == Punct && !(pc == c.ch && strchr("!?.", pc[0]))) p += kMidPunctPenalty;
                     }
                     State nx{s.chars, s.spanIdx, s.cost + p, 0};
                     nx.chars.push_back(c.ch);
@@ -792,9 +865,26 @@ std::vector<Recognizer::Reading> Recognizer::decodeWord(const std::vector<Stroke
         for (const auto& c : s.chars) w += c;
         std::string core = lowerStr(w);
         while (!core.empty() && strchr(".,!?;:\"'", core.back())) core.pop_back();
-        const int rank = core.empty() ? 0 : lexicon_.rank(core);
+        // Numbers count as known words too.
+        const bool number = !core.empty() && std::all_of(core.begin(), core.end(), [](char c) { return isdigit((unsigned char)c) || strchr(":.,/-", c); }) &&
+                            isdigit((unsigned char)core[0]) && isdigit((unsigned char)core.back());
+        const int rank = core.empty() ? 0 : number ? 1 : lexicon_.rank(core);
         const float len = (float)std::min<size_t>(core.size(), 8);
         s.bonus = rank == 2 ? kWordBonus + kWordBonusPerChar * len : rank == 1 ? kDictBonus + kDictBonusPerChar * len : 0;
+        // A known word must also be written in a sensible case: all lower,
+        // all caps, or capitalized ("tHe" or "ThE" is no "the").
+        bool lowerAfterFirst = true, allUpper = true;
+        for (size_t i = 0; i < w.size(); i++) {
+            const bool up = isupper((unsigned char)w[i]) != 0, low = islower((unsigned char)w[i]) != 0;
+            if (i > 0 && up) lowerAfterFirst = false;
+            if (low) allUpper = false;
+        }
+        if (!lowerAfterFirst && !allUpper) s.bonus = 0;
+        if (rank == 0) {
+            bool odd = !lowerAfterFirst && !allUpper;
+            for (size_t i = 1; i + 1 < core.size(); i++) odd = odd || (core[i] == '\'' || core[i] == '.' || core[i] == ',');
+            if (odd) s.bonus -= kOddWordPenalty;
+        }
     }
     std::sort(fin.begin(), fin.end(), [](const State& a, const State& b) { return a.cost - a.bonus < b.cost - b.bonus; });
     std::vector<Reading> out;
@@ -818,16 +908,38 @@ float Recognizer::read(const std::vector<Stroke>& strokes, bool capitalizeFirst,
     r = Result{};
     const std::vector<Group> atoms = segment(strokes);
     if (atoms.empty()) return kInf;
+#ifdef HW_TRACE
+    for (const Group& g : atoms)
+        fprintf(stderr, "      atom %s[%.2f..%.2f] y[%.2f..%.2f] n%zu %s:%.2f %s:%.2f\n", g.spaceBefore ? "| " : "", g.x0, g.x1, g.top,
+                g.bottom, g.strokes.size(), g.cands[0].ch.c_str(), g.cands[0].cost, g.cands.size() > 1 ? g.cands[1].ch.c_str() : "",
+                g.cands.size() > 1 ? g.cands[1].cost : 0.0f);
+#endif
 
     std::vector<std::vector<Reading>> words;
-    float total = 0;
+    std::vector<size_t> starts;   // first atom of each word
     for (size_t i = 0; i < atoms.size();) {
         size_t j = i + 1;
         while (j < atoms.size() && !atoms[j].spaceBefore) j++;
-        words.push_back(decodeWord(strokes, atoms, i, j, capitalizeFirst && words.empty()));
-        total += words.back().empty() ? kInf : words.back()[0].shapeCost - kScaleWordWeight * (words.back()[0].shapeCost - words.back()[0].cost);
+        // Some people space their letters widely: a gap that only just made a
+        // space is taken back when the two pieces read better as one word
+        // ("a ll" -> "all").
+        const bool weak = !words.empty() && atoms[i].x0 - atoms[i - 1].x1 < kWeakSpace;
+        std::vector<Reading> w = decodeWord(strokes, atoms, i, j, capitalizeFirst && words.empty());
+        if (weak && !w.empty() && !words.back().empty()) {
+            std::vector<Reading> joined = decodeWord(strokes, atoms, starts.back(), j, capitalizeFirst && words.size() == 1);
+            if (!joined.empty() && joined[0].cost + kJoinBias < words.back()[0].cost + w[0].cost) {
+                words.back() = std::move(joined);
+                i = j;
+                continue;
+            }
+        }
+        words.push_back(std::move(w));
+        starts.push_back(i);
         i = j;
     }
+    float total = 0;
+    for (const auto& w : words)
+        total += w.empty() ? kInf : w[0].shapeCost - kScaleWordWeight * (w[0].shapeCost - w[0].cost);
     auto join = [&](size_t replaceWord, size_t option) {
         std::string text;
         for (size_t k = 0; k < words.size(); k++) {

@@ -144,10 +144,25 @@ static void scoreFile(const Recognizer& rec, const std::string& path, std::map<s
         }
         ink.erase(std::remove_if(ink.begin(), ink.end(), [](const Stroke& s) { return s.empty(); }), ink.end());
         if (ink.empty()) continue;
-        const Result r = rec.recognize(ink, false);
+        // HWCLASSIFY=1: one character each, already on the guide lines;
+        // scores the character classifier alone.
+        Result r;
+        if (getenv("HWCLASSIFY")) r.text = rec.classify(ink)[0].ch;
+        else r = rec.recognize(ink, false);
         sc.ok += r.text == want;
         sc.total++;
-        if (r.text != want) printf("  %-14s -> %s\n", want.c_str(), r.text.c_str());
+        if (r.text != want) {
+            printf("  %-14s -> %s\n", want.c_str(), r.text.c_str());
+            if (getenv("HWVERBOSE")) {
+                printf("     xh %.2f:", r.xHeight);
+                for (auto& g : r.groups) {
+                    printf(" %s{", g.spaceBefore ? "| " : "");
+                    for (size_t k = 0; k < g.cands.size() && k < 3; k++) printf("%s%s:%.2f", k ? " " : "", g.cands[k].ch.c_str(), g.cands[k].cost);
+                    printf(" h%.2f}", g.bottom - g.top);
+                }
+                printf("\n");
+            }
+        }
     }
     fclose(f);
     printf("  %d/%d right\n", sc.ok, sc.total);

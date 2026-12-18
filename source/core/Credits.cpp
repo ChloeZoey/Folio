@@ -29,6 +29,9 @@ const std::vector<Credit>& all()
         {"SCOWL / Hunspell en_US", "", "The word list for suggestions and handwriting", "SCOWL license (BSD-like)",
          "Copyright 2000-2026 Kevin Atkinson, and others (see the notice)", "wordlist.aspell.net",
          "romfs:/words-LICENSE.txt"},
+        {"UJI Pen Characters (Version 2)", "", "Letter shapes from real handwriting for handwriting recognition",
+         "CC BY 4.0", "F. Prat, M. J. Castro, D. Llorens, A. Marzal and J. M. Vilar (UJI and UPV)",
+         "archive.ics.uci.edu/dataset/177", "romfs:/licenses/uji-pen-characters.txt"},
         {"EFF large wordlist", "", "Words for generated passphrases", "CC BY 3.0 US",
          "Electronic Frontier Foundation", "eff.org/dice", "romfs:/eff_large_wordlist-LICENSE.txt"},
     };
