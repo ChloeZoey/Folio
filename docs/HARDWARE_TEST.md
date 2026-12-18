@@ -229,3 +229,23 @@ Note the console (Old/New 3DS) for each result. Try with data encryption on and 
       yesterday's was solved. Skip a day: the streak shows 0.
 - [ ] ... > High-contrast colours: tiles turn orange / blue, the setting is kept.
 - [ ] Light and dark theme both look right.
+
+### Sudoku
+- [ ] New Hard puzzle (SELECT > New Hard puzzle) on an Old 3DS: the "Making a puzzle" popup, if it
+      shows at all, goes within about two seconds. Easy and Medium: no noticeable wait.
+- [ ] Tap cells and numbers; pencil marks (Y) are readable; placing a number removes it from the marks
+      in its row, column and box; Undo (L) brings them back. Conflicts and mistakes show in red.
+- [ ] Write mode: write 1 to 9 on the grid with the stylus, each goes into the selected cell; a tap
+      still selects. The reading pause feels short.
+- [ ] D-Pad + A picker, X erase, R hint all work without touching the screen.
+- [ ] Press HOME mid-game and close Folio from there, or close the lid and power off: reopening
+      Sudoku brings back the same grid, marks and time.
+- [ ] Steady 60 fps with many pencil marks on the grid.
+
+### Mines
+- [ ] Intermediate and Large: drag to scroll is smooth; the outline on the top screen follows. Cells are
+      easy to hit with the stylus.
+- [ ] Tap digs, hold flags (no dig on release), L + tap flags, tapping a satisfied number digs around it.
+- [ ] Win and lose: the message, the sounds, the best time and "Won n of m" update.
+- [ ] HOME / sleep mid-game: the field comes back as it was.
+

@@ -390,6 +390,30 @@ the tiles to orange and blue. A guess that isn't in the word list shakes and use
   installed); re-running it gives the same file. The answer order is part of the game:
   don't change the tool's seed.
 
+### Sudoku
+
+Puzzles are made on the console, each with exactly one solution, in three difficulties graded by the
+techniques a person needs: **Easy** (about 36 clues, singles only), **Medium** (also locked candidates,
+naked and hidden pairs) and **Hard** (also X-wing, swordfish or XY-wing; never trial and error).
+Tap a cell, then a number; **Pencil** (Y) writes small pencil marks instead, and placing a number clears
+it from the marks around. **Erase** (X), **Undo** (L) and **Hint** (R: fills the selected cell, or a cell
+that has only one possibility). **Write** lets you write the number on the grid with the stylus
+(Folio's handwriting recognizer reads it; a tap still selects a cell). With buttons: the D-Pad moves and
+A opens a number picker. The top screen shows the time, mistakes, hints, best time (puzzles solved without
+hints) and the selected cell's pencil marks, plus how many of each number are left. SELECT opens the menu:
+a new puzzle, restart, and whether to show conflicts and mistakes in red. The game in progress is kept in
+`games/sudoku.json`.
+
+### Mines
+
+Dig every safe cell of a minefield; a number tells how many of the eight cells around it hide a mine.
+Beginner (9×9, 10 mines), Intermediate (16×16, 40) and Large (24×16, 72). The first dig is always safe
+and opens an area. Tap to dig, hold to flag (or hold L while tapping, or switch the Dig/Flag control,
+R); tap a number whose flags are all in place to dig the cells around it. Bigger fields scroll (drag
+them); the top screen shows the whole field with the part on the touch screen outlined, the mines left,
+the time, the best time and games won. Buttons: D-Pad cursor, A dig, X flag, Y dig around a number,
+SELECT new game. Kept in `games/mines.json`.
+
 ## Privacy and security
 
 - **Password lock** (Settings): a PIN, a 3×3 pattern or a password typed on the full
@@ -542,7 +566,7 @@ Uninstalling leaves `sdmc:/3ds/Folio/`, so delete that folder too if you want yo
 at startup, screenshots the emulator, closes it and rebuilds the normal app. Scenes are
 app names (`calendar`, `to-do`...) or `editor`, `dialog`, `pin`, `pattern`, `password` (`/setup` for the new-lock screen), `scribble`,
 `find`, `advanced`, `selftest` (crypto checks, including RFC 6238 vectors and the app-vault format), `backuptest`, `hand` (handwriting pad), `transfer`,
-`passwords`, `codes` (2FA Codes), `generator` (`/phrase` for passphrases). For Passwords and 2FA Codes, `/demo` opens them
+`passwords`, `codes` (2FA Codes), `sudoku` (`/demo` a game under way with pencil marks, `/write` Write mode with ink on the grid), `mines` (`/demo` a field with flags), `generator` (`/phrase` for passphrases). For Passwords and 2FA Codes, `/demo` opens them
 without a password with FAKE sample entries that are never saved; `/warning`, `/setup` and `/unlock` show those screens
 instead, `/detail` opens a login and `/reveal` shows its password.
 `beam` (with `/sheet`, `/udssend`, `/code`, `/wait`, `/accept`, `/ir` or `/palm`: Beam screens with a pretend peer).
@@ -660,6 +684,8 @@ Done saves the text and what was learned from it; if that takes a moment, a smal
                     streams), MemoFiles (PCM/Ogg payloads, plain or PKV1-encrypted), MemoCompress (the
                     background compressor and the play-while-decoding Loader) and host-tested MemoCodec
                     (10.9→12 kHz resampler, Ogg Opus writer/reader with seeking), MemoClip and MemoFormat
+    source/games/   Games: SudokuScene + host-tested SudokuLogic (generator, solver, grading) and DigitInk
+                    (written digits), MinesScene + host-tested MinesLogic
     source/beam/    Beam: pure, host-tested protocol layers (Frame: Folio frames and IrDA SIR
                     framing; FolioLink; Item: the item JSON and sanitizing; Irlap, Irlmp, Ias,
                     Tinytp, Obex, PalmBeam, PalmFormats for the Palm) and the 3DS parts (IrPort
