@@ -75,6 +75,7 @@ bool App::init()
     // Before any thread uses jansson (the storage writer, Transfer): every
     // block it frees is zeroed first (core/SecureMem.hpp).
     json::useZeroingAllocator();
+    LightLock_Init(&toastLock_);
     gfxInitDefault();
     gfxSet3D(true);
     C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
@@ -172,15 +173,31 @@ void App::goHome()
 
 void App::toast(const char* message)
 {
+    // Any thread may call this (busy work too): the text is wrapped when it's
+    // drawn, on the main thread, and the lock keeps the two apart.
+    LightLock_Lock(&toastLock_);
+    secmem::wipe(toastMsg_);
+    toastMsg_ = message;
+    toastWrapped_ = false;
+    // Longer messages wrap onto more lines and stay up longer (about 45
+    // characters a line).
+    const size_t len = toastMsg_.size();
+    toastTime_ = kToastSeconds + (len > 90 ? 2.8f : len > 45 ? 1.4f : 0.0f);
+    if (debugFlag("/holdtoast")) toastTime_ = 1e6f;   // screenshots
+    LightLock_Unlock(&toastLock_);
+}
+
+void App::wrapToast()
+{
     for (std::string& l : toastLines_) secmem::wipe(l);
     toastLines_.clear();
-    toastTime_ = kToastSeconds;
-    // Wrapped by words when it doesn't fit the bottom screen.
+    toastWrapped_ = true;
     constexpr float kMaxW = 280;
-    if (gfx_.textWidth(message, kToastScale) <= kMaxW) {
-        toastLines_.push_back(message);
+    if (gfx_.textWidth(toastMsg_.c_str(), kToastScale) <= kMaxW) {
+        toastLines_.push_back(toastMsg_);
         return;
     }
+    // By words (a single long word gets a line of its own).
     std::string line, word;
     auto addWord = [&]() {
         if (word.empty()) return;
@@ -193,16 +210,14 @@ void App::toast(const char* message)
         }
         word.clear();
     };
-    for (const char* p = message; *p; p++) {
-        if (*p == ' ') addWord();
-        else word += *p;
+    for (char c : toastMsg_) {
+        if (c == ' ') addWord();
+        else word += c;
     }
     addWord();
     if (!line.empty()) toastLines_.push_back(line);
     if (toastLines_.size() > 3) toastLines_.resize(3);
     secmem::wipe(line);
-    toastTime_ = kToastSeconds + 1.4f * (toastLines_.empty() ? 0 : (float)toastLines_.size() - 1);
-    if (debugFlag("/holdtoast")) toastTime_ = 1e6f;   // screenshots
 }
 
 void App::runBusy(const char* title, const busy::Work& work)
@@ -311,10 +326,13 @@ void App::update(float dt)
         if (!lidWasOpen_ && settings().lockOnLid) lockNow();
     }
     if (secmem::takeScrubRequest()) gfx_.scrubText();   // something secret was on screen
+    LightLock_Lock(&toastLock_);
     if (toastTime_ > 0 && (toastTime_ -= dt) <= 0) {   // it can name a login or account
+        secmem::wipe(toastMsg_);
         for (std::string& l : toastLines_) secmem::wipe(l);
         toastLines_.clear();
     }
+    LightLock_Unlock(&toastLock_);
     services::tick(*this);
     // Battery low: offer a backup, but not over the lock screen, an alarm,
     // another question, the nightstand (at night) or mid-transition.
@@ -541,6 +559,16 @@ void App::drawScreen(bool top)
         for (size_t i = stack_.size(); titled->isOverlay() && i-- > 0;) titled = stack_[i].get();
         if (titled->showsStatusBar()) drawStatusBar(gfx_, titled->title(), status_);
     } else if (toastTime_ > 0) {
+        drawToast();
+    }
+    radial_.draw(gfx_, *this);
+}
+
+void App::drawToast()
+{
+    LightLock_Lock(&toastLock_);
+    if (toastTime_ > 0) {
+        if (!toastWrapped_) wrapToast();
         const float a = std::min(1.0f, toastTime_ / 0.3f);
         const float scale = kToastScale;
         float w = 0;
@@ -558,5 +586,5 @@ void App::drawScreen(bool top)
             ty += lh;
         }
     }
-    radial_.draw(gfx_, *this);
+    LightLock_Unlock(&toastLock_);
 }

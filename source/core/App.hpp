@@ -87,8 +87,13 @@ private:
 
     RadialMenu radial_;   // C-stick quick menu (New 3DS)
 
-    std::vector<std::string> toastLines_;   // the toast, wrapped to the screen
+    std::string toastMsg_;
+    std::vector<std::string> toastLines_;   // toastMsg_ wrapped to the screen (when first drawn)
+    bool toastWrapped_ = false;
     float toastTime_ = 0.0f;
+    LightLock toastLock_;
+    void wrapToast();
+    void drawToast();
 
     struct Busy {
         bool active = false;   // the popup is up (scenes are frozen)
