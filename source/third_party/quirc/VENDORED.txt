@@ -1,0 +1,40 @@
+quirc, QR-code recognition library by Daniel Beer (ISC licence, see LICENSE).
+
+Source:   https://github.com/dlbeer/quirc
+Commit:   92ebeb5430247769c13c7836e6855fd75b75c850 (master, 2026-12-08; v1.2 plus
+          16 commits: integer-overflow and alignment-search DoS hardening, and the
+          version 21 alignment-pattern fix)
+Fetched:  https://github.com/dlbeer/quirc/archive/92ebeb5430247769c13c7836e6855fd75b75c850.tar.gz
+SHA-256 of that tarball:
+          8a4e32f6bcc16486529080e1fcb77ebebb4c66d55da61829bd976f8f3521822b
+
+Copied unchanged from lib/ (plus LICENSE); demo/, tests/ and the Makefile were
+left out. SHA-256 of the copied files:
+  08bc9d3ff87c1a031b85b2f52f0847e54e92df3dd53f7bc19a2c515116a8ce7b  quirc.c
+  d4468c55ecd0d2f905a6813513708005e6d609ef0a3d32a17673313c7552a7c1  decode.c
+  adf6675f19dccbab1b247af8c873ca5c4a9ad6fcd6e7085a1f1f41f5509c5822  identify.c
+  ee2655eb87c698b61c70111a7d69150abb4c607907d5cbc9602ca918ead03df8  version_db.c
+  49660ea710add2d6f304a1323f53190f5a2bf34db4dd160d633db0c3f22bfba5  quirc.h
+  75bfd30b544fc94f63fbc36ac968db528b861586dac9dc6d0250886935082272  quirc_internal.h
+  a70ef3ea032998eead2e2c7573a170a809eae08e3ca134611f707eda5932c8a9  LICENSE
+
+Build settings (Makefile and tools/test.sh): QUIRC_MAX_REGIONS=1024 (the
+default, 254, runs out of regions on codes past about version 21: the host
+tests decode every version 1-40 with 1024; pixel labels are then 16-bit, so
+the image is w*h bytes plus w*h*2 for the labels, and the region table 16 KB),
+QUIRC_FLOAT_TYPE=float with QUIRC_USE_TGMATH (single precision on the ARM11's
+VFP).
+
+Review notes (December 2026): plain C99, no I/O, threads, system calls or
+inline assembly; it only uses malloc/calloc/free, memset/memcpy and math.h.
+Memory comes from quirc_resize (image w*h bytes, flood-fill stack h*2/3
+entries); quirc_decode keeps a ~9 KB datastream on the stack, so the decoder
+thread has a 64 KB stack and the quirc_code/quirc_data structs live on the
+heap. It never zeroes its buffers: source/qr/QrImage.cpp wipes the grey image (via
+quirc_begin) and the code and data structs, clears the pixel labels (a
+thresholded copy of the image, with no call to reach them) by running
+quirc_end once more on an all-black image, and scrubs the decoder thread's
+stack after each decode. quirc_extract's index check is off by one (index >
+num_grids); Folio only passes indices below quirc_count(). Thresholding is a
+single global Otsu threshold, so source/qr/QrImage.cpp evens out the lighting first
+(ZXing's hybrid binarizer) on every other frame.

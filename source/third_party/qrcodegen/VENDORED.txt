@@ -1,0 +1,25 @@
+QR Code generator library (C version) by Project Nayuki (MIT licence, see
+LICENSE: copied from the notice at the top of qrcodegen.c; the repository has
+no separate licence file).
+
+Source:   https://github.com/nayuki/QR-Code-generator
+Release:  v1.8.0, commit 720f62bddb7226106071d4728c292cb1df519ceb
+Fetched:  https://github.com/nayuki/QR-Code-generator/archive/720f62bddb7226106071d4728c292cb1df519ceb.tar.gz
+SHA-256 of that tarball:
+          d80795686f3e58448c7b76830bb5c40847b7eaae1996c28f0422a029b66c2bb0
+
+Copied unchanged from c/ (the demo, the test program, the Makefile and the
+other language ports were left out). SHA-256 of the copied files:
+  300eff07ee25baaa7578f20284411638154716379437391e7e689c0e6ce81403  qrcodegen.c
+  e82df4bff37d18b5863b9e7486fe6bda1b6cda8c3b9ecebfec473907265cb589  qrcodegen.h
+
+Why the C version: Folio builds C++ with -fno-exceptions and the C++ port
+throws; the C version never allocates (the caller passes the buffers, so
+source/qr/QrShare.cpp can wipe them after use) and only uses memset, strlen and
+assert.
+
+Review notes (December 2026): no I/O, heap, threads, system calls or inline
+assembly. Its ECC tables match ISO/IEC 18004 table 9 (tests/qr_test.cpp also
+checks every version and level against quirc's independent table by decoding).
+qrcodegen_encodeText needs NUL-terminated text, so payloads with a NUL byte
+would be cut short; Folio's payloads are cleaned text and never contain one.

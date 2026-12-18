@@ -38,6 +38,18 @@ $CXX -Itests/stubs -Isource tests/transfer_test.cpp source/apps/TransferMath.cpp
 "$out/transfer_test"
 $CXX -O2 -Isource tests/vault_test.cpp source/apps/VaultMath.cpp -o "$out/vault_test"
 "$out/vault_test"
+# QR codes: quirc and Nayuki's encoder are C (built as C, with the console's
+# quirc settings), then the encoder round trip, the camera pipeline, the content
+# parsers and the formats. `qr_test --bench` prints the pipeline's numbers.
+QUIRC_DEFS="-DQUIRC_MAX_REGIONS=1024 -DQUIRC_FLOAT_TYPE=float -DQUIRC_USE_TGMATH"
+for f in quirc decode identify version_db; do
+  gcc -O2 -std=gnu11 $QUIRC_DEFS -c "source/third_party/quirc/$f.c" -o "$out/quirc_$f.o"
+done
+gcc -O2 -std=c11 -c source/third_party/qrcodegen/qrcodegen.c -o "$out/qrcodegen.o"
+$CXX -O2 -Itests/stubs -Isource tests/qr_test.cpp source/qr/QrImage.cpp source/qr/QrFormats.cpp \
+  source/apps/QrContent.cpp source/apps/VaultMath.cpp source/apps/TransferMath.cpp source/core/Date.cpp \
+  "$out"/quirc_*.o "$out/qrcodegen.o" -lm -o "$out/qr_test"
+"$out/qr_test"
 # The vault file format needs OpenSSL's libcrypto as a stand-in for mbedtls.
 if echo 'int main(){}' | g++ -x c++ - -lcrypto -o "$out/has_crypto" 2>/dev/null; then
   $CXX -Isource tests/vaultfile_test.cpp source/apps/VaultFile.cpp -lcrypto -o "$out/vaultfile_test"
