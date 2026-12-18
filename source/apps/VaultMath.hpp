@@ -12,6 +12,8 @@
 #include <string>
 #include <vector>
 
+#include "core/SecureMem.hpp"
+
 namespace otp {
 
 enum class Algo { SHA1 = 0, SHA256 = 1, SHA512 = 2 };
@@ -26,7 +28,7 @@ using HmacFn = bool (*)(Algo algo, const uint8_t* key, size_t keyLen, const uint
 bool base32Decode(const std::string& in, std::vector<uint8_t>& out, std::string* error = nullptr);
 std::string base32Encode(const std::vector<uint8_t>& bytes);   // uppercase, no padding
 // The secret as stored: uppercase, no spaces or padding. Empty if invalid.
-std::string normalizeSecret(const std::string& in, std::string* error = nullptr);
+SecureString normalizeSecret(const std::string& in, std::string* error = nullptr);
 
 // RFC 4226 HOTP. digits 6-8. False if the HMAC fails or the key is empty.
 bool hotp(HmacFn hmac, Algo algo, const std::vector<uint8_t>& key, uint64_t counter, int digits, uint32_t& code);
@@ -40,10 +42,10 @@ bool totp(HmacFn hmac, Algo algo, const std::vector<uint8_t>& key, int64_t unixS
 std::string formatCode(uint32_t code, int digits);
 std::string groupCode(const std::string& digits);
 
-struct Account {
-    std::string issuer;      // "GitHub"
-    std::string name;        // "sam@example.com"
-    std::string secret;      // normalized Base32
+struct Account {             // the strings wipe themselves (core/SecureMem.hpp)
+    SecureString issuer;     // "GitHub"
+    SecureString name;       // "sam@example.com"
+    SecureString secret;     // normalized Base32
     Algo algo = Algo::SHA1;
     int digits = 6;
     int period = 30;         // TOTP

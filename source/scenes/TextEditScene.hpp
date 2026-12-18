@@ -15,6 +15,7 @@
 #include <string>
 
 #include "core/Scene.hpp"
+#include "core/SecureMem.hpp"
 #include "ui/Focus.hpp"
 #include "ui/InputMethod.hpp"
 #include "ui/TextLayout.hpp"
@@ -30,8 +31,10 @@ public:
     // Private fields (Passwords, 2FA Codes): nothing typed is learned into
     // word suggestions or handwriting. Private keeps the handwriting switch
     // (handwriting reads but learns nothing); Secret is keyboard only (the
-    // password keyboard: no suggestions, no automatic capitals). Both wipe
-    // the text from memory when the editor closes.
+    // password keyboard: no suggestions, no automatic capitals). The text is
+    // wiped from memory when any editor closes (it is a SecureString; so are
+    // the layout's and the input methods' copies), and with Private or
+    // Secret the frame's glyph buffers are scrubbed too.
     enum Privacy { Normal, Private, Secret };
     TextEditScene& setPrivacy(Privacy p);
     // Called every frame with the input; returning false cancels the editor
@@ -54,7 +57,7 @@ private:
     void updateAutoCaps();
 
     std::string title_;
-    std::string text_;
+    SecureString text_;
     Mode mode_;
     size_t maxChars_;
     Callback onClose_;

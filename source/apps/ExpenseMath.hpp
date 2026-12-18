@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+#include "core/SecureMem.hpp"
+
 constexpr int kExpenseCategories = 7;   // Food, Transport, Shopping, Bills, Fun, Health, Other
 
 struct Expense {
@@ -16,7 +18,7 @@ struct Expense {
     long long cents = 0;     // always positive; `income` says which way it goes
     int category = 0;        // 0..kExpenseCategories-1 (ignored for income)
     bool income = false;
-    std::string note;
+    SecureString note;       // wipes itself: Expenses can be password-protected
 };
 
 namespace money {

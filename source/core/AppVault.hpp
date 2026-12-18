@@ -15,9 +15,12 @@
 //
 // The derived key lives in memory only while the app is open and unlocked.
 // close() wipes it; so do the console sleeping or going to HOME, and
-// kIdleSeconds without input (see keepAlive).
+// kIdleSeconds without input (see keepAlive, which App runs every frame
+// through tickAll, whatever screen is on top). Closing also runs the app's
+// onLock (VaultGate: wipe the decrypted data) at once.
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -60,12 +63,20 @@ public:
     // Deletes the file (forgotten password, or protection removed) and closes.
     bool removeFile();
 
-    // Wipes the key. The app wipes its decrypted data alongside.
+    // Wipes the key, then (if it was open) runs onLock so the app wipes its
+    // decrypted data too, and asks for the frame's text to be scrubbed.
     void close();
+    // Run by close() while it was open: the app's data wipe (VaultGate sets it).
+    void setOnLock(std::function<void()> onLock) { onLock_ = std::move(onLock); }
     // Call every frame the app is up, with whether there was input. Closes
     // (and returns false) after kIdleSeconds without input, or once the
     // console slept or went to HOME since it was opened.
     bool keepAlive(bool hadInput);
+    // keepAlive for every open vault (App, every frame). True if one of them
+    // closed itself just now.
+    static bool tickAll(bool hadInput);
+    // It closed itself (idle, sleep, HOME) since the last call.
+    bool takeLockedItself() { const bool was = lockedItself_; lockedItself_ = false; return was; }
 
     int secondsBlocked() const;   // > 0 while wrong guesses are being throttled
     int failures() const;
@@ -82,12 +93,16 @@ private:
     bool readInner(std::string& inner, Result& why) const;
     void noteFailure();
     void noteSuccess();
+    void opened(vaultfile::Key& key, const vaultfile::Header& h);   // takes the key (swapped out)
+    void wipeKey();
 
     Id id_;
     const char* file_;
     const char* name_;
     bool open_ = false;
     bool demo_ = false;
+    bool lockedItself_ = false;
+    std::function<void()> onLock_;
     vaultfile::Key key_;
     vaultfile::Header header_;
     uint64_t lastInputMs_ = 0;

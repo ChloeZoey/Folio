@@ -155,7 +155,28 @@ void Gfx::fini()
 
 void Gfx::beginFrame()
 {
+    textUsed_ = std::max(textUsed_, C2D_TextBufGetNumGlyphs(buf_));
     C2D_TextBufClear(buf_);
+}
+
+void Gfx::scrubText()
+{
+    // Parse dots over every slot used since the last scrub (parsing stops
+    // at the buffer's end anyway), so each holds a '.'.
+    const std::string dots(256, '.');
+    textUsed_ = std::max(textUsed_, buf_ ? C2D_TextBufGetNumGlyphs(buf_) : 0);
+    const struct { C2D_TextBuf buf; size_t& used; } bufs[] = {{buf_, textUsed_}, {measureBuf_, measureUsed_}};
+    for (const auto& b : bufs) {
+        if (!b.buf) continue;
+        C2D_TextBufClear(b.buf);
+        for (size_t before = (size_t)-1; C2D_TextBufGetNumGlyphs(b.buf) < b.used && C2D_TextBufGetNumGlyphs(b.buf) != before;) {
+            before = C2D_TextBufGetNumGlyphs(b.buf);
+            C2D_Text t;
+            C2D_TextParse(&t, b.buf, dots.c_str());
+        }
+        C2D_TextBufClear(b.buf);
+        b.used = 0;
+    }
 }
 
 void Gfx::beginScreen(C3D_RenderTarget* target, bool top, float eye, u32 clearColor)
@@ -344,6 +365,7 @@ float Gfx::runWidth(const char* s, size_t len, const Face* face, float scale)
         C2D_TextParse(&t, measureBuf_, run.c_str());
         C2D_TextGetDimensions(&t, scale, scale, &w, &h);
     }
+    measureUsed_ = std::max(measureUsed_, C2D_TextBufGetNumGlyphs(measureBuf_));
     return w;
 }
 

@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "core/DebugOpen.hpp"
+#include "core/SecureMem.hpp"
 #include "core/Input.hpp"
 #include "core/Sound.hpp"
 #include "core/Utf8.hpp"
@@ -77,7 +78,7 @@ public:
 
 private:
     struct Last {
-        std::string text;                       // as inserted (without the auto space)
+        SecureString text;                      // as inserted (without the auto space)
         std::vector<std::string> alternatives;
         std::vector<std::string> chars;         // per group
         std::vector<hw::Group> groups;
@@ -100,7 +101,7 @@ private:
     float pan_ = 0, panTarget_ = 0;
 
     bool autoCap_ = false;
-    std::string before_;
+    SecureString before_;   // text before the cursor: wipes itself (private fields)
     bool hasLast_ = false;
     Last last_;
 

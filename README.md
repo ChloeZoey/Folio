@@ -147,11 +147,29 @@ confirmations) so you can start over. Wrong passwords are throttled per app (aft
 of 30 s that doubles), and the count survives restarts.
 
 While an app is open its key and the decrypted entries are in memory only. They are wiped
-(best effort: `mbedtls_platform_zeroize` on the key and on the strings Folio owns; copies the
-JSON library or the C++ runtime made while parsing can't all be reached) when you leave the
-app, when the console sleeps or goes to the HOME Menu, and after **2 minutes without a tap or
-button press**, after which it asks for the password again. Each app's menu has *Change the
-password* (re-encrypts with a new salt) and *Lock now*. Passwords, 2FA codes and secrets never
+when you leave the app, when Folio closes, when the console sleeps or goes to the HOME Menu,
+and after **2 minutes without a tap or button press** (whatever is on screen: menus, dialogs
+and editors over the app close too), after which it asks for the password again. Each app's
+menu has *Change the password* (re-encrypts with a new salt) and *Lock now*.
+
+**What wiping covers.** Every block of memory Folio's code frees is overwritten with zeros
+first: Folio replaces C++'s `new`/`delete`, and the JSON library (jansson) gets a zeroing
+allocator, so the copies made while decrypting, parsing, saving (on the background writer
+too), typing, sorting or growing a buffer are gone once they are freed. What is still in use
+when an app locks is wiped there and then: the key, the entries (titles, usernames,
+passwords, websites, notes, 2FA secrets and codes, a protected journal's entries and
+expenses), the search text, the text editor's and keyboard's buffers, the password screens
+(an app's password, and Folio's PIN, pattern or password on the lock screen), the
+generator's password, and the text buffers a revealed password was drawn from (they hold
+glyph numbers, not characters, but those map back to the characters). Secrets are kept in a
+string type that also clears the few bytes short strings keep inside the object.
+**What it can't promise:** short-lived copies on the stack (local variables; overwritten
+soon but not zeroed), copies inside code Folio doesn't control (mbedtls wipes its own key
+material, but the system, the graphics driver's buffers and the screen image itself keep
+what was last drawn until it is drawn over), and anything read while an app is open by
+someone or something with access to the console's memory. The 3DS has no swap file, so
+nothing is written out to the SD card. Zeroing makes freeing memory a little slower
+(on a PC, parsing and writing a large JSON file took about a fifth longer). Passwords, 2FA codes and secrets never
 appear in Find, on the home screen (Today at a glance), on the Transfer pages or in the trace
 log; backups copy the encrypted files as they are. Fields typed in these apps (and in a
 protected Journal or Expenses) are never learned into word suggestions or handwriting.
@@ -320,7 +338,8 @@ in the emulator the site is at `https://<PC's IP>:8443/`, so `curl -k`) and `/tl
 writes it, with every handshake's time and the longest frame, to `tls-bench.txt` in the data folder).
 
 `tools/test.sh` runs the host unit tests, including the handwriting recognizer against a
-synthetic messy writer. `tools/gen_glyphs.py --sheet out.png` regenerates the built-in
+synthetic messy writer and (with jansson and OpenSSL's libcrypto installed) a check that
+unlocking, editing, saving and locking a vault leaves no secret in freed or live heap memory. `tools/gen_glyphs.py --sheet out.png` regenerates the built-in
 letter shapes (and a proof sheet); `tools/gen_words.py` regenerates the dictionary.
 
 ## Controls
@@ -387,7 +406,7 @@ Done saves the text and what was learned from it; if that takes a moment, a smal
 
     source/core/    App (main loop, scene stack, transitions, the "please wait" popup that
                     slow work runs behind: see Busy.hpp), Input, Clock, Date, Storage,
-                    Settings, Sound, Lock, Crypto, PrivateStore (encrypted files), Backup,
+                    Settings, Sound, Lock, Crypto, PrivateStore (encrypted files), SecureMem (wiping secrets), Backup,
                     AppVault (an app's own password: key derivation, throttling, idle/sleep lock)
     source/ui/      Gfx (drawing + stereo depth), Theme (light/dark), Widgets, Icons,
                     ListView, Wheel, BigClock, TextLayout, input methods (KeyboardIM,

@@ -4,6 +4,8 @@
 #include <cctype>
 #include <cstring>
 
+#include "core/SecureMem.hpp"
+
 namespace vaultfile {
 
 std::string encodeHeader(const Header& h)
@@ -53,7 +55,7 @@ std::string seal(const Crypto& c, const Key& key, const Header& h, const std::st
 
 Open open(const Crypto& c, const Key& key, const std::string& file, std::string& plain)
 {
-    plain.clear();
+    secmem::wipe(plain);
     if (!isVault(file)) return Open::NotVault;
     Header h;
     size_t len = 0;
@@ -66,7 +68,7 @@ Open open(const Crypto& c, const Key& key, const std::string& file, std::string&
 
 Open unlock(const Crypto& c, const std::string& password, const std::string& file, std::string& plain, Key& key)
 {
-    key.clear();
+    secmem::wipe(key);
     Header h;
     size_t len = 0;
     if (!isVault(file)) return Open::NotVault;
@@ -74,7 +76,7 @@ Open unlock(const Crypto& c, const std::string& password, const std::string& fil
     Key k = c.kdf(password, h.salt, h.iterations);
     const Open r = open(c, k, file, plain);
     if (r == Open::Ok) key.swap(k);
-    std::fill(k.begin(), k.end(), 0);
+    secmem::wipe(k);
     return r;
 }
 

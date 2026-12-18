@@ -19,7 +19,7 @@ bool save(const std::string& fullPath, json_t* root)
     char* text = json_dumps(root, JSON_INDENT(1) | JSON_PRESERVE_ORDER);
     if (!text) return false;
     bool ok = storage::writeTextAtomic(fullPath, text);
-    free(text);
+    freeText(text);
     return ok;
 }
 

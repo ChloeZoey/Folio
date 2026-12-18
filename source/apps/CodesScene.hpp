@@ -10,6 +10,7 @@
 
 #include "apps/VaultUi.hpp"
 #include "core/Scene.hpp"
+#include "core/SecureMem.hpp"
 #include "ui/ListView.hpp"
 #include "ui/Widgets.hpp"
 
@@ -29,7 +30,7 @@ private:
     struct Shown {
         int id = 0;
         uint64_t counter = UINT64_MAX;   // what the codes were computed for
-        std::string now, next;           // grouped digits
+        SecureString now, next;          // grouped digits
     };
     void refreshCodes(bool force);
     void wipeCodes();

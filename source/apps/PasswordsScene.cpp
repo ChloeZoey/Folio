@@ -31,8 +31,9 @@ constexpr float kRevealSeconds = 30;
 
 AppVault& pwVault() { return AppVault::get(AppVault::Passwords); }
 
-std::string lowerStr(std::string s)
+SecureString lowerStr(const std::string& in)
 {
+    SecureString s = in;
     for (char& c : s) c = (char)tolower((unsigned char)c);
     return s;
 }
@@ -51,7 +52,7 @@ std::unique_ptr<TextEditScene> privateEditor(const std::string& title, const std
 
 struct FieldDef {
     const char* label;
-    std::string Login::*member;
+    SecureString Login::*member;
     bool multiline;
     bool secret;      // password keyboard only
     size_t max;
@@ -110,7 +111,7 @@ PasswordsScene::PasswordsScene()
               if (pwVault().demo()) logins::seedDemo();
               else logins::load();
           };
-          s.onClose = [] { logins::wipe(); };
+          s.onClose = [] { logins::wipe(); };   // also run the moment it locks (AppVault::setOnLock)
           return s;
       }())
 {
@@ -122,9 +123,17 @@ PasswordsScene::PasswordsScene()
 void PasswordsScene::refresh()
 {
     rows_.clear();
-    const std::string f = lowerStr(filter_);
+    const SecureString f = lowerStr(filter_);
+    SecureString hay;
     for (const Login& l : logins::all()) {
-        if (!f.empty() && lowerStr(l.title + " " + l.username + " " + l.website).find(f) == std::string::npos) continue;
+        if (!f.empty()) {
+            hay = lowerStr(l.title);
+            hay += ' ';
+            hay += lowerStr(l.username);
+            hay += ' ';
+            hay += lowerStr(l.website);
+            if (hay.find(f) == std::string::npos) continue;
+        }
         rows_.push_back(l.id);
     }
     list_.setCount((int)rows_.size());
@@ -177,7 +186,8 @@ void PasswordsScene::menu(App& app)
                     "Delete", "Cancel", [this, id](App&, bool ok) {
                         if (!ok) return;
                         auto& v = logins::all();
-                        for (Login& y : v) if (y.id == id) { vault::wipe(y.password); vault::wipe(y.notes); }
+                        // Erasing moves the later logins down; what is left
+                        // over is wiped as the strings are assigned or destroyed.
                         v.erase(std::remove_if(v.begin(), v.end(), [id](const Login& y) { return y.id == id; }), v.end());
                         logins::save();
                         refresh();
@@ -199,7 +209,7 @@ void PasswordsScene::update(App& app, const Input& in, float dt)
     const bool ready = gate_.update(app, in);
     if (ready != wasReady_) {   // unlocked or locked: rebuild (or empty) the list
         wasReady_ = ready;
-        filter_.clear();
+        filter_.wipe();
         refresh();
     }
     if (!ready) return;
@@ -234,7 +244,7 @@ void PasswordsScene::update(App& app, const Input& in, float dt)
     if (in.pressed(KEY_X) || in.tappedIn(kNewX, kFindY, kNewW, kFindH)) { newLogin(app); return; }
     if (list_.longPressed() >= 0 || in.pressed(KEY_Y)) { menu(app); return; }
     if (in.pressed(KEY_B) || backTap) {
-        if (!filter_.empty()) { filter_.clear(); refresh(); sound::play(Sfx::Close); return; }
+        if (!filter_.empty()) { filter_.wipe(); refresh(); sound::play(Sfx::Close); return; }
         sound::play(Sfx::Close);
         app.pop();
     }
@@ -265,7 +275,7 @@ void PasswordsScene::drawTop(Gfx& g)
         if (!l->username.empty()) row("username", l->username);
         row("password", l->password.empty() ? std::string("(none)") : std::string("••••••••••"));
         if (!l->notes.empty()) {
-            std::string n = l->notes;
+            SecureString n = l->notes;
             std::replace(n.begin(), n.end(), '\n', ' ');
             row("notes", n);
         }
@@ -279,7 +289,7 @@ void PasswordsScene::drawBottom(Gfx& g)
 {
     back_.draw(g);
     if (!gate_.ready()) { gate_.drawLockedBottom(g); return; }
-    const std::string find = filter_.empty() ? "Find..." : "\"" + filter_ + "\"";
+    const SecureString find = filter_.empty() ? std::string("Find...") : "\"" + filter_ + "\"";
     const u32 findBg = held_ == 0 ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0xE8));
     g.roundRect(kFindX, kFindY, kFindW, kFindH, 13, findBg);
     drawIcon(g, IconId::Find, kFindX + 16, kFindY + 13, 16, kInkSoft, withAlpha(findBg, 0xFF));
@@ -296,7 +306,7 @@ void PasswordsScene::drawBottom(Gfx& g)
             g.roundRect(x + 2, y + 2, w - 10, h - 4, 10,
                         sel ? ui(hex(0xFFFFFF, 0xF0)) : (i == pressed ? ui(hex(0xFFFFFF, 0xC0)) : ui(hex(0xFFFFFF, 0x80))));
             drawIcon(g, IconId::Key, x + 20, y + h * 0.5f, 18, kInkSoft, ui(hex(0xFFFFFF)));
-            const std::string sub = !l->username.empty() ? l->username : l->website;
+            const SecureString& sub = !l->username.empty() ? l->username : l->website;
             g.textFit(l->title.empty() ? "Untitled" : l->title.c_str(), x + 38, sub.empty() ? y + 10 : y + 3, w - 56,
                       0.52f, kInk);
             if (!sub.empty()) g.textFit(sub.c_str(), x + 38, y + 20, w - 56, 0.4f, kInkSoft);
@@ -315,7 +325,11 @@ LoginScene::LoginScene(int id, bool isNew) : id_(id), isNew_(isNew)
     if (debugFlag("/reveal")) { reveal_ = true; revealLeft_ = kRevealSeconds; }
 }
 
-LoginScene::~LoginScene() { reveal_ = false; }
+LoginScene::~LoginScene()
+{
+    reveal_ = false;
+    secmem::requestScrub();   // a revealed password may still be in the frame's glyph buffers
+}
 
 void LoginScene::close(App& app)
 {
@@ -350,8 +364,7 @@ void LoginScene::editField(App& app, int f)
                         [id](App&, bool saved, const std::string& t) {
                             Login* y = logins::find(id);
                             if (!y || !saved) return;
-                            vault::wipe(y->password);
-                            y->password = t;
+                            y->password = t;   // the old one is wiped first (SecureString)
                             y->modified = (long long)rtc::nowMs();
                             logins::save();
                         }));
@@ -359,7 +372,6 @@ void LoginScene::editField(App& app, int f)
                     a.push(std::make_unique<GeneratorScene>([id](App&, const std::string& pw) {
                         Login* y = logins::find(id);
                         if (!y || !pwVault().isOpen()) return;
-                        vault::wipe(y->password);
                         y->password = pw;
                         y->modified = (long long)rtc::nowMs();
                         logins::save();
@@ -409,7 +421,6 @@ void LoginScene::update(App& app, const Input& in, float dt)
             "Delete", "Cancel", [id](App& a, bool ok) {
                 if (!ok) return;
                 auto& v = logins::all();
-                for (Login& y : v) if (y.id == id) { vault::wipe(y.password); vault::wipe(y.notes); }
                 v.erase(std::remove_if(v.begin(), v.end(), [id](const Login& y) { return y.id == id; }), v.end());
                 logins::save();
                 a.pop();
@@ -457,8 +468,8 @@ void LoginScene::drawBottom(Gfx& g)
         g.roundRect(x + 2, y + 2, w - 10, h - 4, 9,
                     sel ? ui(hex(0xFFFFFF, 0xF0)) : (i == pressed ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0x90))));
         g.text(kFields[i].label, x + 12, y + 3, 0.38f, kInkSoft);
-        std::string v = (*l).*kFields[i].member;
-        if (i == kPasswordField && !v.empty()) v = reveal_ ? v : std::string("••••••••");
+        SecureString v = (*l).*kFields[i].member;
+        if (i == kPasswordField && !v.empty() && !reveal_) v = "••••••••";
         std::replace(v.begin(), v.end(), '\n', ' ');
         g.textFit(v.empty() ? "Add" : v.c_str(), x + 12, y + 17, w - 32, 0.5f, v.empty() ? fade(kInkSoft, 0.6f) : kInk);
     });

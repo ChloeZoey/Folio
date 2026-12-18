@@ -20,7 +20,8 @@ const char* algoName(Algo a)
 
 bool base32Decode(const std::string& in, std::vector<uint8_t>& out, std::string* error)
 {
-    out.clear();
+    secmem::wipe(out);
+    out.reserve(in.size() * 5 / 8 + 1);   // never moved while it grows (the key is secret)
     uint32_t buffer = 0;
     int bits = 0;
     bool padding = false;
@@ -40,12 +41,12 @@ bool base32Decode(const std::string& in, std::vector<uint8_t>& out, std::string*
                 else
                     *error = std::string("The key can't contain \"") + ch + "\" (only letters and 2-7)";
             }
-            out.clear();
+            secmem::wipe(out);
             return false;
         }
         if (padding) {   // letters after '=' padding
             if (error) *error = "The key has letters after the = padding";
-            out.clear();
+            secmem::wipe(out);
             return false;
         }
         buffer = (buffer << 5) | (uint32_t)v;
@@ -82,21 +83,22 @@ std::string base32Encode(const std::vector<uint8_t>& bytes)
     return s;
 }
 
-std::string normalizeSecret(const std::string& in, std::string* error)
+SecureString normalizeSecret(const std::string& in, std::string* error)
 {
     std::vector<uint8_t> key;
-    if (!base32Decode(in, key, error)) return "";
+    if (!base32Decode(in, key, error)) { secmem::wipe(key); return ""; }
     if (key.size() < 10) {   // 80 bits: RFC 4226 asks for at least 128, 80 is common in practice
         if (error) *error = "The key is too short (16 or more letters expected)";
-        std::fill(key.begin(), key.end(), 0);
+        secmem::wipe(key);
         return "";
     }
-    std::string s;
+    SecureString s;
+    s.reserve(in.size());
     for (char ch : in) {
         if (ch == ' ' || ch == '\t' || ch == '-' || ch == '=' || ch == '\n' || ch == '\r') continue;
         s += (char)toupper((unsigned char)ch);
     }
-    std::fill(key.begin(), key.end(), 0);
+    secmem::wipe(key);
     return s;
 }
 
@@ -199,13 +201,14 @@ bool parseInt(const std::string& s, long long& v)
 
 bool parseUri(const std::string& raw, Account& out, std::string& error)
 {
-    const std::string uri = trim(raw);
+    // The link holds the secret: every copy of it here wipes itself.
+    const SecureString uri = trim(raw);
     static const char kScheme[] = "otpauth://";
     if (lower(uri.substr(0, sizeof kScheme - 1)) != kScheme) {
         error = "It should start with otpauth://";
         return false;
     }
-    std::string rest = uri.substr(sizeof kScheme - 1);
+    SecureString rest = uri.substr(sizeof kScheme - 1);
     const size_t slash = rest.find('/');
     if (slash == std::string::npos) { error = "The link has no account name"; return false; }
     const std::string type = lower(rest.substr(0, slash));
@@ -216,7 +219,7 @@ bool parseUri(const std::string& raw, Account& out, std::string& error)
     rest = rest.substr(slash + 1);
     const size_t q = rest.find('?');
     const std::string label = percentDecode(rest.substr(0, q), false);
-    const std::string query = q == std::string::npos ? "" : rest.substr(q + 1);
+    const SecureString query = q == std::string::npos ? "" : rest.substr(q + 1);
 
     // Label: "Issuer:account" or just "account" (spaces after ':' allowed).
     const size_t colon = label.find(':');
@@ -228,18 +231,18 @@ bool parseUri(const std::string& raw, Account& out, std::string& error)
         a.name = trim(label);
     }
 
-    std::string secret, issuer;
+    SecureString secret, issuer;
     bool haveSecret = false, haveCounter = false;
     size_t pos = 0;
     while (pos <= query.size() && !query.empty()) {
         size_t amp = query.find('&', pos);
         if (amp == std::string::npos) amp = query.size();
-        const std::string pair = query.substr(pos, amp - pos);
+        const SecureString pair = query.substr(pos, amp - pos);
         pos = amp + 1;
         if (pair.empty()) { if (amp >= query.size()) break; continue; }
         const size_t eq = pair.find('=');
         const std::string key = lower(percentDecode(pair.substr(0, eq), true));
-        const std::string val = eq == std::string::npos ? "" : trim(percentDecode(pair.substr(eq + 1), true));
+        const SecureString val = eq == std::string::npos ? "" : trim(percentDecode(pair.substr(eq + 1), true));
         long long n = 0;
         if (key == "secret") { secret = val; haveSecret = true; }
         else if (key == "issuer") issuer = val;
@@ -269,7 +272,6 @@ bool parseUri(const std::string& raw, Account& out, std::string& error)
     if (a.counterBased && !haveCounter) { error = "An hotp link needs a counter"; return false; }
     a.issuer = !issuer.empty() ? issuer : labelIssuer;
     if (a.name.empty() && a.issuer.empty()) { error = "The link has no account name"; return false; }
-    std::fill(secret.begin(), secret.end(), 0);
     out = a;
     return true;
 }
@@ -323,14 +325,15 @@ bool uniformIndex(const ByteSource& rnd, size_t n, size_t& out)
 
 bool generate(const Options& o, const ByteSource& rnd, std::string& out)
 {
-    out.clear();
+    secmem::wipe(out);
     const std::vector<std::string> cls = classes(o);
     if (cls.empty()) return false;
     std::string all;
     for (const std::string& c : cls) all += c;
     const int length = o.length < kMinLength ? kMinLength : o.length > kMaxLength ? kMaxLength : o.length;
     for (int attempt = 0; attempt < 200; attempt++) {
-        std::string pw;
+        SecureString pw;   // wipes itself (drawn again, or swapped out)
+        pw.reserve(length);
         for (int i = 0; i < length; i++) {
             size_t k;
             if (!uniformIndex(rnd, all.size(), k)) return false;
@@ -342,7 +345,6 @@ bool generate(const Options& o, const ByteSource& rnd, std::string& out)
             out.swap(pw);
             return true;
         }
-        std::fill(pw.begin(), pw.end(), 0);
     }
     return false;
 }
@@ -377,7 +379,7 @@ const char* const kExtraChars = "0123456789!#$%&*+-=?@^_~";
 
 bool passphrase(const PhraseOptions& o, const std::vector<std::string>& list, const ByteSource& rnd, std::string& out)
 {
-    out.clear();
+    secmem::wipe(out);
     if (list.empty()) return false;
     const int n = o.words < kMinWords ? kMinWords : o.words > kMaxWords ? kMaxWords : o.words;
     const char* sep = kSeparators[(o.separator % kSeparatorCount + kSeparatorCount) % kSeparatorCount];
@@ -385,14 +387,12 @@ bool passphrase(const PhraseOptions& o, const std::vector<std::string>& list, co
     if (o.addExtra) {
         if (!uniformIndex(rnd, (size_t)n, extraWord) || !uniformIndex(rnd, strlen(kExtraChars), extraChar)) return false;
     }
-    std::string s;
+    SecureString s;   // wipes itself (on failure, or holding out's old value after the swap)
+    s.reserve((size_t)n * 12);
     for (int i = 0; i < n; i++) {
         size_t k;
-        if (!uniformIndex(rnd, list.size(), k)) {
-            std::fill(s.begin(), s.end(), 0);
-            return false;
-        }
-        std::string w = list[k];
+        if (!uniformIndex(rnd, list.size(), k)) return false;
+        SecureString w = list[k];
         if (o.capitalize && !w.empty()) w[0] = (char)toupper((unsigned char)w[0]);
         if (i) s += sep;
         s += w;

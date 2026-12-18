@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "core/Scene.hpp"
+#include "core/SecureMem.hpp"
 #include "ui/Widgets.hpp"
 
 class GeneratorScene : public Scene {
@@ -30,7 +31,7 @@ private:
     double bits() const;
 
     Use onUse_;
-    std::string value_;
+    SecureString value_;   // the password shown: wipes itself
     std::string error_;
     int held_ = -1;
     BackButton back_;

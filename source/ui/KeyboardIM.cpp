@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "core/Input.hpp"
+#include "core/SecureMem.hpp"
 #include "core/Settings.hpp"
 #include "core/Sound.hpp"
 #include "hw/Handwriting.hpp"
@@ -102,8 +103,8 @@ private:
 
     float top_ = kTop, rowH_ = 40;
     hw::Lexicon* lex_ = nullptr;          // null when suggestions are off
-    std::string before_;                  // text before the cursor
-    std::string partial_;                 // the word being typed (end of before_)
+    SecureString before_;                 // text before the cursor (may be a password: wipes itself)
+    SecureString partial_;                // the word being typed (end of before_)
     std::vector<std::string> sugg_;
     std::vector<float> suggX_, suggW_;    // chip layout, from the last draw
     int suggHeld_ = -1;
@@ -126,7 +127,8 @@ void KeyboardIM::setTextBefore(const std::string& text)
     sugg_.clear();
     size_t i = text.size();
     while (i > 0 && (isalpha((unsigned char)text[i - 1]) || text[i - 1] == '\'')) i--;
-    partial_ = text.substr(i);
+    partial_.wipe();
+    partial_.append(text, i, std::string::npos);
     if (!lex_ || partial_.empty() || (i > 0 && isdigit((unsigned char)text[i - 1]))) return;
 
     std::string lower = partial_;

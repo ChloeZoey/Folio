@@ -5,6 +5,7 @@
 #include "apps/DataStores.hpp"
 #include "core/Clock.hpp"
 #include "core/Crypto.hpp"
+#include "core/SecureMem.hpp"
 #include "core/Settings.hpp"
 
 namespace lock {
@@ -41,7 +42,7 @@ bool verify(const std::string& secret, const Progress& progress)
 }
 
 namespace {
-struct SetCtx { Type type; std::string secret; bool encrypt; };
+struct SetCtx { Type type; SecureString secret; bool encrypt; };   // the secret wipes itself
 
 void applyLock(void* p, const Progress& progress)
 {

@@ -10,6 +10,7 @@
 
 #include "apps/VaultUi.hpp"
 #include "core/Scene.hpp"
+#include "core/SecureMem.hpp"
 #include "ui/ListView.hpp"
 #include "ui/Widgets.hpp"
 
@@ -32,7 +33,7 @@ private:
     static void help(App& app);
 
     VaultGate gate_;
-    std::string filter_;
+    SecureString filter_;   // the search can name a login: wiped when it locks
     std::vector<int> rows_;   // login ids
     ListView list_;
     int held_ = -1;
