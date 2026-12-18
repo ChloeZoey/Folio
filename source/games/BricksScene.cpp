@@ -315,7 +315,7 @@ void BricksScene::update(App& app, const Input& in, float dt)
         awayPause_ = false;
         if (mode_ == Mode::Play && game_.phase == Phase::Play) mode_ = Mode::Paused;
     }
-    stepParticles(dt);
+    if (!frozen_) stepParticles(dt);
 
     // --- high scores
     if (mode_ == Mode::Scores) {
@@ -505,6 +505,8 @@ void BricksScene::drawField(Gfx& g)
 {
     g.setDepth(depth::kBackground);
     g.rectV(0, 0, kFieldW, kFieldH, fieldTop(), fieldBottom());
+    for (float x = kLeft + kBrickW; x < kRight - 1; x += kBrickW) g.rect(x, kTop, 1, kFieldH - kTop, kGrid);   // faint grid
+    for (float y = kGridY + kBrickH * 2; y < kFieldH; y += kBrickH * 2) g.rect(kLeft, y, kRight - kLeft, 1, kGrid);
     // Walls.
     g.rect(0, 0, kLeft, kFieldH, wallColor());
     g.rect(kRight, 0, kFieldW - kRight, kFieldH, wallColor());
