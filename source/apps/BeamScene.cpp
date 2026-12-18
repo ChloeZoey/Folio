@@ -230,7 +230,7 @@ void BeamScene::drawBottom(Gfx& g)
     g.text("Beam", 160, 10, 0.55f, kInk, Align::Center);
     drawButton(g, kBtnX, kRecvY, kBtnW, kBtnH, "Receive", held_ == 0, accent());
     drawButton(g, kBtnX, kSendY, kBtnW, kBtnH, "Send…", held_ == 1, kAccentDeep);
-    g.textWrapped("To send from an app, hold an item (or press ) and choose Beam…", 24, 184, 0.4f, kInkSoft, 272);
+    g.textWrapped("To send from an app, hold an item (or press ) and choose Beam…", 24, 184, 0.45f, kInkSoft, 272);
     drawHints(g, " Receive    Send    Back");
 }
 
