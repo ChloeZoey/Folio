@@ -384,19 +384,18 @@ void SudokuScene::update(App& app, const Input& in, float dt)
         if (in.pressed(KEY_Y)) togglePencil();
         const Rect pr = pickerRect(sel_);
         int chosen = in.pressed(KEY_A) ? pick_ : -1;
-        if (in.tap) {
-            if (in.touchIn(pr.x, pr.y, pr.w, pr.h)) {
-                const int c = (int)((in.x - pr.x - kPickPad) / kPickKey), r = (int)((in.y - pr.y - kPickPad) / kPickKey);
-                if (c >= 0 && c < 3 && r >= 0 && r < 3) chosen = r * 3 + c;
-            } else if (in.touchIn(kGX, kGY, kGridPx, kGridPx)) {
-                picker_ = false;   // a tap elsewhere on the grid closes it
-            }
+        if (in.touchDown && !in.touchIn(pr.x, pr.y, pr.w, pr.h)) {
+            picker_ = false;   // touching anywhere else closes it (and does what it does)
+        } else if (in.tap && in.touchIn(pr.x, pr.y, pr.w, pr.h)) {
+            const int c = (int)((in.x - pr.x - kPickPad) / kPickKey), r = (int)((in.y - pr.y - kPickPad) / kPickKey);
+            if (c >= 0 && c < 3 && r >= 0 && r < 3) chosen = r * 3 + c;
         }
         if (chosen >= 0) {
             picker_ = false;
             input(chosen + 1);
+            return;
         }
-        return;
+        if (picker_) return;
     }
 
     // Moving the selection.
