@@ -36,3 +36,9 @@ $CXX -Itests/stubs -Isource tests/glance_test.cpp source/apps/GlanceMath.cpp sou
 "$out/glance_test"
 $CXX -Itests/stubs -Isource tests/transfer_test.cpp source/apps/TransferMath.cpp source/core/Date.cpp -o "$out/transfer_test"
 "$out/transfer_test"
+BEAM="source/beam/Crc.cpp source/beam/Frame.cpp source/beam/Item.cpp source/beam/MiniJson.cpp source/apps/TransferMath.cpp source/apps/ListMath.cpp source/core/Date.cpp"
+$CXX -Itests/stubs -Isource tests/beam_test.cpp $BEAM source/beam/Sha256.cpp source/beam/FolioLink.cpp -o "$out/beam_test"
+"$out/beam_test"
+$CXX -O1 -Itests/stubs -Isource tests/palm_test.cpp $BEAM source/beam/Irlap.cpp source/beam/Irlmp.cpp source/beam/Ias.cpp \
+  source/beam/Tinytp.cpp source/beam/Obex.cpp source/beam/PalmBeam.cpp source/beam/PalmFormats.cpp -o "$out/palm_test"
+"$out/palm_test"
