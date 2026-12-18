@@ -1,0 +1,54 @@
+#pragma once
+// What Beam sends: one note, contact, event, to-do or whole list, in the same
+// JSON the stores write (DataStores, ListStore), inside a small envelope:
+//   {"folio":"beam","v":1,"type":"list","item":{ ...the store's object... }}
+// Everything received is sanitized here before anyone sees it: valid UTF-8,
+// no control characters, length caps per field, numbers clamped to what the
+// apps can show, dates checked. Pure; host-tested in tests/beam_test.cpp.
+//
+// Never beamable: scribble notes (ink), voice memos, and anything private
+// (Journal, Expenses, Passwords, 2FA): this type simply has no room for them.
+
+#include <string>
+
+#include "apps/DataStores.hpp"
+#include "apps/ListStore.hpp"
+
+namespace beam {
+
+enum class Kind : unsigned char { None = 0, Note = 1, Contact = 2, Event = 3, Task = 4, List = 5 };
+
+struct Item {
+    Kind kind = Kind::None;
+    Note note;
+    Contact contact;
+    Event event;
+    Task task;
+    CheckList list;
+};
+
+constexpr size_t kMaxItemBytes = 64 * 1024;   // an item's JSON, and anything a Palm sends
+constexpr int kMaxItemsPerSession = 20;
+constexpr int kMaxListItems = 500;
+constexpr size_t kMaxNoteBytes = 32 * 1024;
+
+const char* kindName(Kind k);        // "note", "contact" ... (also the JSON "type")
+Kind kindFromName(const std::string& s);
+
+std::string toJson(const Item& item);
+// Parses and sanitizes; false (with a reason for the log) if it isn't a
+// usable item. Ids are reset to 0: the receiver gives new ones.
+bool fromJson(const std::string& json, Item& out, std::string* why = nullptr);
+
+// Cleans every field in place (as fromJson does). False if nothing usable is
+// left (an empty note, a contact without a name...).
+bool sanitize(Item& item);
+
+// Valid packed date (year 1..9999); `yearOptional` allows year 0 (birthdays).
+bool validDate(int packed, bool yearOptional = false);
+
+// For the accept prompt: "Groceries" and "a list, 12 items".
+std::string title(const Item& item);
+std::string summary(const Item& item);
+
+} // namespace beam
