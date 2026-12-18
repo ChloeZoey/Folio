@@ -24,14 +24,15 @@ The touch screen is for doing (keyboard, lists, drawing); the top screen shows t
 | Lists | Checklists for groceries, packing and shopping: named lists with a colour and icon, quantities ("2x Eggs"), checked items sink into a foldable Done section, drag the ≡ handle (or Y → Move) to reorder, Uncheck all to reuse a packing list. Start blank or from Groceries, Packing or Party; adding items keeps the editor open for the next one. Inside a list: A checks, X adds, Y item menu, SELECT list menu, L/R next list |
 | Expenses | Spending by month against a budget: quick add with a keypad, seven renameable categories, income entries, entries grouped by day, a category donut, what's left per day and a 6-month chart on top. L/R change month; SELECT (Menu): budget, currency symbol, category names, CSV export |
 | Passwords | Saved logins (title, username, password, website, notes) behind **their own password**: a searchable list sorted by title, a detail view with the password hidden until you tap Show (or Y; it hides again after 30 seconds or when you leave, and only then appears on the top screen, big, with digits blue, symbols orange and capitals underlined so look-alikes are told apart), editing on the password keyboard (nothing learned), delete with confirmation, and the **password generator**. See *Passwords and 2FA Codes* below |
-| 2FA Codes | Two-factor sign-in codes (TOTP, RFC 6238, SHA1/SHA256/SHA512, 6–8 digits, any period; counter-based HOTP too) behind **their own password**. Add an account by typing its secret key (Base32; spaces and lowercase are fine) and the website's name, or by typing its `otpauth://` link. Each row shows the code grouped ("123 456") with a countdown ring; in the last 5 seconds the next code shows too. The top screen shows the current UTC time (check it against a phone) and the clock correction, if any. Menu (Y/SELECT): Clock correction, Time zone, Help. No QR scanning yet |
+| 2FA Codes | Two-factor sign-in codes (TOTP, RFC 6238, SHA1/SHA256/SHA512, 6–8 digits, any period; counter-based HOTP too) behind **their own password**. Add an account by typing its secret key (Base32; spaces and lowercase are fine) and the website's name, or by typing its `otpauth://` link. Each row shows the code grouped ("123 456") with a countdown ring; in the last 5 seconds the next code shows too. The top screen shows the current UTC time (check it against a phone) and the clock correction, if any. Add one by **scanning its QR code** with the outer camera (a Google Authenticator export too), by typing its secret key or its `otpauth://` link; you see what will be added first. An account's menu has *Export to phone (QR)*. Menu (Y/SELECT): Clock correction, Time zone, Help |
 | Transfer | Wi-Fi transfer: while this screen is open, a browser on the same network can read your notes, journal, lists, contacts, calendar, to-dos and expenses, download contacts (`.vcf`), the calendar (`.ics`), a month of expenses (`.csv`) and a full backup (`.tar`; Passwords, 2FA Codes and protected Journal/Expenses only as their encrypted files), and type new notes or list items on a real keyboard. Open the address shown (e.g. `https://192.168.1.20/`) and type the 6-digit pairing code; the connection is encrypted (HTTPS). A stops or restarts sharing, X makes a new certificate |
+| QR Scanner | Reads QR codes with the outer camera and shows what they hold, with the one or two useful things to do: a **link** (shown in full; save it as a note), a **contact** (vCard or MECARD: *Add to Contacts*, always as a new contact), an **event** (iCalendar/vCalendar: *Add to Calendar*), a **Wi-Fi network** (name and security; the password hidden until you tap; save as a note), a **2FA setup code** (handed to 2FA Codes, never kept anywhere else) or **text** (scrolls; save as a note). *Make a QR code* shows text, a link, a Wi-Fi network or a contact card for a phone to scan. Nothing is kept: no scan history. See *QR codes* below |
 
 **Today at a glance:** the launcher's top screen shows the clock, then a short summary of your day: a running focus session or timer, the next alarm (within a day, with how long until it), today's next events (or tomorrow's first), to-dos due today or overdue, what's left of this month's budget (if you set one), daily habits still to do, a countdown within a week and a nudge when today's journal entry isn't written yet. Only things with something to say get a row, and the four most important are shown (the clock grows back when there are fewer). The selected app sits in a strip below it with the usual X Actions / A Open. It refreshes when you come back from an app and every minute, and stays hidden while Folio is locked. Settings → *Today on home screen* turns it off for the big clock and app card.
 
 **Find** (launcher, or Y) searches tasks, contacts, notes, events, countdowns and habits at once (tap a result to see it on top, double tap or A to open it).
 
-**Quick actions:** hold an app on the launcher (or press X on it) for shortcuts into it: New alarm, Nightstand, start a 5-minute timer or a focus session, start/stop the stopwatch, new note or scribble, new event, task, countdown or habit, record a memo, a level mode, Appearance or Lock now, write today's journal entry, a new list or your last one, add an expense, a tip calculator or unit converter, start sharing over Wi-Fi, a new login or *Generate a password* (no Passwords password needed: the generator stores nothing), show 2FA codes or add an account. Actions for Passwords, 2FA Codes and protected Journal/Expenses ask for that app's password first. Slide onto one and let go, or tap it; B or a tap elsewhere closes the menu.
+**Quick actions:** hold an app on the launcher (or press X on it) for shortcuts into it: New alarm, Nightstand, start a 5-minute timer or a focus session, start/stop the stopwatch, new note or scribble, new event, task, countdown or habit, record a memo, a level mode, Appearance or Lock now, write today's journal entry, a new list or your last one, add an expense, a tip calculator or unit converter, start sharing over Wi-Fi, a new login or *Generate a password* (no Passwords password needed: the generator stores nothing), show 2FA codes or add an account, or scan a QR code. Actions for Passwords, 2FA Codes and protected Journal/Expenses ask for that app's password first. Slide onto one and let go, or tap it; B or a tap elsewhere closes the menu.
 
 **Calculator modes:** tap **Modes** (inside a mode, L/R also switch). Tap a field (or highlight it with the D-Pad and press A) and type with the keypad; the first digit replaces the old value, A or **Next** moves on, ± makes a number negative, **Reset** restores the mode's defaults. Results show on the top screen; the mode and values are remembered.
 
@@ -129,8 +130,13 @@ which must be the zone the 3DS clock is set to, daylight saving included** (fix 
 starts or ends). The app shows the UTC time it uses: compare it with a phone's. *Clock
 correction* (menu, or tap the time) adds or takes away seconds for codes only (saved, shown
 on screen when it isn't zero). Never rely on the 3DS as your only second factor: keep each
-account's recovery codes somewhere else. Scanning QR codes isn't supported (the setup page's
-"can't scan?" link usually shows the key or link to type).
+account's recovery codes somewhere else. *Add → Scan QR code* reads the setup page's code
+(only while 2FA Codes is unlocked) and shows the website, account and settings for a yes or
+no before anything is saved; anything other than an `otpauth://` link or a Google
+Authenticator export (`otpauth-migration://`, several accounts at once) is refused.
+*Export to phone (QR)* (an account's menu) warns first, then shows the account as a QR code
+for a phone's authenticator app: hidden until you tap Show, hidden again after a minute,
+and gone when 2FA Codes locks.
 
 **Journal and Expenses** can have their own password too (opt-in: SELECT in Journal, or
 Journal's entry menu, and Expenses' menu: *Protect with a password*; later *Change the
@@ -141,6 +147,41 @@ nothing of them is in memory: Find leaves the journal out, the home screen hides
 nudge and the budget row, the Transfer pages say *Protected with its own password on the 3DS*
 (the backup `.tar` holds the encrypted file), quick actions ask for the password first, and
 the CSV export is only offered inside the unlocked app.
+
+## QR codes
+
+**Scanning** uses the outer camera (400×240, about 15 frames a second) with a live preview
+on the top screen: hold the code 10–20 cm away, inside the corners, in good light; it reads
+by itself and plays a sound. Frames are decoded on a separate thread while the preview keeps
+moving; frames that arrive while it is busy are only shown. The camera runs only while the
+scanner is open and stops on the HOME Menu, sleep and when Folio closes. Camera frames, the
+decoded text and anything parsed from it are wiped from memory once you leave the result;
+**there is no scan history**. Codes come from strangers, so the text is cleaned before it is
+shown (UTF-8 or Latin-1 only, control, bidirectional and zero-width characters removed,
+4,000 characters at most) and links are only shown, never opened.
+
+*On an Old 3DS / 2DS* decoding shares the processor with the screen, so expect a code to be
+read within about a second of holding it still; on a New 3DS it runs on a core of its own.
+Small, blurry or dim codes take longer or need more light; a phone screen at full
+brightness works well.
+
+**Showing a code** (*Show as QR code* in the menus of Contacts, Calendar events, Notes,
+Lists and To-Do, and *Make a QR code* in the QR Scanner) draws it big on the top screen,
+black on white even in the dark theme, with the 3D turned off and the screens at full
+brightness until you leave. Scan it from 15–30 cm. Contacts are vCard 3.0, events an
+iCalendar `VEVENT` (in UTC when Folio knows your time zone; all-day events, the simple
+repeats and the notes come along), notes and to-dos plain text (a note that is only a link
+becomes the link), lists one `☐ item` per line, Wi-Fi networks the `WIFI:` format phones
+join from. Codes are kept readable on the 3DS screen (at least 2 pixels a module, so at most
+about 850 letters); when something is longer Folio offers to leave out the notes (or
+checked items, or the address), or says it's too long. Passwords and protected
+Journal/Expenses are never offered.
+
+QR decoding is by [quirc](https://github.com/dlbeer/quirc) (ISC licence, Daniel Beer and
+contributors; `source/third_party/quirc/`) and encoding by Project Nayuki's
+[QR Code generator](https://www.nayuki.io/page/qr-code-generator-library) (MIT licence;
+`source/third_party/qrcodegen/`); each folder has its licence and a note of the exact
+version used.
 
 ## Privacy and security
 
@@ -155,6 +196,8 @@ the CSV export is only offered inside the unlocked app.
   Settings, alarms, timers, exported `.vcf` files and Expenses' CSV exports (`exports/`) are never encrypted.
   Passwords and 2FA Codes are always encrypted with their own password, whatever this setting
   says (see above); with it on they get this layer as well.
+- **The camera** is only on while a QR scanner is open (QR Scanner, or 2FA Codes' *Scan QR
+  code*), never records or saves anything, and is switched off on the HOME Menu and sleep.
 - **Wi-Fi transfer** is off when the Transfer screen opens; you start it (or use the "Start sharing"
   quick action), and it only runs while the screen is open: leaving it, the HOME Menu,
   sleep and closing Folio all stop it. A browser must type the 6-digit code shown on the 3DS
@@ -258,6 +301,10 @@ Flags: `/demo` (sample data, kept in memory), `/stress` (a heavy user's data: th
 `/connected` (Transfer: a pretend browser, no network), `/testcode` (Transfer: pairing code 123456, for scripted tests;
 in the emulator the site is at `https://<PC's IP>:8443/`, so `curl -k`) and `/tlsbench` (Transfer: times the handshake math and
 writes it, with every handshake's time and the longest frame, to `tls-bench.txt` in the data folder).
+QR codes: `qr` opens the QR Scanner; `qr/fake/<url|vcard|mecard|event|wifi|otp|text>` gives it a made-up camera
+showing that kind of code (the emulator's camera settings are left alone), `/hold` keeps scanning and `/timing`
+shows the decode time; `qrshow/<contact|event|note|list|todo|wifi|link|secret|long>` shows a code (`/shown` reveals
+the 2FA one).
 
 `tools/test.sh` runs the host unit tests, including the handwriting recognizer against a
 synthetic messy writer. `tools/gen_glyphs.py --sheet out.png` regenerates the built-in
@@ -342,6 +389,10 @@ Done saves the text and what was learned from it; if that takes a moment, a smal
                     Passwords/Codes/Generator scenes, VaultUi (warning, password screens, the gate shared
                     by the four protected apps), VaultStore, host-tested VaultMath (TOTP/HOTP, Base32,
                     otpauth, generator) and VaultFile (the inner encrypted format)
+    source/qr/      QR codes: the camera and decoder threads (QrCamera), image clean-up and the quirc wrapper
+                    (QrImage), host-tested content parsers (QrContent) and formats (QrFormats), the scanner,
+                    the QR Scanner app, showing codes (QrShare) and 2FA Codes' scan/export (CodesQr)
+    source/third_party/  quirc (QR decoding) and qrcodegen (QR encoding), unchanged, with licences
     tests/          host-side unit tests
     meta/           .cia banner and settings
     romfs/          English word list for handwriting; the EFF large wordlist (passphrases) and its licence
