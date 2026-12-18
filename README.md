@@ -142,7 +142,9 @@ stroke order, dotting i's and crossing t's whenever you like.
 
 Recognition runs on the console: letter shapes are matched as point clouds, then whole
 words are read with an English dictionary (SCOWL, see `romfs/words-LICENSE.txt`) plus
-the words you use. What it learns is kept in `handwriting.json`, encrypted along with the
+the words you use. The letter shapes are hand-made ones (`tools/gen_glyphs.py`) plus the
+commonest ways 40 people wrote each character in the UJI Pen Characters dataset
+(`tools/gen_uji.sh`, which can also write the dataset's 20 other writers as test files). What it learns is kept in `handwriting.json`, encrypted along with the
 rest of your data when encryption is on. Words can be any size and needn't sit on the
 guide lines: the writing size and baseline are found from the ink.
 
@@ -372,8 +374,11 @@ emulators that lack the system font. `tools/make_fonts.sh` rebuilds the fonts.
 Settings → About Folio → Open-source credits lists everything built into Folio, with each
 full license text (in `romfs/licenses/`, `romfs/font/LICENSE.txt` and the word-list license
 files): libctru, citro3d and citro2d (zlib), Jansson (MIT), Mbed TLS (Apache-2.0), Newlib
-(BSD-style notices), Noto Sans (SIL OFL 1.1), the SCOWL/Hunspell word list and the EFF large
-wordlist (CC BY 3.0 US). The list is in `source/core/Credits.cpp`; add new libraries there.
+(BSD-style notices), Noto Sans (SIL OFL 1.1), the SCOWL/Hunspell word list, the EFF large
+wordlist (CC BY 3.0 US), and letter shapes from the UJI Pen Characters (Version 2) dataset
+by F. Prat, M. J. Castro, D. Llorens, A. Marzal and J. M. Vilar (CC BY 4.0, UCI Machine
+Learning Repository, doi:10.24432/C5FG8S; picked by `tools/hw_templates.cpp`). The list is
+in `source/core/Credits.cpp`; add new libraries there.
 
 ## Building
 
