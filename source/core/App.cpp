@@ -8,6 +8,7 @@
 #include "apps/Services.hpp"
 #include "core/AppVault.hpp"
 #include "core/Backlight.hpp"
+#include "core/BatteryWatch.hpp"
 #include "core/Clock.hpp"
 #include "core/Crypto.hpp"
 #include "core/DebugOpen.hpp"
@@ -252,6 +253,7 @@ void App::aptCallback(APT_HookType hook, void* param)
         storage::flushFor(2000);
         backlight::suspend();   // HOME and other apps get the user's brightness
         if (!app->awayStartMs_) app->awayStartMs_ = rtc::nowMs();
+        if (hook == APTHOOK_ONSLEEP) app->slept_ = true;
     } else if (hook == APTHOOK_ONRESTORE || hook == APTHOOK_ONWAKEUP) {
         app->backFromAway_ = true;
     }
@@ -291,7 +293,16 @@ void App::update(float dt)
         backFromAway_ = false;
         const u64 away = awayStartMs_ ? rtc::nowMs() - awayStartMs_ : 0;
         awayStartMs_ = 0;
-        if (away >= (u64)settings().lockAfterMinutes * 60000ULL) lockNow();
+        // "Lock when the lid closes": sleep only comes from closing the lid.
+        const bool lid = slept_ && settings().lockOnLid;
+        slept_ = false;
+        if (lid || away >= (u64)settings().lockAfterMinutes * 60000ULL) lockNow();
+    }
+    // The lid closed without the console sleeping (sleep is held off while
+    // the nightstand is up): lock now, if asked to.
+    if (status_.lidOpen() != lidWasOpen_) {
+        lidWasOpen_ = status_.lidOpen();
+        if (!lidWasOpen_ && settings().lockOnLid) lockNow();
     }
     if (secmem::takeScrubRequest()) gfx_.scrubText();   // something secret was on screen
     if (toastTime_ > 0 && (toastTime_ -= dt) <= 0) {   // it can name a login or account
@@ -299,6 +310,11 @@ void App::update(float dt)
         toastLines_.clear();
     }
     services::tick(*this);
+    // Battery low: offer a backup, but not over the lock screen, an alarm,
+    // another question, the nightstand (at night) or mid-transition.
+    battery::tick(*this, status_,
+                  ops_.empty() && !tr_.active && !lock::showing() && !services::ringShowing() && !stack_.empty() &&
+                      !stack_.back()->isOverlay() && !stack_.back()->dimsScreens());
 
     // C-stick quick menu: on the launcher and wherever START could leave the
     // screen, never over the lock screen. While it's up the scene gets no input.

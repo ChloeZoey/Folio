@@ -6,6 +6,10 @@
 #include "ui/Widgets.hpp"
 #include "ui/ListView.hpp"
 
+// Backs everything up now (with the busy popup), then says how it went.
+// Settings › Backup & restore and the low-battery reminder.
+void backUpNow(App& app);
+
 class SettingsScene : public Scene {
 public:
     SettingsScene();

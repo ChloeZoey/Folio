@@ -26,6 +26,10 @@ void SystemStatus::poll(u64 nowMs)
         u8 level = 0, charge = 0;
         if (R_SUCCEEDED(PTMU_GetBatteryLevel(&level))) battery_ = level > 5 ? 5 : level;
         if (R_SUCCEEDED(PTMU_GetBatteryChargeState(&charge))) charging_ = charge != 0;
+        bool adapter = false;
+        if (R_SUCCEEDED(PTMU_GetAdapterState(&adapter))) plugged_ = adapter;
+        u8 shell = 1;
+        if (R_SUCCEEDED(PTMU_GetShellState(&shell))) lidOpen_ = shell != 0;
     }
     volume::poll();
     if (acOk_) {

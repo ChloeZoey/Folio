@@ -31,7 +31,8 @@ using namespace theme;
 
 namespace {
 const u32 kAccentSet = hex(0x5E6E86);
-enum Row { Clock24, Sounds, TimerSound, Suggest, Appearance, HomeGlance, Zone, LockRow, LockAfter, BackupRow, AdvancedRow, About, kRows };
+enum Row { Clock24, Sounds, TimerSound, Suggest, Appearance, HomeGlance, Zone, LockRow, LockAfter, LockLid, BackupRow,
+           BatteryRow, AdvancedRow, About, kRows };
 const int kLockAfterChoices[] = {0, 1, 5, 15, 60};
 
 const char* lockName()
@@ -88,6 +89,17 @@ void setupNew(App& app, lock::Type type)
 }
 } // namespace
 
+void backUpNow(App& app)
+{
+    int n = 0;
+    std::string name;
+    app.runBusy("Backing up", [&](const Progress& p) { name = backup::create(&n, "", p); });
+    char msg[64];
+    snprintf(msg, sizeof msg, name.empty() ? "Backup failed" : "Backed up %d files", n);
+    if (!name.empty()) sound::play(Sfx::Success);
+    app.toast(msg);
+}
+
 // ============================================================ SettingsScene
 
 SettingsScene::SettingsScene()
@@ -109,13 +121,7 @@ void SettingsScene::backupMenu(App& app)
     app.push(std::make_unique<ActionSheetScene>("Backup & restore",
         std::vector<std::string>{"Back up now", "Restore a backup..."}, [](App& a, int c) {
             if (c == 0) {
-                int n = 0;
-                std::string name;
-                a.runBusy("Backing up", [&](const Progress& p) { name = backup::create(&n, "", p); });
-                char msg[64];
-                snprintf(msg, sizeof msg, name.empty() ? "Backup failed" : "Backed up %d files", n);
-                if (!name.empty()) sound::play(Sfx::Success);
-                a.toast(msg);
+                backUpNow(a);
             } else if (c == 1) {
                 std::vector<std::string> names = backup::list();
                 if (names.empty()) { a.toast("No backups yet"); return; }
@@ -214,7 +220,12 @@ void SettingsScene::activate(App& app, int row)
         }));
         break;
     }
+    case LockLid:
+        if (!lock::enabled()) { app.toast("Set a lock in Password lock first"); sound::play(Sfx::Error); break; }
+        s.lockOnLid = !s.lockOnLid; s.save(); sound::play(Sfx::Toggle);
+        break;
     case BackupRow: backupMenu(app); break;
+    case BatteryRow: s.batteryReminder = !s.batteryReminder; s.save(); sound::play(Sfx::Toggle); break;
     case AdvancedRow: sound::play(Sfx::Open); app.push(std::make_unique<AdvancedScene>()); break;
     case About: sound::play(Sfx::Open); app.push(std::make_unique<CreditsScene>()); break;
     default: break;
@@ -250,10 +261,14 @@ void SettingsScene::drawTop(Gfx& g)
         {"Your time zone", "The console clock doesn't know its time zone. Set it so the World clock can show other cities correctly."},
         {"Password lock", "Ask for a PIN, pattern or password when Folio starts, when you press Lock (or SELECT on the home screen), and after sleep."},
         {"Lock after sleep", "How long the console can sleep (or sit in the HOME menu) before Folio locks again."},
+        {"Lock when lid closes", "Lock as soon as you close the lid, however short the nap. It also locks while "
+                                 "the nightstand clock keeps the console awake with the lid shut. Needs a password lock."},
         {"Backup & restore", "Copies everything (settings, alarms, tasks, contacts, notes, scribbles, events, "
                              "countdowns, habits and voice memos) "
                              "to a dated folder in sdmc:/3ds/Folio/backups. Restoring brings a copy back; "
                              "your current data is backed up first, just in case."},
+        {"Low battery reminder", "When the battery runs low and the console isn't charging, Folio offers to back up "
+                                 "your data. Once each time the battery runs down; plugging in starts over."},
         {"Advanced", "Optional data encryption. Most people don't need it."},
         {"About Folio", ""},
     };
@@ -295,7 +310,8 @@ void SettingsScene::drawBottom(Gfx& g)
     const int pressed = list_.pressedRow();
     list_.draw(g, [&](Gfx& g, int i, float x, float y, float w, float h, bool sel) {
         static const char* const kLabels[kRows] = {"24-hour clock", "Sounds", "Timer sound", "Word suggestions", "Appearance", "Today on home screen", "Your time zone", "Password lock",
-                                                   "Lock after sleep", "Backup & restore", "Advanced", "About Folio"};
+                                                   "Lock after sleep", "Lock when lid closes", "Backup & restore",
+                                                   "Low battery reminder", "Advanced", "About Folio"};
         g.roundRect(x + 2, y + 2, w - 10, h - 4, 9,
                     sel ? ui(hex(0xFFFFFF, 0xF0)) : (i == pressed ? ui(hex(0xDCE6EF)) : ui(hex(0xFFFFFF, 0x90))));
         g.text(kLabels[i], x + 14, y + (h - g.lineHeight(0.52f)) * 0.5f, 0.52f, kInk);
@@ -317,6 +333,11 @@ void SettingsScene::drawBottom(Gfx& g)
             g.text(lockAfterName(s.lockAfterMinutes).c_str(), x + w - 18, vy, 0.46f,
                    lock::enabled() ? kInkSoft : fade(kInkSoft, 0.5f), Align::Right);
             break;
+        case LockLid:
+            if (lock::enabled()) drawToggle(g, x + w - 58, y + 6, s.lockOnLid, kAccentSet, false);
+            else g.text("Needs a lock", x + w - 18, vy, 0.46f, fade(kInkSoft, 0.5f), Align::Right);
+            break;
+        case BatteryRow: drawToggle(g, x + w - 58, y + 6, s.batteryReminder, kAccentSet, false); break;
         case BackupRow:
             g.text(backups_ <= 0 ? "None yet" : (std::to_string(backups_) + " saved").c_str(), x + w - 18, vy, 0.46f,
                    kInkSoft, Align::Right);

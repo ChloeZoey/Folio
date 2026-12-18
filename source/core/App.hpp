@@ -104,6 +104,8 @@ private:
     aptHookCookie aptHook_;
     u64 awayStartMs_ = 0;        // when the console slept / went to HOME
     bool backFromAway_ = false;
+    bool slept_ = false;         // ...and it was sleep (the lid closed), not HOME
+    bool lidWasOpen_ = true;
 
     bool running_ = true;
     bool flat_ = false;          // 3D switched off for a scene showing a QR code
