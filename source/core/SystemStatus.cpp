@@ -2,6 +2,8 @@
 
 #include <3ds.h>
 
+#include "core/Volume.hpp"
+
 void SystemStatus::init()
 {
     ptmuOk_ = R_SUCCEEDED(ptmuInit());
@@ -25,6 +27,7 @@ void SystemStatus::poll(u64 nowMs)
         if (R_SUCCEEDED(PTMU_GetBatteryLevel(&level))) battery_ = level > 5 ? 5 : level;
         if (R_SUCCEEDED(PTMU_GetBatteryChargeState(&charge))) charging_ = charge != 0;
     }
+    volume::poll();
     if (acOk_) {
         u32 status = 0;
         wifi_ = R_SUCCEEDED(ACU_GetWifiStatus(&status)) && status != 0;

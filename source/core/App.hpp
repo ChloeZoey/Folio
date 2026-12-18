@@ -29,7 +29,8 @@ public:
     void goHome();   // back to the launcher (START)
     void quit() { running_ = false; }
 
-    // Brief message at the bottom of the touch screen.
+    // Brief message at the bottom of the touch screen. A long one wraps onto
+    // more lines (up to three) and stays up longer.
     void toast(const char* message);
 
     // Runs slow work on a worker thread and returns when it's done. Meanwhile
@@ -86,7 +87,7 @@ private:
 
     RadialMenu radial_;   // C-stick quick menu (New 3DS)
 
-    std::string toast_;
+    std::vector<std::string> toastLines_;   // the toast, wrapped to the screen
     float toastTime_ = 0.0f;
 
     struct Busy {

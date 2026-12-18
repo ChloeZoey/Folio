@@ -9,6 +9,7 @@
 #include "core/Json.hpp"
 #include "core/Settings.hpp"
 #include "core/Storage.hpp"
+#include "core/Volume.hpp"
 
 namespace {
 
@@ -215,6 +216,30 @@ void checkPomodoro(s64 now)
     queueRing(r);
 }
 
+// An alarm switched on (or added) or a timer started, wherever it was done
+// (Clock, Timer, the launcher's quick actions, the C-stick menu): with the
+// volume slider at zero it would ring silently, so say so once, then.
+struct ActiveCounts {
+    int alarms = -1, timers = 0;
+    bool focus = false;
+};
+ActiveCounts g_active;
+
+void checkVolume(App& app)
+{
+    ActiveCounts c;
+    c.alarms = 0;
+    for (const Alarm& a : g_alarms) c.alarms += a.enabled ? 1 : 0;
+    for (const CountdownTimer& t : g_timers) c.timers += t.running ? 1 : 0;
+    c.focus = g_pomo.running;
+    const ActiveCounts was = g_active;
+    g_active = c;
+    if (was.alarms < 0) return;   // the first frame: what was already on when Folio started
+    if (c.alarms > was.alarms) volume::warnIfSilent(app, volume::What::Alarm);
+    else if (c.timers > was.timers) volume::warnIfSilent(app, volume::What::Timer);
+    else if (c.focus && !was.focus) volume::warnIfSilent(app, volume::What::Focus);
+}
+
 const CityInfo kCities[] = {
     {"Honolulu", -600}, {"Anchorage", -540}, {"Los Angeles", -480}, {"Vancouver", -480},
     {"Denver", -420}, {"Phoenix", -420}, {"Chicago", -360}, {"Mexico City", -360},
@@ -266,6 +291,7 @@ void tick(App& app)
     checkAlarms(now);
     checkTimers(now);
     checkPomodoro(now);
+    checkVolume(app);
 
     if (!g_ringShowing && !g_pending.empty()) {
         Ring r = g_pending.front();

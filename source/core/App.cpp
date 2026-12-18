@@ -28,6 +28,7 @@ namespace {
 constexpr float kSceneSeconds = 0.32f;
 constexpr float kOverlaySeconds = 0.24f;
 constexpr float kToastSeconds = 1.8f;
+constexpr float kToastScale = 0.5f;
 constexpr int kMaxDrawObjects = 8192;
 constexpr float kOverlayDim = 0.45f;
 
@@ -166,8 +167,36 @@ void App::goHome()
 
 void App::toast(const char* message)
 {
-    toast_ = message;
+    for (std::string& l : toastLines_) secmem::wipe(l);
+    toastLines_.clear();
     toastTime_ = kToastSeconds;
+    // Wrapped by words when it doesn't fit the bottom screen.
+    constexpr float kMaxW = 280;
+    if (gfx_.textWidth(message, kToastScale) <= kMaxW) {
+        toastLines_.push_back(message);
+        return;
+    }
+    std::string line, word;
+    auto addWord = [&]() {
+        if (word.empty()) return;
+        const std::string tryLine = line.empty() ? word : line + " " + word;
+        if (!line.empty() && gfx_.textWidth(tryLine.c_str(), kToastScale) > kMaxW) {
+            toastLines_.push_back(line);
+            line = word;
+        } else {
+            line = tryLine;
+        }
+        word.clear();
+    };
+    for (const char* p = message; *p; p++) {
+        if (*p == ' ') addWord();
+        else word += *p;
+    }
+    addWord();
+    if (!line.empty()) toastLines_.push_back(line);
+    if (toastLines_.size() > 3) toastLines_.resize(3);
+    secmem::wipe(line);
+    toastTime_ = kToastSeconds + 1.4f * (toastLines_.empty() ? 0 : (float)toastLines_.size() - 1);
 }
 
 void App::runBusy(const char* title, const busy::Work& work)
@@ -265,7 +294,10 @@ void App::update(float dt)
         if (away >= (u64)settings().lockAfterMinutes * 60000ULL) lockNow();
     }
     if (secmem::takeScrubRequest()) gfx_.scrubText();   // something secret was on screen
-    if (toastTime_ > 0 && (toastTime_ -= dt) <= 0) secmem::wipe(toast_);   // it can name a login or account
+    if (toastTime_ > 0 && (toastTime_ -= dt) <= 0) {   // it can name a login or account
+        for (std::string& l : toastLines_) secmem::wipe(l);
+        toastLines_.clear();
+    }
     services::tick(*this);
 
     // C-stick quick menu: on the launcher and wherever START could leave the
@@ -488,13 +520,21 @@ void App::drawScreen(bool top)
         if (titled->showsStatusBar()) drawStatusBar(gfx_, titled->title(), status_);
     } else if (toastTime_ > 0) {
         const float a = std::min(1.0f, toastTime_ / 0.3f);
-        const float scale = 0.5f;
-        const float w = gfx_.textWidth(toast_.c_str(), scale) + 28;
-        const float h = 26, x = (Gfx::kBottomW - w) * 0.5f, y = 168;
-        gfx_.roundRect(x, y + 2, w, h, 13, theme::fade(theme::kShadow, a));
-        gfx_.roundRect(x, y, w, h, 13, theme::fade(theme::hex(0x24303C, 0xE6), a));
-        gfx_.text(toast_.c_str(), Gfx::kBottomW * 0.5f, y + (h - gfx_.lineHeight(scale)) * 0.5f,
-                  scale, theme::fade(theme::kWhite, a), Align::Center);
+        const float scale = kToastScale;
+        float w = 0;
+        for (const std::string& l : toastLines_) w = std::max(w, gfx_.textWidth(l.c_str(), scale));
+        w += 28;
+        const int lines = std::max(1, (int)toastLines_.size());
+        const float lh = gfx_.lineHeight(scale) * 0.92f;
+        const float h = 26 + (lines - 1) * lh, x = (Gfx::kBottomW - w) * 0.5f, y = 194 - h;   // grows upward
+        const float r = lines > 1 ? 10 : 13;
+        gfx_.roundRect(x, y + 2, w, h, r, theme::fade(theme::kShadow, a));
+        gfx_.roundRect(x, y, w, h, r, theme::fade(theme::hex(0x24303C, 0xE6), a));
+        float ty = y + (26 - gfx_.lineHeight(scale)) * 0.5f;
+        for (const std::string& l : toastLines_) {
+            gfx_.text(l.c_str(), Gfx::kBottomW * 0.5f, ty, scale, theme::fade(theme::kWhite, a), Align::Center);
+            ty += lh;
+        }
     }
     radial_.draw(gfx_, *this);
 }
