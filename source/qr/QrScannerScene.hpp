@@ -26,7 +26,7 @@ public:
     void help(App& app);
 
 private:
-    enum class Act { SaveNote, AddContact, AddEvent, OpenCodes, ShowPassword, ScanAgain };
+    enum class Act { OpenBrowser, SaveNote, AddContact, AddEvent, OpenCodes, ShowPassword, ScanAgain };
     void scanAgain();
     void got(std::string& text);   // takes and wipes text
     void clearResult();

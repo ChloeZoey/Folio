@@ -222,7 +222,8 @@ scanner is open and stops on the HOME Menu, sleep and when Folio closes. Camera 
 decoded text and anything parsed from it are wiped from memory once you leave the result;
 **there is no scan history**. Codes come from strangers, so the text is cleaned before it is
 shown (UTF-8 or Latin-1 only, control, bidirectional and zero-width characters removed,
-4,000 characters at most) and links are only shown, never opened.
+4,000 characters at most), and a link is only opened, in the console's Internet Browser, when
+you tap **Open in Internet Browser** (the browser is old: sites that need modern TLS won't load).
 
 *On an Old 3DS / 2DS* decoding shares the processor with the screen, so expect a code to be
 read within about a second of holding it still; on a New 3DS it runs on a core of its own.

@@ -166,7 +166,8 @@ void QrScannerScene::got(std::string& text)
 int QrScannerScene::actionCount() const
 {
     switch (kind_) {
-    case qr::Kind::Wifi: return 3;
+    case qr::Kind::Wifi:
+    case qr::Kind::Url: return 3;
     case qr::Kind::Otp:
     case qr::Kind::OtpMigration: return otpProblem_.empty() ? 2 : 1;
     default: return 2;
@@ -180,6 +181,7 @@ QrScannerScene::Act QrScannerScene::action(int i) const
     case qr::Kind::Contact: return Act::AddContact;
     case qr::Kind::Event: return Act::AddEvent;
     case qr::Kind::Wifi: return i == 0 ? Act::ShowPassword : Act::SaveNote;
+    case qr::Kind::Url: return i == 0 ? Act::OpenBrowser : Act::SaveNote;
     case qr::Kind::Otp:
     case qr::Kind::OtpMigration: return Act::OpenCodes;
     default: return Act::SaveNote;
@@ -189,6 +191,7 @@ QrScannerScene::Act QrScannerScene::action(int i) const
 const char* QrScannerScene::actionLabel(int i) const
 {
     switch (action(i)) {
+    case Act::OpenBrowser: return "Open in Internet Browser";
     case Act::SaveNote: return "Save as note";
     case Act::AddContact: return "Add to Contacts";
     case Act::AddEvent: return "Add to Calendar";
@@ -217,6 +220,19 @@ void QrScannerScene::saveNote(App& app, const std::string& body)
 void QrScannerScene::act(App& app, Act a)
 {
     switch (a) {
+    case Act::OpenBrowser: {
+        // The console's Internet Browser, as the HOME Menu's own QR reader
+        // opens links: it reads the address from the start of its parameter
+        // block (3dbrew, Internet Browser). Only on this tap, never by itself;
+        // parseLink only lets http(s) through. Folio waits until it closes.
+        if (link_.url.empty() || link_.url.size() >= 1024) return;
+        std::vector<char> param(link_.url.begin(), link_.url.end());
+        param.resize(1024, '\0');
+        sound::play(Sfx::Open);
+        aptLaunchSystemApplet(APPID_WEB, param.data(), param.size(), 0);
+        std::fill(param.begin(), param.end(), '\0');
+        return;
+    }
     case Act::ScanAgain:
         sound::play(Sfx::Tap);
         scanAgain();
@@ -301,7 +317,7 @@ void QrScannerScene::help(App& app)
     app.push(std::make_unique<VaultWarningScene>("QR Scanner help", IconId::Qr, kAccentQr, std::vector<WarnSection>{
         {"Scanning", "Point the outer camera at a QR code, 10–20 cm away in good light; it reads by itself. Links, "
                      "contacts, events, Wi-Fi networks and 2FA setup codes get their own buttons; anything else "
-                     "shows as text. Links are shown, never opened."},
+                     "shows as text. A link opens in the Internet Browser only if you tap Open; the 3DS's browser is old, so some sites won't load."},
         {"Nothing is kept", "There is no scan history: what a code said is wiped when you scan another or leave. "
                             "2FA setup codes only ever go to 2FA Codes."},
         {"Making a code", "Make a QR code shows text, a link, a Wi-Fi network or a contact card for a phone to "
@@ -465,7 +481,7 @@ void QrScannerScene::drawTop(Gfx& g)
     case qr::Kind::Url:
         if (!link_.title.empty()) y = scroll_.text(g, link_.title, 28, y, w, 0.6f, kInk) + 6;
         y = scroll_.text(g, link_.url, 28, y, w, 0.55f, kInk) + 10;
-        y = scroll_.text(g, "Check the whole address before typing it into a browser.", 28, y, w, 0.42f, kInkSoft);
+        y = scroll_.text(g, "Check the whole address before you open it.", 28, y, w, 0.42f, kInkSoft);
         break;
     case qr::Kind::Contact:
         y = scroll_.text(g, qr::cardName(card_), 28, y, w, 0.65f, kInk) + 6;
