@@ -18,6 +18,26 @@ Result recvCount(u32* out)
     *out = cmd[2];
     return (Result)cmd[1];
 }
+// IRU:GetTransferState (0x000F0000): 1 = ready, 2 = sending (per 3DSir's
+// notes; not wrapped by libctru).
+Result transferState(u8* out)
+{
+    u32* cmd = getThreadCommandBuffer();
+    cmd[0] = IPC_MakeHeader(0xF, 0, 0);
+    Result r = svcSendSyncRequest(iruGetServHandle());
+    if (R_FAILED(r)) return r;
+    *out = (u8)cmd[2];
+    return (Result)cmd[1];
+}
+
+u32 baudOf(IrPort::Rate r)
+{
+    switch (r) {
+    case IrPort::Bps115200: return 115200;
+    case IrPort::Bps96000: return 96000;
+    default: return 9600;
+    }
+}
 } // namespace
 
 bool IrPort::open(Rate rate)
@@ -49,6 +69,8 @@ bool IrPort::open(Rate rate)
     // No IRU_SetIRLEDState: 3dbrew documents only 1 (on), and the transfer
     // commands drive the LED themselves.
     if (R_FAILED(IRU_SetBitRate(rate))) { close(); error_ = "Couldn't set the infrared speed"; return false; }
+    baud_ = baudOf(rate);
+    if (R_FAILED(IRU_GetSendFinishedEvent(&sendDone_))) sendDone_ = 0;
     if (!startRecv()) { close(); error_ = "Couldn't listen on the infrared port"; return false; }
     return true;
 }
@@ -57,6 +79,7 @@ void IrPort::close()
 {
     if (open_) {
         stopRecv();
+        if (sendDone_) { svcCloseHandle(sendDone_); sendDone_ = 0; }
         iruExit();
         open_ = false;
     }
@@ -143,12 +166,35 @@ bool IrPort::write(const uint8_t* p, size_t n)
     bool ok = true;
     while (n && ok) {
         const u32 part = n > 0x800 ? 0x800 : (u32)n;
-        ok = R_SUCCEEDED(IRU_StartSendTransfer((u8*)p, part)) && R_SUCCEEDED(IRU_WaitSendTransfer());
+        ok = sendChunk(p, part);
         p += part;
         n -= part;
     }
     startRecv();
     return ok;
+}
+
+// Sends one transfer and returns once it is out on the air.
+bool IrPort::sendChunk(const uint8_t* p, u32 n)
+{
+    u8 state = 0;
+    if (R_SUCCEEDED(transferState(&state)) && state == 2) IRU_WaitSendTransfer();   // a stuck earlier one
+    if (sendDone_) svcClearEvent(sendDone_);
+    const u64 t0 = svcGetSystemTick();
+    if (R_FAILED(IRU_StartSendTransfer((u8*)p, n))) return false;
+    // 10 bits a byte on the line, plus room for the module's own delays.
+    const u64 limitMs = (u64)n * 10 * 1000 / baud_ + 200;
+    if (sendDone_) svcWaitSynchronization(sendDone_, (s64)limitMs * 1000000LL);
+    // Don't trust the event alone: wait for the state to leave "sending".
+    while (R_SUCCEEDED(transferState(&state)) && state == 2) {
+        const u64 ms = (svcGetSystemTick() - t0) * 1000 / SYSCLOCK_ARM11;
+        if (ms > limitMs) {   // all out by now; only the bookkeeping is stuck
+            IRU_WaitSendTransfer();
+            break;
+        }
+        svcSleepThread(1000000LL);
+    }
+    return true;
 }
 
 } // namespace beam

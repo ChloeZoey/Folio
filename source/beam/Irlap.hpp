@@ -84,8 +84,8 @@ public:
         std::string nickname = "Folio 3DS";
         uint8_t hints[2] = {0x82, 0x20}; // PDA/Palmtop + extension; OBEX
         Params params;
-        uint32_t slotMs = 80;            // primary: time per discovery slot
-        int discoveryRounds = 40;        // ~20 s of looking before giving up
+        uint32_t slotMs = 130;           // primary: per discovery slot, from queuing our XID: ~20-45 ms to send it at 9600, ~10 ms turnaround, ~45 ms for a reply with a name
+        int discoveryRounds = 25;        // ~23 s of looking before giving up (7 slots of 130 ms a round)
         uint32_t fTimerMs = 500;
         int maxRetries = 12;
         uint32_t idlePollMs = 60;        // primary: polls while nothing is happening

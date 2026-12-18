@@ -47,7 +47,11 @@ private:
     bool startRecv();
     void stopRecv();
 
+    bool sendChunk(const uint8_t* p, u32 n);
+
     static constexpr u32 kShared = 0x1000;   // also the receive ring size
+    Handle sendDone_ = 0;   // ir:u's send-finished event
+    u32 baud_ = 9600;
     u32* shared_ = nullptr;
     bool open_ = false, receiving_ = false, closedIrrst_ = false;
     u32 consumed_ = 0;
