@@ -17,6 +17,7 @@
 #include "core/Date.hpp"
 #include "core/Lock.hpp"
 #include "core/Settings.hpp"
+#include "core/Version.hpp"
 #include "core/Sound.hpp"
 #include "core/Storage.hpp"
 #include "scenes/ActionSheetScene.hpp"
@@ -302,6 +303,7 @@ void SettingsScene::drawTop(Gfx& g)
         return;
     }
     char buf[96];
+    g.text("Version " FOLIO_VERSION, 360, 50, 0.46f, kInkSoft, Align::Right);
     g.text("A pocket organizer for the Nintendo 3DS.", 40, 80, 0.5f, kInkSoft);
     const struct { const char* one; const char* many; size_t n; } counts[] = {
         {"task", "tasks", todos::all().size()},       {"contact", "contacts", contacts::all().size()},

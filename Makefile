@@ -41,7 +41,12 @@ GFXBUILD	:=	$(BUILD)
 ROMFS		:=	romfs
 APP_TITLE	:=	Folio
 APP_DESCRIPTION	:=	A pocket PDA for your 3DS
-APP_AUTHOR	:=	Folio
+APP_AUTHOR	:=	ChloeZoey
+# The version: shown in Settings > About Folio and on the .cia. Release tags are v<this>.
+VERSION_MAJOR	:=	1
+VERSION_MINOR	:=	0
+VERSION_MICRO	:=	0
+APP_VERSION	:=	$(VERSION_MAJOR).$(VERSION_MINOR).$(VERSION_MICRO)
 #GFXBUILD	:=	$(ROMFS)/gfx
 
 #---------------------------------------------------------------------------------
@@ -53,7 +58,7 @@ CFLAGS	:=	-g -Wall -Wno-psabi -O2 -mword-relocations \
 			-ffunction-sections \
 			$(ARCH)
 
-CFLAGS	+=	$(INCLUDE) -D__3DS__
+CFLAGS	+=	$(INCLUDE) -D__3DS__ -DFOLIO_VERSION=\"$(APP_VERSION)\"
 
 # Debug: `make AUTOOPEN=<scene>` opens a scene at startup (see source/core/DebugOpen.cpp).
 ifdef AUTOOPEN
@@ -204,7 +209,8 @@ cia: all
 	@bannertool makesmdh -s "$(APP_TITLE)" -l "$(APP_DESCRIPTION)" -p "$(APP_AUTHOR)" -i icon.png -o $(BUILD)/icon.icn
 	@makerom -f cia -o $(TARGET).cia -target t -exefslogo -elf $(TARGET).elf -rsf meta/cia.rsf \
 		-icon $(BUILD)/icon.icn -banner $(BUILD)/banner.bnr \
-		-DAPP_ROMFS=$(ROMFS) -DAPP_UNIQUE_ID=$(APP_UNIQUE_ID)
+		-DAPP_ROMFS=$(ROMFS) -DAPP_UNIQUE_ID=$(APP_UNIQUE_ID) \
+		-ver $$(( ($(VERSION_MAJOR) << 10) | ($(VERSION_MINOR) << 4) | $(VERSION_MICRO) ))
 	@echo built ... $(TARGET).cia
 
 #---------------------------------------------------------------------------------

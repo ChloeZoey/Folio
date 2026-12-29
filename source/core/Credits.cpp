@@ -1,12 +1,14 @@
 #include "core/Credits.hpp"
 
+#include "core/Version.hpp"
+
 namespace credits {
 
 // Versions are those of the devkitPro packages Folio is built with.
 const std::vector<Credit>& all()
 {
     static const std::vector<Credit> kAll = {
-        {"Folio", "", "This app. Free software: use, copy, change and share it", "MIT",
+        {"Folio", FOLIO_VERSION, "This app. Free software: use, copy, change and share it", "MIT",
          "Copyright (c) 2026 ChloeZoey", "", "romfs:/licenses/folio.txt"},
         {"libctru", "2.7.0", "Access to the 3DS hardware and system services", "zlib",
          "The devkitPro team and contributors", "github.com/devkitPro/libctru", "romfs:/licenses/libctru.txt"},

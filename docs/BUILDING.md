@@ -127,6 +127,19 @@ at startup, screenshots the emulator, closes it and rebuilds the normal app.
   sheet).
 - `tools/gen_words.py` regenerates the dictionary.
 
+## Making a release
+
+1. Set the new version in the `Makefile` (`VERSION_MAJOR`, `VERSION_MINOR`, `VERSION_MICRO`).
+   It shows in Settings → About Folio and is the `.cia`'s title version.
+2. Commit and push to `main`.
+3. Tag it with the same version and push the tag:
+
+       git tag v1.2.3
+       git push origin v1.2.3
+
+The GitHub Actions build runs the tests, builds `Folio.3dsx` and `Folio.cia`, and publishes
+a release for the tag with both files attached.
+
 ## Code layout
 
     source/core/    App (main loop, scene stack, transitions, the "please wait" popup that
