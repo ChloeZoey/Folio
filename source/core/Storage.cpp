@@ -1,5 +1,7 @@
 #include "core/Storage.hpp"
 
+#include "core/DebugOpen.hpp"
+
 #include <3ds.h>
 #include <cstdio>
 #include <deque>
@@ -9,6 +11,11 @@
 
 namespace {
 const char* const kRoot = "sdmc:/3ds/Folio";
+// Debug builds with "/fresh" (screenshots for the README): an empty, never
+// created folder, and nothing written, so whatever is on the SD card is left
+// alone and the demo data is all there is.
+const char* const kFreshRoot = "sdmc:/3ds/Folio-fresh-demo";
+const char* g_root = kRoot;
 // Where data lived while the app was called PocketOS.
 const char* const kOldRoot = "sdmc:/3ds/PocketOS";
 
@@ -171,11 +178,18 @@ namespace storage {
 
 bool init()
 {
-    makeDir("sdmc:/3ds");
-    bool ok = makeDir(kRoot);
-    migrateOldRoot();
-    makeDir(path("notes"));
-    makeDir(path("scribbles"));
+    if (debugFlag("/fresh")) {
+        g_root = kFreshRoot;
+        g_readOnly = true;
+    }
+    bool ok = true;
+    if (!g_readOnly) {
+        makeDir("sdmc:/3ds");
+        ok = makeDir(kRoot);
+        migrateOldRoot();
+        makeDir(path("notes"));
+        makeDir(path("scribbles"));
+    }
 
     LightLock_Init(&g_lock);
     LightEvent_Init(&g_wake, RESET_ONESHOT);
@@ -231,7 +245,7 @@ void shutdown()
 
 std::string path(const std::string& name)
 {
-    return std::string(kRoot) + "/" + name;
+    return std::string(g_root) + "/" + name;
 }
 
 bool exists(const std::string& p)

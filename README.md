@@ -3,6 +3,49 @@
 A Palm-Pilot-style PDA for the Nintendo 3DS (homebrew), styled after the 3DS system UI.
 The touch screen is for doing (keyboard, lists, drawing); the top screen shows the details.
 
+Calendar, to-dos, notes and scribbles, lists, contacts, a journal, expenses, passwords and
+2FA codes, clocks and timers, voice memos, a QR scanner, a tuner, games, handwriting
+recognition, Wi-Fi transfer to a browser, and beaming to another 3DS or to a Palm Pilot by
+infrared. Everything stays on the SD card; nothing goes online.
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/home.png" width="260" alt="The home screen: the time, today's summary and the app grid"></td>
+    <td><img src="docs/screenshots/calendar.png" width="260" alt="Calendar: today's events and to-dos, and the month"></td>
+    <td><img src="docs/screenshots/notes.png" width="260" alt="Notes: a note on lined paper and the list of notes"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/habits.png" width="260" alt="Habits in the dark theme: a 13-day streak and the month"></td>
+    <td><img src="docs/screenshots/passwords.png" width="260" alt="Passwords: a saved login, hidden until you tap Show"></td>
+    <td><img src="docs/screenshots/games.png" width="260" alt="The Games menu with each game's progress"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/solitaire.png" width="260" alt="Solitaire in the dark theme"></td>
+    <td><img src="docs/screenshots/wordguess.png" width="260" alt="Word guess: three guesses in"></td>
+    <td><img src="docs/screenshots/tuner.png" width="260" alt="The tuner reading A2, 7 cents sharp"></td>
+  </tr>
+</table>
+
+## Installing
+
+You need a 3DS or 2DS that runs homebrew (custom firmware such as Luma3DS with the
+Homebrew Launcher). Download `Folio.3dsx` or `Folio.cia` from the
+[Releases](../../releases) page:
+
+- **`.3dsx`:** copy it to `sdmc:/3ds/Folio/Folio.3dsx` on the SD card and open Folio
+  from the Homebrew Launcher.
+- **`.cia`:** install it with a CIA installer such as FBI; Folio then has its own icon on
+  the HOME Menu.
+
+Folio keeps its data in `sdmc:/3ds/Folio/`. Settings → Backup & restore copies it to a
+dated folder there; copy that folder off the card now and then.
+
+**Status:** a hobby project, tested on an Old 3DS. Beaming to a Palm Pilot is
+experimental (tested with a Palm m105). Things that can only be checked on a real
+console are listed in [docs/HARDWARE_TEST.md](docs/HARDWARE_TEST.md); ideas for later are
+in [docs/IDEAS.md](docs/IDEAS.md). Bug reports and pull requests are welcome: see
+[CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md) for security problems.
+
 ## Apps
 
 | App | What it does |
@@ -533,12 +576,17 @@ Folio's own code is under the MIT License (see `LICENSE`). The libraries, fonts,
 and handwriting data built into it keep their own licenses, listed below; their notices must
 stay with any copy.
 
+Folio is an unofficial, fan-made app. It is not affiliated with, endorsed or sponsored by
+Nintendo or by the owners of the Palm brand. Nintendo 3DS is a trademark of Nintendo; Palm
+is a trademark of its respective owner.
+
 ## Open-source credits
 
 Settings → About Folio → Open-source credits lists everything built into Folio, with each
 full license text (in `romfs/licenses/`, `romfs/font/LICENSE.txt` and the word-list license
 files): libctru, citro3d and citro2d (zlib), Jansson (MIT), Mbed TLS (Apache-2.0), Opus
-(BSD-3-Clause; libopus 1.4 from devkitPro's portlibs, for voice memos), Newlib
+(BSD-3-Clause; libopus 1.4 from devkitPro's portlibs, for voice memos), quirc (ISC) and
+the QR Code generator library (MIT) for QR codes, Newlib
 (BSD-style notices), Noto Sans (SIL OFL 1.1), the SCOWL/Hunspell word list, the EFF large
 wordlist (CC BY 3.0 US), and letter shapes from the UJI Pen Characters (Version 2) dataset
 by F. Prat, M. J. Castro, D. Llorens, A. Marzal and J. M. Vilar (CC BY 4.0, UCI Machine

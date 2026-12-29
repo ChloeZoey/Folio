@@ -1,0 +1,27 @@
+# Security
+
+Folio keeps personal data on the SD card, and some of it is sensitive: Passwords and
+2FA Codes are encrypted with their own password, other data optionally with AES-256-GCM,
+and Wi-Fi Transfer serves your data over HTTPS on the local network while its screen is
+open. How each of these works, and their limits, is described under
+[Privacy and security](README.md#privacy-and-security) in the README.
+
+## Reporting a problem
+
+If you find a way to read or change someone's Folio data without their password or
+pairing code, to get around the lock screen, or to attack Wi-Fi Transfer or Beam from
+the network, please report it privately rather than in a public issue: use
+**Security → Report a vulnerability** on this repository's GitHub page.
+
+Please include the Folio version (or commit), the console model, and steps to
+reproduce. You'll get a reply as soon as possible; fixes are released as a new version
+with a note in its release notes.
+
+## Out of scope
+
+- Someone with the SD card brute-forcing a short PIN: the README warns that a short PIN
+  can be guessed offline and recommends a long password when it matters.
+- Anything that needs code already running on the console (homebrew or a modified
+  system can read Folio's memory).
+- The self-signed certificate warning browsers show for Wi-Fi Transfer: that is
+  expected; the README explains how to check its fingerprint.
