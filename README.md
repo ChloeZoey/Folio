@@ -42,10 +42,10 @@ dated folder there; copy that folder off the card now and then.
 
 **Status:** a hobby project, tested only on a New 3DS XL so far. It is written to run on
 the original (Old) 3DS and 2DS too, but that hasn't been tried; Old 3DS speeds mentioned in
-the docs are estimates. Beaming to a Palm Pilot is experimental (tested with a Palm m105). Things that can only be checked on a real
-console are listed in [docs/HARDWARE_TEST.md](docs/HARDWARE_TEST.md); ideas for later are
-in [docs/IDEAS.md](docs/IDEAS.md). Bug reports and pull requests are welcome: see
-[CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md) for security problems.
+the docs are estimates. Beaming to a Palm Pilot is experimental (tested with a Palm m105).
+Things that can only be checked on a real console are listed in
+[docs/HARDWARE_TEST.md](docs/HARDWARE_TEST.md). Bug reports and pull requests are welcome:
+see [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md) for security problems.
 
 ## How it was made: please read
 
@@ -114,7 +114,7 @@ More about each one: [docs/APPS.md](docs/APPS.md).
 - [Games](docs/GAMES.md)
 - [Building and developing Folio](docs/BUILDING.md)
 - [Open-source credits](docs/CREDITS.md)
-- [Hardware test checklist](docs/HARDWARE_TEST.md) and [ideas for later](docs/IDEAS.md)
+- [Hardware test checklist](docs/HARDWARE_TEST.md)
 
 ## License
 

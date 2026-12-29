@@ -6,3 +6,4 @@ build/
 *.map
 .claude/
 tools/bin/
+docs/IDEAS.md
