@@ -44,4 +44,5 @@ Debug builds can open a screen directly and seed demo data; see
   `source/core/Credits.cpp`, and its license text in `romfs/licenses/`.
 
 By contributing you agree that your contribution is licensed under the
-[MIT License](LICENSE), like the rest of Folio's own code.
+[GNU General Public License, version 3 or later](LICENSE), like the rest of Folio's own
+code.

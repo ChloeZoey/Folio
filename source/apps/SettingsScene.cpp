@@ -320,7 +320,7 @@ void SettingsScene::drawTop(Gfx& g)
     g.text("Data folder", 40, 162, 0.42f, kInkSoft);
     g.text("sdmc:/3ds/Folio/", 40, 177, 0.5f, kInk);
     g.text("License", 256, 162, 0.42f, kInkSoft);
-    g.text("MIT (free software)", 256, 177, 0.5f, kInk);
+    g.text("GPL-3.0 (free software)", 256, 177, 0.5f, kInk);
     g.text(settings().encryptData ? "Personal data is encrypted" : "Data is stored as plain files", 40, 195, 0.42f, kInkSoft);
     // Folio is built on open-source software: credits and full licenses one tap away.
     drawPrompt(g, 40, 211, "\uE000", "Folio's license and open-source credits", kAccentDeep, 0.42f);

@@ -126,7 +126,13 @@ More about each one: [docs/APPS.md](docs/APPS.md).
 
 ## License
 
-Folio's own code is under the [MIT License](LICENSE). The libraries, fonts, word lists and
+Folio is free software: you can redistribute it and/or modify it under the terms of the
+[GNU General Public License](LICENSE) as published by the Free Software Foundation, either
+version 3 of the License, or (at your option) any later version (GPL-3.0-or-later). It is
+distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; see the license
+for details. Copyright (C) 2026 ChloeZoey.
+
+Versions released before 1.0.0 were under the MIT License. The libraries, fonts, word lists and
 handwriting data built into it keep their own licenses, listed in
 [docs/CREDITS.md](docs/CREDITS.md); their notices must stay with any copy.
 
