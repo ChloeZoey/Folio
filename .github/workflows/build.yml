@@ -15,7 +15,7 @@ jobs:
     name: Host tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install test libraries
         run: |
           sudo apt-get update -qq
@@ -27,12 +27,12 @@ jobs:
     name: 3DS build (.3dsx and .cia)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # build.sh runs devkitPro's official devkitarm image with podman (installed
       # on GitHub's Ubuntu runners) and fetches the pinned, checksummed CIA tools.
       - name: Build
         run: ./build.sh cia
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Folio
           path: |
@@ -48,7 +48,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: Folio
       - name: Publish the release
