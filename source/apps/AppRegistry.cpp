@@ -107,7 +107,7 @@ const AppInfo kApps[] = {
     {"Tuner", "A chromatic tuner from the microphone, and a metronome.",
      IconId::Tuner, hex(0xF5C04A), hex(0xC7820E), 7,
      {"Note, octave and cents", "Guitar strings, A4 430-450 Hz", "Metronome 30-250 BPM", "Tap tempo, accented beat"}},
-    {"Games", "Solitaire and other quick games, with your progress saved.",
+    {"Games", "Solitaire, Sudoku, Mines, Word guess and Bricks, with your progress saved.",
      IconId::Games, hex(0x3CBF7E), hex(0x0C7050), 7,
      {"Solitaire: turn 1 or 3", "Unlimited undo", "Best times and stats", "Saved when you leave"}},
     {"Settings", "Themes, clock format, and the password lock.",
