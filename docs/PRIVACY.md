@@ -1,5 +1,11 @@
 # Privacy and security
 
+> [!WARNING]
+> Folio was vibecoded (written by an AI) and none of what follows has been reviewed by a
+> security expert. It describes what the code is meant to do; there may be mistakes. Don't
+> rely on it for anything you can't afford to lose or to have read. See
+> [How it was made](../README.md#how-it-was-made-please-read).
+
 - **Password lock** (Settings): a PIN, a 3×3 pattern or a password typed on the full
   keyboard (never learned into word suggestions), stored only as a salted
   PBKDF2-SHA256 hash. Locks at start, from the launcher (Lock or SELECT), and after

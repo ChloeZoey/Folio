@@ -1,5 +1,12 @@
 # Security
 
+> [!WARNING]
+> **Folio was vibecoded.** It was written almost entirely by an AI (Anthropic's Claude),
+> directed and tested by one person on their own console. Nobody has reviewed the code line
+> by line, and its security features have **not** been audited.
+> Its security features are best-effort: please don't rely on them for anything you can't
+> afford to lose or to have read. See [How it was made](README.md#how-it-was-made-please-read).
+
 Folio keeps personal data on the SD card, and some of it is sensitive: Passwords and
 2FA Codes are encrypted with their own password, other data optionally with AES-256-GCM,
 and Wi-Fi Transfer serves your data over HTTPS on the local network while its screen is

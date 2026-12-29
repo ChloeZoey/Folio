@@ -1,5 +1,10 @@
 # Passwords and 2FA Codes
 
+> [!WARNING]
+> Folio was vibecoded (written by an AI), and this encryption has not been audited. Keep
+> your real password manager and your accounts' 2FA recovery codes elsewhere. See
+> [How it was made](../README.md#how-it-was-made-please-read).
+
 **Read the warning first** (it is shown on first use and from each app's menu). This is a
 hobby app on a games console, written without a security review and not tested the way a
 real password manager is. The 3DS has no secure storage for secrets, its operating system has
@@ -10,8 +15,8 @@ or your only second factor here.
 
 **Two layers.** Passwords and 2FA Codes each have their **own password**, separate from each
 other and from the screen lock (use different ones). It is asked every time the app opens.
-A key is made from it with PBKDF2-SHA256 (a random 16-byte salt and 20,000 iterations, about a
-second on an Old 3DS; both are in the file's header) and the app's data is sealed with
+A key is made from it with PBKDF2-SHA256 (a random 16-byte salt and 20,000 iterations, estimated at
+about a second on an Old 3DS; both are in the file's header) and the app's data is sealed with
 AES-256-GCM, a fresh nonce on every save, the header bound to it, so a wrong password or a
 changed byte is refused. That is the **inner layer** (`passwords.vault`, `codes.vault`). If
 Folio's screen lock and data encryption are on, Folio's own encryption is added **on top**

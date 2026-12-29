@@ -31,7 +31,8 @@ Debug builds can open a screen directly and seed demo data; see
 - Keep changes focused; one feature or fix per pull request.
 - Match the existing style: the code layout is described in [docs/BUILDING.md](docs/BUILDING.md#code-layout), and
   new screens should look like the ones around them in both light and dark themes.
-- Folio must stay smooth on an **Old 3DS** (268 MHz): avoid allocating every frame and
+- Folio should stay smooth on an **Old 3DS** (268 MHz; so far only tested on a New 3DS XL,
+  so a report from an Old 3DS is welcome): avoid allocating every frame and
   measure anything heavy.
 - Add or update host tests for pure logic (`tests/`, wired into `tools/test.sh`), and
   make sure `./build.sh` builds without warnings and `tools/test.sh` passes.

@@ -40,11 +40,36 @@ Homebrew Launcher). Download `Folio.3dsx` or `Folio.cia` from the
 Folio keeps its data in `sdmc:/3ds/Folio/`. Settings → Backup & restore copies it to a
 dated folder there; copy that folder off the card now and then.
 
-**Status:** a hobby project, tested on an Old 3DS. Beaming to a Palm Pilot is
-experimental (tested with a Palm m105). Things that can only be checked on a real
+**Status:** a hobby project, tested only on a New 3DS XL so far. It is written to run on
+the original (Old) 3DS and 2DS too, but that hasn't been tried; Old 3DS speeds mentioned in
+the docs are estimates. Beaming to a Palm Pilot is experimental (tested with a Palm m105). Things that can only be checked on a real
 console are listed in [docs/HARDWARE_TEST.md](docs/HARDWARE_TEST.md); ideas for later are
 in [docs/IDEAS.md](docs/IDEAS.md). Bug reports and pull requests are welcome: see
 [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md) for security problems.
+
+## How it was made: please read
+
+> [!WARNING]
+> **Folio was vibecoded.** It was written almost entirely by an AI (Anthropic's Claude),
+> directed and tested by one person on their own console. Nobody has reviewed the code line
+> by line, and its security features have **not** been audited.
+
+That has some consequences worth knowing before you trust it with anything:
+
+- **Security features are unaudited.** The screen lock, data encryption, Passwords and 2FA
+  Codes, Wi-Fi Transfer (HTTPS, pairing) and Beam were designed carefully and have automated
+  tests, but AI-written security code can contain mistakes that tests don't catch, and no
+  security expert has checked it. Treat it as a convenience, not as a safe.
+- **Don't keep anything in Folio you can't afford to lose or to have read.** Don't make it
+  the only copy of a password or a 2FA secret: keep your accounts' recovery codes and a
+  proper password manager elsewhere. Anyone who gets the SD card can try to guess a weak
+  lock offline.
+- **Wi-Fi Transfer serves your data on your network** while its screen is open. Use it only
+  on a network you trust (not public Wi-Fi), and leave the screen when you're done.
+- **Back up your SD card.** Bugs that lose or damage data are possible; Settings → Backup &
+  restore and copying `sdmc:/3ds/Folio/` to a computer now and then are the safety net.
+- It is provided as is, with no warranty (see the [license](LICENSE)). If you find a
+  security problem, please report it privately: see [SECURITY.md](SECURITY.md).
 
 ## Apps
 
