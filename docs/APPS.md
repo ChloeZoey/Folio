@@ -3,6 +3,29 @@
 One section per app. The home screen itself (Today at a glance, Find, quick actions and
 rearranging apps) is described [at the end](#home-screen).
 
+## Calendar
+
+Month, week and agenda views, with repeating events. It also shows to-dos and birthdays.
+
+## To-Do
+
+Tasks in Today / Upcoming / Someday / Done, with priorities 1–5 and due dates.
+
+## Notes
+
+Text notes with categories and pins, plus stylus **scribble** notes.
+
+## Lists
+
+Checklists for groceries, packing and shopping.
+
+- **Lists:** named, with a colour and icon. Start blank or from Groceries, Packing or Party.
+- **Items:** quantities ("2x Eggs"); adding items keeps the editor open for the next one.
+- **Checking off:** checked items sink into a foldable Done section; Uncheck all to reuse a
+  packing list.
+- **Reordering:** drag the ≡ handle (or Y → Move).
+- **Buttons inside a list:** A checks, X adds, Y item menu, SELECT list menu, L/R next list.
+
 ## Clock
 
 A big LCD clock, alarms and world clocks.
@@ -21,10 +44,6 @@ background.
 - **Timer menu:** on the Timers tab, Y (or hold or double tap a timer) opens its menu: pause,
   +1 min, reset, delete.
 - **Focus:** see [Focus timer (Pomodoro)](CONTROLS.md#focus-timer-pomodoro).
-
-## Stopwatch
-
-Laps, with the best and worst highlighted.
 
 ## Calculator
 
@@ -60,57 +79,6 @@ Your address book.
   list) and share it in one tap: *Share my card* in Contacts' menu or the launcher's quick
   actions.
 
-## Notes
-
-Text notes with categories and pins, plus stylus **scribble** notes.
-
-## Calendar
-
-Month, week and agenda views, with repeating events. It also shows to-dos and birthdays.
-
-## To-Do
-
-Tasks in Today / Upcoming / Someday / Done, with priorities 1–5 and due dates.
-
-## Settings
-
-- **Options:** 24-hour clock, date order (Dec 16 / 16 Dec), sounds, word suggestions, shake to
-  undo, time zone, lock, lock when the lid closes, backups, low battery reminder.
-- **Choice lists:** Timer sound, Appearance (Light/Dark/Auto), Date order and Lock after sleep
-  open a list of every choice with the current one ticked.
-
-## Level
-
-- **Bubble level** (lying flat).
-- **Edge level** for hanging pictures.
-- **Angle finder** between two surfaces.
-- Calibrate on a flat surface.
-- No compass: the 3DS has no magnetometer.
-
-## Countdowns
-
-Days until (or since) anything.
-
-- Yearly birthdays and anniversaries roll over.
-- A big 3D card, with hours and minutes near the day.
-
-## Habits
-
-Daily or N-times-a-week habits.
-
-- Check today (or yesterday); A checks today off.
-- Streaks, 30-day completion and a month heat map.
-
-## Voice
-
-Voice memos from the microphone, up to 10 minutes each.
-
-- **Recording:** a live level meter and waveform.
-- **Playing:** scrub to any point (drag the bar, or push the Circle Pad left or right).
-- **Managing:** rename, delete.
-- **Storage:** saved, then compressed in the background to Opus (about 100 KB a minute instead
-  of 1.3 MB; see [Voice memos](VOICE.md)), encrypted when encryption is on.
-
 ## Journal
 
 One entry a day with a mood (five faces, Awful to Great).
@@ -119,17 +87,6 @@ One entry a day with a mood (five faces, Awful to Great).
 - **Top screen:** the day's entry, word count, your writing streak and "On this day" (the same
   date in earlier months and years).
 - **Buttons:** A writes or edits the day, X writes today, Y has Edit, Change mood, Delete.
-
-## Lists
-
-Checklists for groceries, packing and shopping.
-
-- **Lists:** named, with a colour and icon. Start blank or from Groceries, Packing or Party.
-- **Items:** quantities ("2x Eggs"); adding items keeps the editor open for the next one.
-- **Checking off:** checked items sink into a foldable Done section; Uncheck all to reuse a
-  packing list.
-- **Reordering:** drag the ≡ handle (or Y → Move).
-- **Buttons inside a list:** A checks, X adds, Y item menu, SELECT list menu, L/R next list.
 
 ## Expenses
 
@@ -173,6 +130,49 @@ Two-factor sign-in codes behind **their own password**.
 - **Account menu:** *Export to phone (QR)*.
 - **Menu** (Y/SELECT): Clock correction, Time zone, Help.
 
+## Habits
+
+Daily or N-times-a-week habits.
+
+- Check today (or yesterday); A checks today off.
+- Streaks, 30-day completion and a month heat map.
+
+## Countdowns
+
+Days until (or since) anything.
+
+- Yearly birthdays and anniversaries roll over.
+- A big 3D card, with hours and minutes near the day.
+
+## Stopwatch
+
+Laps, with the best and worst highlighted.
+
+## Voice
+
+Voice memos from the microphone, up to 10 minutes each.
+
+- **Recording:** a live level meter and waveform.
+- **Playing:** scrub to any point (drag the bar, or push the Circle Pad left or right).
+- **Managing:** rename, delete.
+- **Storage:** saved, then compressed in the background to Opus (about 100 KB a minute instead
+  of 1.3 MB; see [Voice memos](VOICE.md)), encrypted when encryption is on.
+
+## QR Scanner
+
+Reads QR codes with the outer camera and shows what they hold, with the one or two useful things
+to do. See [QR codes](QR.md).
+
+- **Link:** shown in full; save it as a note.
+- **Contact** (vCard or MECARD): *Add to Contacts*, always as a new contact.
+- **Event** (iCalendar/vCalendar): *Add to Calendar*.
+- **Wi-Fi network:** name and security; the password hidden until you tap; save as a note.
+- **2FA setup code:** handed to 2FA Codes, never kept anywhere else.
+- **Text:** scrolls; save as a note.
+- ***Make a QR code*** shows text, a link, a Wi-Fi network or a contact card for a phone to
+  scan.
+- Nothing is kept: no scan history.
+
 ## Transfer
 
 Wi-Fi transfer: while this screen is open, a browser on the same network can use your Folio.
@@ -208,20 +208,13 @@ category…) to someone nearby, or receive them. See [Beam](BEAM.md).
 - **Sharing from apps:** *Share…* in the item menus of Notes, Contacts, Calendar (events), Lists
   and To-Do.
 
-## QR Scanner
+## Level
 
-Reads QR codes with the outer camera and shows what they hold, with the one or two useful things
-to do. See [QR codes](QR.md).
-
-- **Link:** shown in full; save it as a note.
-- **Contact** (vCard or MECARD): *Add to Contacts*, always as a new contact.
-- **Event** (iCalendar/vCalendar): *Add to Calendar*.
-- **Wi-Fi network:** name and security; the password hidden until you tap; save as a note.
-- **2FA setup code:** handed to 2FA Codes, never kept anywhere else.
-- **Text:** scrolls; save as a note.
-- ***Make a QR code*** shows text, a link, a Wi-Fi network or a contact card for a phone to
-  scan.
-- Nothing is kept: no scan history.
+- **Bubble level** (lying flat).
+- **Edge level** for hanging pictures.
+- **Angle finder** between two surfaces.
+- Calibrate on a flat surface.
+- No compass: the 3DS has no magnetometer.
 
 ## Tuner
 
@@ -255,6 +248,13 @@ Quick games in one app. See [Games](GAMES.md).
 
 The list shows how each game is going; the top screen describes the selected one with its
 statistics. Every game saves itself when you leave, press HOME or close the lid.
+
+## Settings
+
+- **Options:** 24-hour clock, date order (Dec 16 / 16 Dec), sounds, word suggestions, shake to
+  undo, time zone, lock, lock when the lid closes, backups, low battery reminder.
+- **Choice lists:** Timer sound, Appearance (Light/Dark/Auto), Date order and Lock after sleep
+  open a list of every choice with the current one ticked.
 
 ## Home screen
 

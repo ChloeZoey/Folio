@@ -83,29 +83,29 @@ That has some consequences worth knowing before you trust it with anything:
 
 | App | What it does |
 |---|---|
-| Calendar | Month, week and agenda views of everything that's coming up. |
-| To-Do | Tasks with priorities, due dates and a satisfying checkbox. |
-| Notes | Typed notes and freehand scribbles on the touch screen. |
-| Lists | Checklists for groceries, packing and shopping. |
-| Clock | World clocks, alarms and a bedside nightstand mode. |
-| Timer | Countdown timers and a Pomodoro focus timer that keep running in the background. |
-| Calculator | A printing-tape calculator with a scientific mode. |
-| Contacts | Your address book, with birthdays on the calendar. |
-| Journal | A page a day: how it went, how it felt, and what you wrote a year ago. |
-| Expenses | Track spending against a monthly budget, by category. |
-| Passwords | Saved logins behind their own password, and a password generator. |
-| 2FA Codes | Two-factor sign-in codes from the 3DS clock, behind their own password. |
-| Habits | A daily habit tracker with streaks and a month heat map. |
-| Countdowns | Days until the next big thing, or since the last one. |
-| Stopwatch | Precise timing with laps, best and worst highlighted. |
-| Voice | Voice memos recorded with the microphone. |
-| QR Scanner | Read QR codes with the outer camera, and show your own for a phone to scan. |
-| Transfer | Read, download and add to your Folio from a browser on the same Wi-Fi. |
-| Beam | Send a note, contact, event, to-do or list to a nearby 3DS or a Palm, or receive one. |
-| Level | A bubble level, an edge level and an angle finder. |
-| Tuner | A chromatic tuner from the microphone, and a metronome. |
-| Games | Solitaire, Sudoku, Mines, Word guess and Bricks, with your progress saved. |
-| Settings | Themes, clock format, and the password lock. |
+| [Calendar](docs/APPS.md#calendar) | Month, week and agenda views of everything that's coming up. |
+| [To-Do](docs/APPS.md#to-do) | Tasks with priorities, due dates and a satisfying checkbox. |
+| [Notes](docs/APPS.md#notes) | Typed notes and freehand scribbles on the touch screen. |
+| [Lists](docs/APPS.md#lists) | Checklists for groceries, packing and shopping. |
+| [Clock](docs/APPS.md#clock) | World clocks, alarms and a bedside nightstand mode. |
+| [Timer](docs/APPS.md#timer) | Countdown timers and a Pomodoro focus timer that keep running in the background. |
+| [Calculator](docs/APPS.md#calculator) | A printing-tape calculator with a scientific mode. |
+| [Contacts](docs/APPS.md#contacts) | Your address book, with birthdays on the calendar. |
+| [Journal](docs/APPS.md#journal) | A page a day: how it went, how it felt, and what you wrote a year ago. |
+| [Expenses](docs/APPS.md#expenses) | Track spending against a monthly budget, by category. |
+| [Passwords](docs/APPS.md#passwords) | Saved logins behind their own password, and a password generator. |
+| [2FA Codes](docs/APPS.md#2fa-codes) | Two-factor sign-in codes from the 3DS clock, behind their own password. |
+| [Habits](docs/APPS.md#habits) | A daily habit tracker with streaks and a month heat map. |
+| [Countdowns](docs/APPS.md#countdowns) | Days until the next big thing, or since the last one. |
+| [Stopwatch](docs/APPS.md#stopwatch) | Precise timing with laps, best and worst highlighted. |
+| [Voice](docs/APPS.md#voice) | Voice memos recorded with the microphone. |
+| [QR Scanner](docs/APPS.md#qr-scanner) | Read QR codes with the outer camera, and show your own for a phone to scan. |
+| [Transfer](docs/APPS.md#transfer) | Read, download and add to your Folio from a browser on the same Wi-Fi. |
+| [Beam](docs/APPS.md#beam) | Send a note, contact, event, to-do or list to a nearby 3DS or a Palm, or receive one. |
+| [Level](docs/APPS.md#level) | A bubble level, an edge level and an angle finder. |
+| [Tuner](docs/APPS.md#tuner) | A chromatic tuner from the microphone, and a metronome. |
+| [Games](docs/APPS.md#games) | Solitaire, Sudoku, Mines, Word guess and Bricks, with your progress saved. |
+| [Settings](docs/APPS.md#settings) | Themes, clock format, and the password lock. |
 
 More about each one: [docs/APPS.md](docs/APPS.md).
 
