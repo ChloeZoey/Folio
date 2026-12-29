@@ -15,9 +15,11 @@ The toolchain runs in a container: nothing to install besides podman.
 Emulator: `flatpak install flathub org.azahar_emu.Azahar`
 
 On hardware: copy `Folio.3dsx` to `sdmc:/3ds/` and launch from the Homebrew Launcher.
-Folio was called PocketOS until December 2026: on first launch it moves any data from
-`sdmc:/3ds/PocketOS/` into `sdmc:/3ds/Folio/` (the old `.3dsx` is left behind and can be deleted).
 Sound needs `sdmc:/3ds/dspfirm.cdc` (dump it with DSP1).
+
+Folio was called PocketOS until December 2026: on first launch it moves any data from
+`sdmc:/3ds/PocketOS/` into `sdmc:/3ds/Folio/` (the old `.3dsx` is left behind and can be
+deleted).
 
 ### Installable .cia (optional)
 
@@ -25,11 +27,15 @@ Sound needs `sdmc:/3ds/dspfirm.cdc` (dump it with DSP1).
 
 This packages a HOME Menu app with the icon (`icon.png`), the banner and its chime
 (`meta/banner.png`, `meta/banner.wav`) and the settings in `meta/cia.rsf`.
-The packaging tools aren't in the devkitPro image: on first use `build.sh` runs
-`tools/get_cia_tools.sh`, which downloads pinned releases of `makerom`
-([Project_CTR](https://github.com/3DSGuy/Project_CTR)) and `bannertool`
-([diasurgical/bannertool](https://github.com/diasurgical/bannertool)), checks their
-SHA-256 sums and puts them in `tools/bin/` (gitignored; Linux x86_64; no root).
+
+The packaging tools aren't in the devkitPro image. On first use `build.sh` runs
+`tools/get_cia_tools.sh`, which:
+
+- downloads pinned releases of `makerom` ([Project_CTR](https://github.com/3DSGuy/Project_CTR))
+  and `bannertool` ([diasurgical/bannertool](https://github.com/diasurgical/bannertool));
+- checks their SHA-256 sums;
+- puts them in `tools/bin/` (gitignored; Linux x86_64; no root).
+
 `tools/make_art.py` regenerates the icon, banner and banner chime (needs Pillow).
 
 Installing with FBI (needs custom firmware, e.g. Luma3DS):
@@ -40,46 +46,86 @@ Installing with FBI (needs custom firmware, e.g. Luma3DS):
 3. Back on the HOME Menu, Folio appears with its icon and banner.
 
 The CIA keeps its data in the same `sdmc:/3ds/Folio/` folder as the `.3dsx`, so both can be
-installed side by side and see the same notes, contacts and settings. To update, install a
-newer `Folio.cia` over the old one; your data is untouched.
+installed side by side and see the same notes, contacts and settings.
 
-To uninstall: in FBI choose **Titles**, pick **Folio** (title ID `000400000F7C3A00`) and
-**Delete Title**, or use System Settings > Data Management > Nintendo 3DS > Software.
-Uninstalling leaves `sdmc:/3ds/Folio/`, so delete that folder too if you want your data gone.
+- **To update,** install a newer `Folio.cia` over the old one; your data is untouched.
+- **To uninstall:** in FBI choose **Titles**, pick **Folio** (title ID `000400000F7C3A00`) and
+  **Delete Title**, or use System Settings > Data Management > Nintendo 3DS > Software.
+  Uninstalling leaves `sdmc:/3ds/Folio/`, so delete that folder too if you want your data
+  gone.
 
 ### Screenshots and debugging
 
 `tools/shot.sh out.png <scene>[/flags] [seconds]` builds a debug copy that opens a scene
-at startup, screenshots the emulator, closes it and rebuilds the normal app. Scenes are
-app names (`calendar`, `to-do`...) or `editor`, `dialog`, `pin`, `pattern`, `password` (`/setup` for the new-lock screen), `scribble`,
-`find`, `advanced`, `selftest` (crypto checks, including RFC 6238 vectors and the app-vault format), `backuptest`, `hand` (handwriting pad), `transfer`,
-`passwords`, `codes` (2FA Codes), `sudoku` (`/demo` a game under way with pencil marks, `/write` Write mode with ink on the grid), `mines` (`/demo` a field with flags), `generator` (`/phrase` for passphrases). For Passwords and 2FA Codes, `/demo` opens them
-without a password with FAKE sample entries that are never saved; `/warning`, `/setup` and `/unlock` show those screens
-instead, `/detail` opens a login and `/reveal` shows its password.
-`beam` (with `/sheet`, `/udssend`, `/code`, `/wait`, `/accept`, `/ir` or `/palm`: Beam screens with a pretend peer).
-System checks: `/mute` reads the volume slider as zero (with `clock`: an alarm that's on, and the notice), `/volumetoast`
-shows the silent-alarm toast (`/holdtoast` keeps a long toast up), `/lowbattery` acts as if the battery were low and
-unplugged (the backup question), `/dayfirst` shows dates day first.
-Flags: `/demo` (sample data, kept in memory), `/stress` (a heavy user's data: thousands of notes, entries, expenses and events, kept in memory with every write to the card switched off), `/dark`, `/week`, `/agenda`, `/ink`
-(pre-written words on the handwriting pad; also writes the recognition time to
-`hw-timing.txt`), `/hold` (keep the ink unread), `/typing` and `/typo` (editor with a half-typed word),
-`/connected` (Transfer: a pretend browser, no network), `/memo` (Transfer: a 65-second test tone as a voice memo, kept out of the saved list),
-`Voice/memos` (three sample memos with real audio, two compressed within seconds, one left "old"; with `/ask` the
-*Compress old memos* question, `/menu` the Options sheet, `/play` plays the newest once it's compressed: needs
-`dspfirm.cdc` in the emulator's SD), `credits/opus` (the Opus entry), `/testcode` (Transfer: pairing code 123456, for scripted tests;
-in the emulator the site is at `https://<PC's IP>:8443/`, so `curl -k`) and `/tlsbench` (Transfer: times the handshake math and
-writes it, with every handshake's time and the longest frame, to `tls-bench.txt` in the data folder).
-QR codes: `qr` opens the QR Scanner; `qr/fake/<url|vcard|mecard|event|wifi|otp|text>` gives it a made-up camera
-showing that kind of code (the emulator's camera settings are left alone), `/hold` keeps scanning and `/timing`
-shows the decode time; `qrshow/<contact|event|note|list|todo|wifi|link|secret|long>` shows a code (`/shown` reveals
-the 2FA one).
-Games: `games` opens the list, `solitaire` a game (`/demo`: part way through with a run picked
-up, never saved; `/demo/won`: the end of a game).
+at startup, screenshots the emulator, closes it and rebuilds the normal app.
 
-`tools/test.sh` runs the host unit tests, including the handwriting recognizer against a
-synthetic messy writer and (with jansson and OpenSSL's libcrypto installed) a check that
-unlocking, editing, saving and locking a vault leaves no secret in freed or live heap memory. `tools/gen_glyphs.py --sheet out.png` regenerates the built-in
-letter shapes (and a proof sheet); `tools/gen_words.py` regenerates the dictionary.
+#### Scenes
+
+- **Apps:** app names (`calendar`, `to-do`...).
+- **Screens:** `editor`, `dialog`, `pin`, `pattern`, `password` (`/setup` for the new-lock
+  screen), `scribble`, `find`, `advanced`, `hand` (handwriting pad), `transfer`.
+- **Self-tests:** `selftest` (crypto checks, including RFC 6238 vectors and the app-vault
+  format), `backuptest`.
+- **Passwords and 2FA Codes:** `passwords`, `codes` (2FA Codes), `generator` (`/phrase` for
+  passphrases).
+  - `/demo` opens them without a password with FAKE sample entries that are never saved.
+  - `/warning`, `/setup` and `/unlock` show those screens instead.
+  - `/detail` opens a login and `/reveal` shows its password.
+- **Beam:** `beam` (with `/sheet`, `/udssend`, `/code`, `/wait`, `/accept`, `/ir` or `/palm`:
+  Beam screens with a pretend peer).
+- **QR codes:**
+  - `qr` opens the QR Scanner.
+  - `qr/fake/<url|vcard|mecard|event|wifi|otp|text>` gives it a made-up camera showing that
+    kind of code (the emulator's camera settings are left alone); `/hold` keeps scanning and
+    `/timing` shows the decode time.
+  - `qrshow/<contact|event|note|list|todo|wifi|link|secret|long>` shows a code (`/shown`
+    reveals the 2FA one).
+- **Games:**
+  - `games` opens the list.
+  - `solitaire` a game (`/demo`: part way through with a run picked up, never saved;
+    `/demo/won`: the end of a game).
+  - `sudoku` (`/demo` a game under way with pencil marks, `/write` Write mode with ink on the
+    grid).
+  - `mines` (`/demo` a field with flags).
+- **Voice:** `Voice/memos` (three sample memos with real audio, two compressed within seconds,
+  one left "old").
+  - With `/ask`: the *Compress old memos* question.
+  - `/menu`: the Options sheet.
+  - `/play` plays the newest once it's compressed: needs `dspfirm.cdc` in the emulator's SD.
+- **Credits:** `credits/opus` (the Opus entry).
+
+#### System checks
+
+- `/mute` reads the volume slider as zero (with `clock`: an alarm that's on, and the notice).
+- `/volumetoast` shows the silent-alarm toast (`/holdtoast` keeps a long toast up).
+- `/lowbattery` acts as if the battery were low and unplugged (the backup question).
+- `/dayfirst` shows dates day first.
+
+#### Flags
+
+- `/demo` (sample data, kept in memory).
+- `/stress` (a heavy user's data: thousands of notes, entries, expenses and events, kept in
+  memory with every write to the card switched off).
+- `/dark`, `/week`, `/agenda`.
+- **Handwriting:** `/ink` (pre-written words on the handwriting pad; also writes the
+  recognition time to `hw-timing.txt`), `/hold` (keep the ink unread).
+- **Editor:** `/typing` and `/typo` (editor with a half-typed word).
+- **Transfer:**
+  - `/connected` (a pretend browser, no network).
+  - `/memo` (a 65-second test tone as a voice memo, kept out of the saved list).
+  - `/testcode` (pairing code 123456, for scripted tests; in the emulator the site is at
+    `https://<PC's IP>:8443/`, so `curl -k`).
+  - `/tlsbench` (times the handshake math and writes it, with every handshake's time and the
+    longest frame, to `tls-bench.txt` in the data folder).
+
+### Tests and generated data
+
+- `tools/test.sh` runs the host unit tests, including the handwriting recognizer against a
+  synthetic messy writer and (with jansson and OpenSSL's libcrypto installed) a check that
+  unlocking, editing, saving and locking a vault leaves no secret in freed or live heap memory.
+- `tools/gen_glyphs.py --sheet out.png` regenerates the built-in letter shapes (and a proof
+  sheet).
+- `tools/gen_words.py` regenerates the dictionary.
 
 ## Code layout
 

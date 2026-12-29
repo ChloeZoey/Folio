@@ -20,10 +20,13 @@ Tick what works; note anything odd (and the console: Old 3DS or New 3DS).
 - [ ] A wrong code shows an error; several wrong codes slow you down.
 - [ ] "New certificate" (X) works; the browser warns again with the new fingerprint.
 - [ ] Import: on a phone, export the whole address book as a .vcf (with photos, if it has
-      them) and pick it on *Import contacts or a calendar*. Note how long the upload and the
-      preview take (Old 3DS especially), that the count is right, that names with accents
-      read well, and that contacts already in Folio are unticked. Add; they appear in
-      Contacts. Import the same file again: everything shows as *Already in Folio*.
+      them) and pick it on *Import contacts or a calendar*. Note:
+      - how long the upload and the preview take (Old 3DS especially);
+      - that the count is right, that names with accents read well, and that contacts
+        already in Folio are unticked.
+
+      Add; they appear in Contacts. Import the same file again: everything shows as
+      *Already in Folio*.
 - [ ] Import a calendar export (.ics from Google Calendar or a phone): times are right for
       the console's time zone (set in Clock), all-day and yearly events look right, to-dos
       land in To-Do. A file over 4 MB is refused with a message, not a crash.
@@ -83,11 +86,12 @@ Tick what works; note anything odd (and the console: Old 3DS or New 3DS).
       scribble, over Infrared (3DS).
 - [ ] Several at once to an older Folio (if one is around): the sender says it needs updating.
 - [ ] **Palm m105, several at once (needs the Palm):** send All contacts, then a notes
-      category, then All to-dos, then All events. Each should arrive as ONE beam, the way
-      the Palm's own Beam Category does (one "Accept?" on the Palm, all records added).
-      Note what each Palm app does: Address and Memo Pad get MIME multipart, To Do and
-      Date Book one vCalendar with several VTODOs / VEVENTs. If one app takes only the
-      first record or refuses it, note which.
+      category, then All to-dos, then All events.
+      - Each should arrive as ONE beam, the way the Palm's own Beam Category does (one
+        "Accept?" on the Palm, all records added).
+      - Note what each Palm app does: Address and Memo Pad get MIME multipart, To Do and
+        Date Book one vCalendar with several VTODOs / VEVENTs.
+      - If one app takes only the first record or refuses it, note which.
 - [ ] My card: in Contacts, hold yourself → This is me; "My card" shows under your name.
       Launcher → Contacts → X → Share my card opens the Share sheet. Delete that contact:
       Share my card then asks you to choose one.
@@ -99,12 +103,14 @@ Tick what works; note anything odd (and the console: Old 3DS or New 3DS).
 - [ ] Dark mode: look over the new screens (Beam, QR, Transfer, Passwords, 2FA, Credits).
 
 ## 9. System
-- [ ] **Volume warning:** slide the volume all the way down. Clock → switch an alarm on: a toast
-      says *The volume is at zero: this alarm will be silent...*; the Clock's top screen shows
-      the notice instead of the date. Start a timer, and a focus session: the same toast. Turn the
-      slider up a notch: switching another alarm on says nothing; within a second the date is back.
-      (If the toast shows with the slider up, note it: the reading from `HIDUSER_GetSoundVolume`
-      is off on this console.)
+- [ ] **Volume warning:** slide the volume all the way down.
+      - Clock → switch an alarm on: a toast says *The volume is at zero: this alarm will be
+        silent...*; the Clock's top screen shows the notice instead of the date.
+      - Start a timer, and a focus session: the same toast.
+      - Turn the slider up a notch: switching another alarm on says nothing; within a second
+        the date is back.
+      - (If the toast shows with the slider up, note it: the reading from
+        `HIDUSER_GetSoundVolume` is off on this console.)
 - [ ] **Lock when lid closes:** set a PIN, turn on Settings → *Lock when lid closes*, set
       *Lock after sleep* to 15 min. Close the lid for 2 seconds and open it: the lock screen is up.
       Turn the option off and repeat: no lock (the 15 minutes apply).
@@ -112,17 +118,23 @@ Tick what works; note anything odd (and the console: Old 3DS or New 3DS).
       the lid for 3 seconds, open it: locked; unlocking goes back to the nightstand. With no lock
       set, the row says *Needs a lock* and tapping it says so.
 - [ ] HOME button still works normally after the above (the HOME-freeze fix).
-- [ ] **Low battery:** run on battery until the light turns red (or about 15 %). Within a minute
-      Folio asks *Battery low* / *Back up your data now?*. *Back up* shows the popup and *Backed up
-      N files*; a new folder is in sdmc:/3ds/Folio/backups. It doesn't ask again on that battery.
-      Plug in, unplug: it asks again (if still low). With the lock screen up, an alarm ringing or the
-      nightstand on, it waits until they're gone. Settings → *Low battery reminder* off: never asks.
-- [ ] **First-start defaults:** back up sdmc:/3ds/Folio, then move the whole folder away and start
-      Folio (it starts empty). Check trace.txt in sdmc:/3ds/Folio: a *first run: language ...,
-      region ..., country ...* line. Note the three numbers (a US console should read language 1,
-      region 1, country 49). Settings shows the matching 24-hour clock and Date order, and
-      Expenses' currency matches. Then put the old folder back (delete the new one first): your
-      settings are as they were.
+- [ ] **Low battery:** run on battery until the light turns red (or about 15 %).
+      - Within a minute Folio asks *Battery low* / *Back up your data now?*.
+      - *Back up* shows the popup and *Backed up N files*; a new folder is in
+        sdmc:/3ds/Folio/backups.
+      - It doesn't ask again on that battery. Plug in, unplug: it asks again (if still low).
+      - With the lock screen up, an alarm ringing or the nightstand on, it waits until
+        they're gone.
+      - Settings → *Low battery reminder* off: never asks.
+- [ ] **First-start defaults:** back up sdmc:/3ds/Folio, then move the whole folder away and
+      start Folio (it starts empty).
+      - Check trace.txt in sdmc:/3ds/Folio: a *first run: language ..., region ...,
+        country ...* line. Note the three numbers (a US console should read language 1,
+        region 1, country 49).
+      - Settings shows the matching 24-hour clock and Date order, and Expenses' currency
+        matches.
+      - Then put the old folder back (delete the new one first): your settings are as they
+        were.
 - [ ] Settings → Date order → *16 Dec 2026*: the home screen, Clock, calendar week, notes list and
       backups list show day-first dates. Switch back.
 
@@ -190,9 +202,9 @@ Note the console (Old/New 3DS) for each result. Try with data encryption on and 
 Note the console (Old/New 3DS) for each result.
 - [ ] Launcher page 2: the Games tile (a controller) sits before Settings. Hold it: *Play
       Solitaire* (or *Continue Solitaire* once a game is under way) opens the game.
-- [ ] Games list: five games; each opens. The
-      top screen follows the selection; after playing, Solitaire's row shows "In progress"
-      or "Won N of M" and the top screen its statistics. Light and dark themes both look right.
+- [ ] Games list: five games; each opens. The top screen follows the selection; after
+      playing, Solitaire's row shows "In progress" or "Won N of M" and the top screen its
+      statistics. Light and dark themes both look right.
 - [ ] Solitaire, Old 3DS: dragging a long run across the screen and the deal animation stay
       smooth (no stutter at 60 fps), also with a full table late in a game.
 - [ ] Card faces are readable at arm's length: ranks 10, J, Q, K and the four suits, red vs

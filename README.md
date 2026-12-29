@@ -40,12 +40,18 @@ Homebrew Launcher). Download `Folio.3dsx` or `Folio.cia` from the
 Folio keeps its data in `sdmc:/3ds/Folio/`. Settings → Backup & restore copies it to a
 dated folder there; copy that folder off the card now and then.
 
-**Status:** a hobby project, tested only on a New 3DS XL so far. It is written to run on
-the original (Old) 3DS and 2DS too, but that hasn't been tried; Old 3DS speeds mentioned in
-the docs are estimates. Beaming to a Palm Pilot is experimental (tested with a Palm m105).
-Things that can only be checked on a real console are listed in
-[docs/HARDWARE_TEST.md](docs/HARDWARE_TEST.md). Bug reports and pull requests are welcome:
-see [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md) for security problems.
+## Status
+
+A hobby project, tested only on a New 3DS XL so far.
+
+- It is written to run on the original (Old) 3DS and 2DS too, but that hasn't been tried; Old
+  3DS speeds mentioned in the docs are estimates.
+- Beaming to a Palm Pilot is experimental (tested with a Palm m105).
+- Things that can only be checked on a real console are listed in
+  [docs/HARDWARE_TEST.md](docs/HARDWARE_TEST.md).
+
+Bug reports and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md), and
+[SECURITY.md](SECURITY.md) for security problems.
 
 ## How it was made: please read
 
@@ -58,8 +64,10 @@ That has some consequences worth knowing before you trust it with anything:
 
 - **Security features are unaudited.** The screen lock, data encryption, Passwords and 2FA
   Codes, Wi-Fi Transfer (HTTPS, pairing) and Beam were designed carefully and have automated
-  tests, but AI-written security code can contain mistakes that tests don't catch, and no
-  security expert has checked it. Treat it as a convenience, not as a safe.
+  tests.
+
+  But AI-written security code can contain mistakes that tests don't catch, and no security
+  expert has checked it. Treat it as a convenience, not as a safe.
 - **Don't keep anything in Folio you can't afford to lose or to have read.** Don't make it
   the only copy of a password or a 2FA secret: keep your accounts' recovery codes and a
   proper password manager elsewhere. Anyone who gets the SD card can try to guess a weak
@@ -118,9 +126,9 @@ More about each one: [docs/APPS.md](docs/APPS.md).
 
 ## License
 
-Folio's own code is under the [MIT License](LICENSE). The libraries, fonts, word lists
-and handwriting data built into it keep their own licenses, listed in [docs/CREDITS.md](docs/CREDITS.md); their notices must
-stay with any copy.
+Folio's own code is under the [MIT License](LICENSE). The libraries, fonts, word lists and
+handwriting data built into it keep their own licenses, listed in
+[docs/CREDITS.md](docs/CREDITS.md); their notices must stay with any copy.
 
 Folio is an unofficial, fan-made app. It is not affiliated with, endorsed or sponsored by
 Nintendo or by the owners of the Palm brand. Nintendo 3DS is a trademark of Nintendo; Palm
