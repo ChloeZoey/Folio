@@ -7,7 +7,7 @@ const std::vector<Credit>& all()
 {
     static const std::vector<Credit> kAll = {
         {"Folio", "", "This app. Free software: use, copy, change and share it", "MIT",
-         "Copyright (c) 2026 The Folio authors", "", "romfs:/licenses/folio.txt"},
+         "Copyright (c) 2026 ChloeZoey", "", "romfs:/licenses/folio.txt"},
         {"libctru", "2.7.0", "Access to the 3DS hardware and system services", "zlib",
          "The devkitPro team and contributors", "github.com/devkitPro/libctru", "romfs:/licenses/libctru.txt"},
         {"citro3d", "1.7.1", "The 3DS graphics chip", "zlib", "Copyright (C) 2014-2018 fincs",
